@@ -9,12 +9,10 @@ import android.app.ListFragment;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
-import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.database.ContentObserver;
-import android.database.Cursor;
 import android.icu.text.DisplayContext;
 import android.icu.text.MeasureFormat;
 import android.icu.text.RelativeDateTimeFormatter;
@@ -46,27 +44,17 @@ import android.widget.SearchView;
 import android.widget.TextView;
 
 import com.omrade.alarmin.PageFragment;
-import com.omrade.alarmin.birthdays.BirthdayContactEvents;
-import com.omrade.alarmin.birthdays.ContactEventDate;
+import com.omrade.alarmin.events.EventRows.Row;
 
-import java.text.Collator;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.Period;
-import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Continues the original birthday pager tab, with local events and opted-in calendar rows. */
 public final class EventsFragment extends ListFragment implements PageFragment {
-    private static final String TAG = "AlarmiusEvents";
+    private static final String TAG = "AlarminEvents";
     private static final int REQUEST_CONTACTS = 0x532;
     private static final int REQUEST_CALENDAR_LIST = 0x533;
     private static final int MENU_CALENDAR = 0x541;
@@ -108,7 +96,7 @@ public final class EventsFragment extends ListFragment implements PageFragment {
     public void onActivityCreated(Bundle state) {
         super.onActivityCreated(state);
         setHasOptionsMenu(true);
-        setEmptyText(getText(R.string.birthdays_empty));
+        setEmptyText(getText(R.string.events_empty));
         adapter = new RowAdapter();
         setListAdapter(adapter);
         registerForContextMenu(getListView());
@@ -214,18 +202,20 @@ public final class EventsFragment extends ListFragment implements PageFragment {
         Activity screen = getActivity();
         menu.setHeaderTitle(row.title);
         menu.add(Menu.NONE, CTX_OPEN, Menu.NONE,
-                EventUi.text(screen, row.contact != null ? "event_open_contact" : "open"));
-        if (!row.editable()) return;
-        menu.add(Menu.NONE, CTX_REMINDER, Menu.NONE,
-                EventUi.text(screen, row.event.reminder ? "event_disable_reminder" : "event_enable_reminder"));
-        if (row.event.calendarId > 0) {
+                EventUi.text(screen, row.record == null ? "event_open_contact" : "open"));
+        if (!row.editable) return;
+        if (row.daysUntil >= 0 || row.record.reminder) {
+            menu.add(Menu.NONE, CTX_REMINDER, Menu.NONE,
+                    EventUi.text(screen, row.record.reminder ? "event_disable_reminder" : "event_enable_reminder"));
+        }
+        if (row.record.calendarId > 0) {
             menu.add(Menu.NONE, CTX_DETACH, Menu.NONE, EventUi.text(screen, "event_calendar_detach"));
-            if (row.event.calendarEventId > 0 && EventUi.calendarWritable(screen)) {
+            if (row.calendarLinked && row.record.calendarEventId > 0 && EventUi.calendarWritable(screen)) {
                 menu.add(Menu.NONE, CTX_REMOVE_CALENDAR, Menu.NONE, EventUi.text(screen, "event_calendar_remove"));
             }
         }
         menu.add(Menu.NONE, CTX_DELETE, Menu.NONE,
-                EventUi.text(screen, row.event.calendarId > 0 ? "event_delete_local" : "delete"));
+                EventUi.text(screen, row.record.calendarId > 0 ? "event_delete_local" : "delete"));
     }
 
     @Override
@@ -236,7 +226,7 @@ public final class EventsFragment extends ListFragment implements PageFragment {
             open(row);
             return true;
         }
-        if (!row.editable()) return super.onContextItemSelected(item);
+        if (!row.editable) return super.onContextItemSelected(item);
         Activity screen = getActivity();
         switch (item.getItemId()) {
             case CTX_REMINDER:
@@ -246,7 +236,7 @@ public final class EventsFragment extends ListFragment implements PageFragment {
                                 event.calendarId, event.calendarEventId, event.calendarDirty)));
                 return true;
             case CTX_DELETE:
-                confirm(screen, row, row.event.calendarId > 0 ? "event_delete_local_confirm" : "event_delete_confirm",
+                confirm(screen, row, row.record.calendarId > 0 ? "event_delete_local_confirm" : "event_delete_confirm",
                         (context, event) -> {
                             if (!EventStore.delete(context, event)) throw new IllegalStateException("Event changed");
                         });
@@ -283,8 +273,8 @@ public final class EventsFragment extends ListFragment implements PageFragment {
 
     private void change(Activity screen, Row row, Change operation) {
         try {
-            EventStore.Event current = EventStore.get(screen, row.event.id);
-            if (current == null || !current.key.equals(row.event.key)) throw new IllegalStateException("Event changed");
+            EventStore.Event current = EventStore.get(screen, row.record.id);
+            if (current == null || !current.key.equals(row.record.key)) throw new IllegalStateException("Event changed");
             operation.run(screen, current);
             EventUi.changed(screen);
         } catch (RuntimeException exception) {
@@ -296,20 +286,16 @@ public final class EventsFragment extends ListFragment implements PageFragment {
 
     private void open(Row row) {
         Activity screen = getActivity();
-        if (row.editable()) {
-            EventEditor.show(screen, row.event);
+        if (row.editable) {
+            EventEditor.show(screen, row.record);
             return;
         }
-        Uri target = row.contact != null ? row.contact
-                : ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, row.event.calendarEventId);
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, target));
+            startActivity(new Intent(Intent.ACTION_VIEW, row.source));
         } catch (ActivityNotFoundException | SecurityException exception) {
-            if (row.contact == null) {
-                new AlertDialog.Builder(screen).setTitle(row.title)
-                        .setMessage(describe(row, adapter.quantities) + "\n" + EventUi.text(screen, "event_calendar_read_only"))
-                        .setPositiveButton(android.R.string.ok, null).show();
-            }
+            new AlertDialog.Builder(screen).setTitle(row.title)
+                    .setMessage(describe(row, adapter.quantities) + "\n" + row.note)
+                    .setPositiveButton(android.R.string.ok, null).show();
         }
     }
 
@@ -381,87 +367,25 @@ public final class EventsFragment extends ListFragment implements PageFragment {
         Context context = screen.getApplicationContext();
         int request = ++generation;
         READS.execute(() -> {
-            List<Row> updated = readRows(context);
+            List<Row> updated;
+            try {
+                updated = EventRows.list(context);
+            } catch (RuntimeException unavailable) {
+                Log.w(TAG, "Could not read the working event database", unavailable);
+                main.post(() -> {
+                    if (adapter == null || request != generation || !isResumed()) return;
+                    all = java.util.Collections.emptyList();
+                    showRows();
+                    setEmptyText(getText(R.string.events_read_failed));
+                });
+                return;
+            }
             main.post(() -> {
                 if (adapter == null || request != generation || !isResumed()) return;
                 all = updated;
                 showRows();
             });
         });
-    }
-
-    private static List<Row> readRows(Context context) {
-        ZoneId zone = ZoneId.systemDefault();
-        LocalDate today = LocalDate.now(zone);
-        List<Row> rows = new ArrayList<>();
-        Set<Long> linked = new HashSet<>();
-        Set<String> linksByKey = new HashSet<>();
-        try {
-            for (EventStore.Event local : EventStore.list(context)) {
-                EventStore.Event event = local;
-                if (local.calendarId > 0) {
-                    try {
-                        event = EventCalendar.refreshLinked(context, local);
-                    } catch (RuntimeException exception) {
-                        Log.w(TAG, "Using saved event while calendar is unavailable", exception);
-                    }
-                    if (event.calendarEventId > 0) linked.add(event.calendarEventId);
-                    linksByKey.add(event.calendarId + ":" + event.key);
-                }
-                rows.add(Row.ofEvent(event, today));
-            }
-        } catch (RuntimeException exception) {
-            Log.w(TAG, "Could not read the working event database", exception);
-        }
-        try {
-            for (EventStore.Event event : EventCalendar.listSelected(context)) {
-                if (!linked.contains(event.calendarEventId)
-                        && !linksByKey.contains(event.calendarId + ":" + event.key)) {
-                    rows.add(Row.ofEvent(event, today));
-                }
-            }
-        } catch (RuntimeException exception) {
-            Log.w(TAG, "Could not read the selected calendar", exception);
-        }
-        try (Cursor contacts = BirthdayContactEvents.query(context)) {
-            while (contacts != null && contacts.moveToNext()) rows.add(contactRow(context, contacts, today, zone));
-        } catch (RuntimeException exception) {
-            Log.w(TAG, "Could not read contact dates", exception);
-        }
-        Collator nameOrder = Collator.getInstance();
-        rows.sort(Comparator.comparing((Row row) -> row.date.isBefore(today))
-                .thenComparing(row -> row.date)
-                .thenComparing(row -> row.title, nameOrder)
-                .thenComparing(row -> row.sortKey));
-        return rows;
-    }
-
-    private static Row contactRow(Context context, Cursor cursor, LocalDate today, ZoneId zone) {
-        long date = cursor.getLong(cursor.getColumnIndexOrThrow("next_millis"));
-        String person = cursor.getString(cursor.getColumnIndexOrThrow("display_name"));
-        long id = cursor.getLong(cursor.getColumnIndexOrThrow("contact_id"));
-        String lookup = cursor.getString(cursor.getColumnIndexOrThrow("lookup"));
-        Uri uri = lookup == null ? ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)
-                : ContactsContract.Contacts.getLookupUri(id, lookup);
-        int type = cursor.getInt(cursor.getColumnIndexOrThrow("data2"));
-        String label = cursor.getString(cursor.getColumnIndexOrThrow("data3"));
-        if (type == ContactsContract.CommonDataKinds.Event.TYPE_ANNIVERSARY) {
-            label = EventUi.text(context, "event_contact_anniversary");
-        } else if (type == ContactsContract.CommonDataKinds.Event.TYPE_OTHER || (type == 0 && label == null)) {
-            label = EventUi.text(context, "event_contact_other");
-        }
-        String title = type == ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY || label == null || label.trim().isEmpty()
-                ? person : person + " · " + label;
-        ContactEventDate source = ContactEventDate.parse(cursor.getString(cursor.getColumnIndexOrThrow("data1")));
-        LocalDate original = source == null ? null : source.originalDate();
-        int age = -1;
-        if (type == ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY) {
-            age = cursor.getInt(cursor.getColumnIndexOrThrow("age"));
-        } else if (type == ContactsContract.CommonDataKinds.Event.TYPE_ANNIVERSARY && source != null) {
-            age = source.ageOn(today);
-        }
-        return new Row(title, Instant.ofEpochMilli(date).atZone(zone).toLocalDate(), original,
-                null, uri, age, today, "contact:" + cursor.getLong(cursor.getColumnIndexOrThrow("_id")));
     }
 
     private void showRows() {
@@ -475,11 +399,12 @@ public final class EventsFragment extends ListFragment implements PageFragment {
             }
             adapter.rows = matched;
         }
+        setEmptyText(getText(filter.isEmpty() ? R.string.events_empty : R.string.events_search_empty));
         adapter.notifyDataSetChanged();
     }
 
     private static String describe(Row row, MeasureFormat quantities) {
-        String date = EventUi.format(row.original == null ? row.date : row.original, row.original != null);
+        String date = EventUi.format(row.originalDate == null ? row.date : row.originalDate, row.originalDate != null);
         return row.age >= 0 ? date + " · " + quantities.formatMeasures(new Measure(row.age, MeasureUnit.YEAR)) : date;
     }
 
@@ -500,7 +425,7 @@ public final class EventsFragment extends ListFragment implements PageFragment {
             com.omrade.alarmin.UiSettings.applySpacing(view);
             Row row = getItem(position);
             ((TextView) view.findViewById(android.R.id.text1)).setText(row.title);
-            ((TextView) view.findViewById(android.R.id.text2)).setText(describe(row, quantities));
+            ((TextView) view.findViewById(android.R.id.text2)).setText(describe(row, quantities) + "\n" + row.note);
             TextView remaining = view.findViewById(COUNTDOWN_ID);
             if (row.daysUntil < 0) {
                 remaining.setText(null);
@@ -520,7 +445,9 @@ public final class EventsFragment extends ListFragment implements PageFragment {
             TextView detail = view.findViewById(android.R.id.text2);
             title.setMaxLines(1);
             title.setEllipsize(TextUtils.TruncateAt.END);
-            detail.setMaxLines(1);
+            detail.setSingleLine(false);
+            detail.setMaxLines(5);
+            view.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
             detail.setEllipsize(TextUtils.TruncateAt.END);
 
             TextView remaining = new TextView(view.getContext());
@@ -544,42 +471,4 @@ public final class EventsFragment extends ListFragment implements PageFragment {
         }
     }
 
-    private static final class Row {
-        final String title;
-        final LocalDate date;
-        final LocalDate original;
-        final EventStore.Event event;
-        final Uri contact;
-        final int age;
-        final long daysUntil;
-        final String sortKey;
-
-        Row(String title, LocalDate date, LocalDate original, EventStore.Event event, Uri contact, int age,
-                LocalDate today, String sortKey) {
-            this.title = title == null ? "" : title;
-            this.date = date;
-            this.original = original;
-            this.event = event;
-            this.contact = contact;
-            this.age = age;
-            this.daysUntil = ChronoUnit.DAYS.between(today, date);
-            this.sortKey = sortKey;
-        }
-
-        static Row ofEvent(EventStore.Event event, LocalDate today) {
-            LocalDate next = EventDates.next(event, today);
-            LocalDate stored = event.year > 0 ? LocalDate.of(event.year, event.month, event.day) : null;
-            if (next == null) next = stored == null ? LocalDate.of(today.getYear(), event.month, event.day) : stored;
-            // A provider-only recurring DTSTART can be a technical anchor, including restored yearless events.
-            LocalDate original = event.originalDate();
-            int years = event.yearly && original != null && !today.isBefore(original)
-                    ? Period.between(original, today).getYears() : -1;
-            return new Row(event.title, next, original, event, null, years, today,
-                    (event.id > 0 ? "local:" : "calendar:") + Math.abs(event.id));
-        }
-
-        boolean editable() {
-            return event != null && event.id > 0;
-        }
-    }
 }

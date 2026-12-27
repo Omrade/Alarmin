@@ -39,4 +39,19 @@
     <string name="event_contact_other">Событие контакта</string>
     <string name="event_day_label">День</string>
     <string name="event_month_label">Месяц</string>
+    <string name="events_empty">Событий пока нет</string>
+    <string name="events_search_empty">События не найдены</string>
+    <string name="event_origin_linked">На устройстве и в календаре</string>
+    <string name="event_origin_saved">Локальная копия · Связь с календарём недоступна</string>
+    <string name="event_origin_pending">Локальная копия · Календарь не обновлён</string>
+    <string name="event_origin_birthday">Контакты · День рождения</string>
+    <string name="event_origin_contact">Контакты</string>
+    <string name="event_reminder_global_off">Напоминания о событиях выключены в настройках</string>
+    <string name="event_reminder_blocked">Уведомления заблокированы в Android</string>
+    <string name="event_reminder_off">Без напоминания</string>
+    <string name="event_reminder_on">Напоминание включено</string>
+    <string name="event_reminder_expired">Событие прошло</string>
+    <string name="event_reminder_external">Без напоминания в Alarmin</string>
+    <string name="event_reminder_unknown">Проверьте настройки напоминаний</string>
+    <string name="events_read_failed">Не удалось загрузить события</string>
 </resources>

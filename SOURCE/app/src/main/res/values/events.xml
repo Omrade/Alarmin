@@ -39,4 +39,19 @@
     <string name="event_contact_other">Contact event</string>
     <string name="event_day_label">Day</string>
     <string name="event_month_label">Month</string>
+    <string name="events_empty">No events yet</string>
+    <string name="events_search_empty">No matching events</string>
+    <string name="event_origin_linked">On device and in calendar</string>
+    <string name="event_origin_saved">Local copy · Calendar link unavailable</string>
+    <string name="event_origin_pending">Local copy · Calendar update pending</string>
+    <string name="event_origin_birthday">Contacts · Birthday</string>
+    <string name="event_origin_contact">Contacts</string>
+    <string name="event_reminder_global_off">Event reminders off in settings</string>
+    <string name="event_reminder_blocked">Notifications blocked by Android</string>
+    <string name="event_reminder_off">Reminder off</string>
+    <string name="event_reminder_on">Reminder on</string>
+    <string name="event_reminder_expired">Past event</string>
+    <string name="event_reminder_external">No reminder in Alarmin</string>
+    <string name="event_reminder_unknown">Check reminder settings</string>
+    <string name="events_read_failed">Could not load events</string>
 </resources>

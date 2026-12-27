@@ -27,3 +27,4 @@
 | 2026-12-27 | `c8d5c91abe380523260fe182355aa320b8ee9efc` | Observe a scheduled silent alarm with the QA process detached |
 | 2026-12-27 | `e00cab1288a7a81126303a661a125fac793edf00` | Separate fork and original developer profiles on both About screens |
 | 2026-12-27 | `c0a291fe4702c917b6f20ee7a25f6fa77844647d` | Wake older displays at ring time and preserve unedited voice defaults |
+| 2026-12-27 | `f2be33322f9b2f4d1298207e450a2bd1d8200dbc` | Share event rows across both shells and guard calendar links, leap dates and reminder state |

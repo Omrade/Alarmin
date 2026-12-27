@@ -132,7 +132,16 @@ public final class EventCalendar {
         return event;
     }
 
-    public static EventStore.Event push(Context context, EventStore.Event event) {
+    /** Saving a restored or hidden calendar link is not consent to switch the selected calendar. */
+    public static void saveLink(Context context, EventStore.Event event, boolean chosenInEditor) {
+        if (chosenInEditor) select(context, event.calendarId);
+        EventStore.Event mirror = push(context, event);
+        if (!EventStore.updateCalendarLink(context, event, mirror.calendarId, mirror.calendarEventId)) {
+            throw new IllegalStateException("Local calendar binding changed");
+        }
+    }
+
+    private static EventStore.Event push(Context context, EventStore.Event event) {
         requireWritable(context, event);
         ContentResolver resolver = context.getContentResolver();
         ContentValues values = values(context, event);
@@ -161,6 +170,7 @@ public final class EventCalendar {
 
     private static void requireWritable(Context context, EventStore.Event event) {
         if (event.id <= 0 || event.key == null || event.key.isEmpty() || event.calendarId <= 0
+                || event.calendarId != selectedId(context)
                 || calendars(context).stream().noneMatch(calendar -> calendar.id == event.calendarId && calendar.writable)) {
             throw new IllegalStateException("The chosen calendar is not writable");
         }
@@ -231,6 +241,7 @@ public final class EventCalendar {
         if (row.getInt(4) != 1 || row.isNull(3) || nonempty(row.getString(6)) || nonempty(row.getString(7))
                 || nonempty(row.getString(8)) || row.getLong(9) != 0) return null;
         LocalDate day = Instant.ofEpochMilli(row.getLong(3)).atOffset(ZoneOffset.UTC).toLocalDate();
+        if (day.getYear() < 1 || day.getYear() > 9999) return null;
         String rule = row.getString(5);
         boolean yearly = nonempty(rule);
         if (yearly && !yearlyRule(rule, day)) return null;

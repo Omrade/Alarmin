@@ -19,6 +19,7 @@ import android.widget.NumberPicker;
 import android.widget.TextView;
 
 import com.omrade.alarmin.CustomActivity;
+import com.omrade.alarmin.birthdays.EventReminders;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -38,10 +39,13 @@ public final class EventEditor extends CustomActivity {
     private LocalDate date;
     private long targetCalendar;
     private String calendarTitle;
+    private boolean calendarChosen;
     private EditText name;
     private CheckBox includeYear;
     private CheckBox yearly;
     private CheckBox reminder;
+    private int preferredYear;
+    private int reminderStatus;
     private TextView dateText;
     private TextView storageText;
 
@@ -74,8 +78,9 @@ public final class EventEditor extends CustomActivity {
         reminder = findViewById(id("event_reminder"));
         dateText = findViewById(id("event_date_text"));
         storageText = findViewById(id("event_storage_text"));
+        preferredYear = original == null ? 0 : original.year;
         date = original == null ? LocalDate.now()
-                : LocalDate.of(original.year == 0 ? 2000 : original.year, original.month, original.day);
+                : EventDates.editorDate(MonthDay.of(original.month, original.day), preferredYear, LocalDate.now());
         targetCalendar = original == null ? 0 : original.calendarId;
         if (original != null) name.setText(original.title);
         yearly.setChecked(original == null || original.yearly);
@@ -83,9 +88,11 @@ public final class EventEditor extends CustomActivity {
         includeYear.setEnabled(yearly.isChecked());
         reminder.setChecked(original == null || original.reminder);
         if (state != null) {
+            preferredYear = state.getInt("preferred_year", preferredYear);
             date = LocalDate.ofEpochDay(state.getLong("date", date.toEpochDay()));
             targetCalendar = state.getLong("calendar", targetCalendar);
             calendarTitle = state.getString("calendar_title");
+            calendarChosen = state.getBoolean("calendar_chosen", false);
         }
 
         findViewById(id("event_date_row")).setOnClickListener(this::chooseDate);
@@ -93,14 +100,13 @@ public final class EventEditor extends CustomActivity {
         yearly.setOnCheckedChangeListener((button, checked) -> {
             if (!checked) includeYear.setChecked(true);
             includeYear.setEnabled(checked);
-        });
-        includeYear.setOnCheckedChangeListener((button, present) -> {
-            if (present && date.getYear() == 2000 && (original == null || original.year == 0)) {
-                LocalDate next = EventDates.next(date.getMonthValue(), date.getDayOfMonth(), 0, true, LocalDate.now());
-                if (next != null) date = next;
-            }
             showDate();
         });
+        includeYear.setOnCheckedChangeListener((button, present) -> {
+            if (present) date = EventDates.editorDate(MonthDay.from(date), preferredYear, LocalDate.now());
+            showDate();
+        });
+        reminder.setOnCheckedChangeListener((button, checked) -> showDate());
         showDate();
         showStorage();
     }
@@ -109,8 +115,10 @@ public final class EventEditor extends CustomActivity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         if (date != null) state.putLong("date", date.toEpochDay());
+        state.putInt("preferred_year", preferredYear);
         state.putLong("calendar", targetCalendar);
         state.putString("calendar_title", calendarTitle);
+        state.putBoolean("calendar_chosen", calendarChosen);
     }
 
     @Override
@@ -165,11 +173,7 @@ public final class EventEditor extends CustomActivity {
         if (pending) {
             try {
                 if (!EventUi.calendarWritable(this)) throw new SecurityException("No calendar permission");
-                EventCalendar.select(this, targetCalendar);
-                EventStore.Event mirror = EventCalendar.push(this, saved);
-                if (!EventStore.updateCalendarLink(this, saved, mirror.calendarId, mirror.calendarEventId)) {
-                    throw new IllegalStateException("Local calendar binding changed");
-                }
+                EventCalendar.saveLink(this, saved, calendarChosen);
             } catch (RuntimeException exception) {
                 Log.w(TAG, "Could not update the calendar", exception);
                 EventUi.message(this, "event_calendar_update_failed");
@@ -185,6 +189,7 @@ public final class EventEditor extends CustomActivity {
             return;
         }
         DatePickerDialog dialog = new DatePickerDialog(this, (picker, year, month, day) -> {
+            preferredYear = year;
             date = LocalDate.of(year, month + 1, day);
             showDate();
         }, date.getYear(), date.getMonthValue() - 1, date.getDayOfMonth());
@@ -224,7 +229,8 @@ public final class EventEditor extends CustomActivity {
                     day.clearFocus();
                     month.clearFocus();
                     try {
-                        date = MonthDay.of(month.getValue(), day.getValue()).atYear(2000);
+                        date = EventDates.editorDate(MonthDay.of(month.getValue(), day.getValue()),
+                                preferredYear, LocalDate.now());
                         showDate();
                     } catch (DateTimeException exception) {
                         EventUi.message(this, "event_date_invalid");
@@ -243,6 +249,7 @@ public final class EventEditor extends CustomActivity {
                                     .setMessage(EventUi.text(this, "event_calendar_detach_confirm"))
                                     .setPositiveButton(android.R.string.ok, (confirmation, button) -> {
                                         targetCalendar = 0;
+                                        calendarChosen = false;
                                         calendarTitle = null;
                                         showStorage();
                                     })
@@ -258,6 +265,7 @@ public final class EventEditor extends CustomActivity {
                         (dialog, position) -> {
                             if (position == 0) {
                                 targetCalendar = 0;
+                                calendarChosen = false;
                                 calendarTitle = null;
                                 showStorage();
                             } else if (EventUi.calendarWritable(this)) {
@@ -273,6 +281,7 @@ public final class EventEditor extends CustomActivity {
     private void chooseCalendar() {
         EventUi.chooseCalendar(this, true, false, selected -> {
             targetCalendar = selected;
+            calendarChosen = true;
             calendarTitle = null;
             for (EventCalendar.CalendarOption option : EventCalendar.calendars(this)) {
                 if (option.id == selected) {
@@ -292,8 +301,23 @@ public final class EventEditor extends CustomActivity {
         else EventUi.message(this, "event_calendar_access");
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (dateText == null) return;
+        reminderStatus = EventReminders.statusLabel(this);
+        showDate();
+    }
+
     private void showDate() {
         dateText.setText(EventUi.format(date, includeYear.isChecked()));
+        boolean past = !yearly.isChecked() && date.isBefore(LocalDate.now());
+        reminder.setEnabled(!past);
+        int status = past ? R.string.event_reminder_expired : reminderStatus;
+        TextView hint = findViewById(R.id.event_reminder_hint);
+        boolean show = past || (reminder.isChecked() && status != 0 && status != R.string.event_reminder_on);
+        hint.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) hint.setText(status);
     }
 
     private void showStorage() {

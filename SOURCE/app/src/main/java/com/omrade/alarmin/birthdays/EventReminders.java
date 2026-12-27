@@ -2,6 +2,7 @@ package com.omrade.alarmin.birthdays;
 
 import android.Manifest;
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.ContentUris;
@@ -19,6 +20,7 @@ import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
 import com.omrade.alarmin.Misc;
+import com.omrade.alarmin.R;
 import com.omrade.alarmin.events.EventCalendar;
 import com.omrade.alarmin.events.EventDates;
 import com.omrade.alarmin.events.EventStore;
@@ -47,6 +49,25 @@ public final class EventReminders {
     private static final int BIRTHDAY = com.omrade.alarmin.R.string.birthday;
 
     private EventReminders() {}
+
+    /** Check the same settings and channel as delivery without creating a channel when merely browsing. */
+    public static int statusLabel(Context context) {
+        try {
+            Settings settings = Settings.read(context);
+            if (!settings.enabled) return R.string.event_reminder_global_off;
+            return allowed(context.getSystemService(NotificationManager.class), settings)
+                    ? R.string.event_reminder_on : R.string.event_reminder_blocked;
+        } catch (RuntimeException unavailable) {
+            return R.string.event_reminder_unknown;
+        }
+    }
+
+    private static boolean allowed(NotificationManager manager, Settings settings) {
+        if (manager == null || !manager.areNotificationsEnabled()) return false;
+        String id = ReminderNotifications.channelId(false, settings.sound, settings.vibrate);
+        NotificationChannel channel = manager.getNotificationChannel(id);
+        return channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
 
     public static synchronized void onAlarm(Context context) {
         updateAll(context);
@@ -105,7 +126,7 @@ public final class EventReminders {
         schedule(context, operation, next == null ? 0
                 : next.atTime(time).atZone(zone).toInstant().toEpochMilli());
         Map<String, Long> visible = cancelObsolete(notices, active);
-        if (timeReached && notices.areNotificationsEnabled()) {
+        if (timeReached && allowed(notices, settings)) {
             postDue(context, notices, active, visible, settings, today, zone);
         }
     }

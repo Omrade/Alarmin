@@ -1,13 +1,17 @@
 package com.omrade.alarmin.events;
 
-import com.omrade.alarmin.R;
-
 import java.time.LocalDate;
 import java.time.MonthDay;
 
 /** Calendar dates are civil dates and do not move when the device time zone changes. */
 public final class EventDates {
     private EventDates() {}
+
+    /** A year hidden by the editor must never be replaced with a placeholder such as 2000. */
+    public static LocalDate editorDate(MonthDay day, int preferredYear, LocalDate today) {
+        if (preferredYear > 0 && day.isValidYear(preferredYear)) return day.atYear(preferredYear);
+        return next(day.getMonthValue(), day.getDayOfMonth(), 0, true, today);
+    }
 
     public static LocalDate next(EventStore.Event event, LocalDate from) {
         return next(event.month, event.day, event.year, event.yearly, from);

@@ -14,9 +14,13 @@ import com.omrade.alarmin.UiSettings;
 public final class ReminderNotifications {
     private ReminderNotifications() {}
 
-    public static Notification.Builder create(Context context, boolean task, boolean sound, boolean vibrate) {
-        String channelId = (task ? "task" : "event") + (sound ? "_audio" : "_silent")
+    public static String channelId(boolean task, boolean sound, boolean vibrate) {
+        return (task ? "task" : "event") + (sound ? "_audio" : "_silent")
                 + (vibrate ? "_vibration" : "");
+    }
+
+    public static Notification.Builder create(Context context, boolean task, boolean sound, boolean vibrate) {
+        String channelId = channelId(task, sound, vibrate);
         String title = context.getString(task ? R.string.tasks : R.string.events_title)
                 + " · " + context.getString(sound
                         ? vibrate ? R.string.db_sound_and_vibrate : R.string.db_sound

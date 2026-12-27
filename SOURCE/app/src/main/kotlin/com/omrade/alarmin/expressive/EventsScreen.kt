@@ -205,7 +205,7 @@ fun EventsScreen(modifier: Modifier = Modifier) {
     }
     detail?.let { row ->
         PredictiveAlertDialog(onDismissRequest = { detail = null }, title = { Text(row.title) },
-            text = { Text(featureDate(row.originalDate ?: row.date, row.originalDate != null)) }, confirmButton = {
+            text = { Text(featureDate(row.originalDate ?: row.date, row.originalDate != null) + "\n" + row.note) }, confirmButton = {
                 TextButton(onClick = { detail = null }) { Text(featureLabel("Close", "Закрыть")) }
             })
     }
@@ -224,24 +224,16 @@ private fun EventCard(row: ModernEventRow, quantities: MeasureFormat, todayLabel
                 verticalArrangement = Arrangement.spacedBy(spacing.eventGap)) {
                 Text(row.title, style = MaterialTheme.typography.titleMedium)
                 val date = featureDate(row.originalDate ?: row.date, row.originalDate != null)
-                val years = row.age.takeIf { it >= 0 } ?: row.elapsedYears
+                val years = row.age.takeIf { it >= 0 }
                 val dateSummary = remember(date, years, quantities) {
                     if (years == null) date else "$date · ${quantities.formatMeasures(Measure(years, MeasureUnit.YEAR))}"
                 }
-                val remaining = row.daysUntil?.let { days ->
+                val remaining = row.daysUntil.takeIf { it >= 0 }?.let { days ->
                     remember(days, todayLabel, quantities) {
                         if (days == 0L) todayLabel else quantities.formatMeasures(Measure(days, MeasureUnit.DAY))
                     }
                 }
-                val source = when {
-                    row.record?.calendarId?.let { it > 0 } == true -> featureLabel("Calendar", "Календарь")
-                    row.source != null -> featureLabel("Contacts", "Контакты")
-                    else -> ""
-                }
-                val notes = mutableListOf<String>()
-                if (source.isNotEmpty()) notes += source
-                if (row.editable && row.record?.reminder == true) notes += featureLabel("Reminder on", "Напоминание включено")
-                val note = if (notes.isNotEmpty()) notes.joinToString(" · ") else null
+                val note = row.note
                 if (density == InterfaceDensity.STANDARD) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(dateSummary, Modifier.weight(1f).alignByBaseline(),
@@ -249,7 +241,7 @@ private fun EventCard(row: ModernEventRow, quantities: MeasureFormat, todayLabel
                         if (remaining != null) Text(remaining, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (note != null) Text(note, style = MaterialTheme.typography.labelMedium,
+                    Text(note, style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     InlineFeatureDetails(dateSummary, remaining, MaterialTheme.typography.bodyMedium, note, spacing.eventGap)
@@ -262,13 +254,13 @@ private fun EventCard(row: ModernEventRow, quantities: MeasureFormat, todayLabel
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     val event = row.record!!
-                    DropdownMenuItem(text = { Text(if (event.reminder) featureLabel("Turn off reminder", "Отключить напоминание")
+                    if (row.daysUntil >= 0 || event.reminder) DropdownMenuItem(text = { Text(if (event.reminder) featureLabel("Turn off reminder", "Отключить напоминание")
                         else featureLabel("Turn on reminder", "Включить напоминание")) },
                         onClick = { menu = false; onReminder() })
                     if (event.calendarId > 0) {
                         DropdownMenuItem(text = { Text(featureLabel("Disconnect calendar", "Отключить связь с календарём")) },
                             onClick = { menu = false; onAction(EventAction.Detach) })
-                        if (event.calendarEventId > 0 && context.canWriteCalendar()) {
+                        if (row.calendarLinked && event.calendarEventId > 0 && context.canWriteCalendar()) {
                             DropdownMenuItem(text = { Text(featureLabel("Delete from calendar only", "Удалить только из календаря")) },
                                 onClick = { menu = false; onAction(EventAction.CalendarDelete) })
                         }

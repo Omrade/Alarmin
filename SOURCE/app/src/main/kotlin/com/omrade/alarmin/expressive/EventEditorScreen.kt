@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.omrade.alarmin.R
+import com.omrade.alarmin.birthdays.EventReminders
 import com.omrade.alarmin.events.EventCalendar
 import com.omrade.alarmin.events.EventDates
 import com.omrade.alarmin.events.EventStore
@@ -44,7 +46,8 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
         return
     }
     val original = loaded?.getOrNull()
-    val initial = original?.let { LocalDate.of(it.year.takeUnless { year -> year == 0 } ?: 2000, it.month, it.day) }
+    var preferredYear by rememberSaveable { mutableIntStateOf(original?.year ?: 0) }
+    val initial = original?.let { EventDates.editorDate(MonthDay.of(it.month, it.day), preferredYear, LocalDate.now()) }
         ?: LocalDate.now()
     var name by rememberSaveable { mutableStateOf(original?.title.orEmpty()) }
     var dateNumber by rememberSaveable { mutableLongStateOf(initial.toEpochDay()) }
@@ -53,10 +56,15 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
     var reminder by rememberSaveable { mutableStateOf(original?.reminder ?: true) }
     var calendarId by rememberSaveable { mutableLongStateOf(original?.calendarId ?: 0L) }
     var calendarTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var calendarChosen by rememberSaveable { mutableStateOf(false) }
     var dialog by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var denied by remember { mutableStateOf(false) }
     val date = LocalDate.ofEpochDay(dateNumber)
+    val past = !yearly && date.isBefore(LocalDate.now())
+    val reminderStatus by produceState(0, context) {
+        value = withContext(Dispatchers.IO) { EventReminders.statusLabel(context) }
+    }
 
     val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (context.canWriteCalendar()) dialog = "calendar"
@@ -64,10 +72,8 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
     }
 
     fun includeYear(known: Boolean) {
-        if (known && !yearKnown && date.year == 2000 && (original == null || original.year == 0)) {
-            EventDates.next(date.monthValue, date.dayOfMonth, 0, true, LocalDate.now())?.let {
-                dateNumber = it.toEpochDay()
-            }
+        if (known && !yearKnown) {
+            dateNumber = EventDates.editorDate(MonthDay.from(date), preferredYear, LocalDate.now()).toEpochDay()
         }
         yearKnown = known
     }
@@ -89,9 +95,7 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
                     ?: return@withContext EventSave(saved = false, pending = false)
                 val stillPending = if (pending) runCatching {
                     check(context.canWriteCalendar())
-                    EventCalendar.select(context, draft.calendarId)
-                    val synced = EventCalendar.push(context, local)
-                    check(EventStore.updateCalendarLink(context, local, synced.calendarId, synced.calendarEventId))
+                    EventCalendar.saveLink(context, local, calendarChosen)
                 }.isFailure else false
                 val refresh = runCatching { EventsData.changed(context) }
                 EventSave(saved = true, pending = stillPending, refreshFailed = refresh.isFailure)
@@ -125,7 +129,11 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
                         if (!it) includeYear(true)
                     }, !saving)
                     FeatureToggle(featureLabel("Include year", "Указать год"), yearKnown, ::includeYear, yearly && !saving)
-                    FeatureToggle(featureLabel("Reminder", "Напоминание"), reminder, { reminder = it }, !saving)
+                    FeatureToggle(featureLabel("Reminder", "Напоминание"), reminder, { reminder = it }, !saving && !past)
+                    if (past || (reminder && reminderStatus != 0 && reminderStatus != R.string.event_reminder_on)) {
+                        Text(context.getString(if (past) R.string.event_reminder_expired else reminderStatus),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             OutlinedCard(Modifier.fillMaxWidth()) {
@@ -155,13 +163,21 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
     }
     when (dialog) {
         "date" -> if (yearKnown) {
-            FeatureDateDialog(date, { dialog = "" }) { dateNumber = it.toEpochDay(); dialog = "" }
+            FeatureDateDialog(date, { dialog = "" }) {
+                preferredYear = it.year
+                dateNumber = it.toEpochDay()
+                dialog = ""
+            }
         } else {
-            MonthDayDialog(MonthDay.from(date), { dialog = "" }) { dateNumber = it.atYear(2000).toEpochDay(); dialog = "" }
+            MonthDayDialog(MonthDay.from(date), { dialog = "" }) {
+                dateNumber = EventDates.editorDate(it, preferredYear, LocalDate.now()).toEpochDay()
+                dialog = ""
+            }
         }
         "calendar" -> FeatureCalendarPicker(writableOnly = true, includeLocal = false, close = { dialog = "" }) { chosen ->
             calendarId = chosen?.id ?: 0L
             calendarTitle = chosen?.title
+            calendarChosen = chosen != null
             dialog = ""
         }
         "detach" -> FeatureConfirm(featureLabel("Disconnect from calendar?", "Отключить связь с календарём?"),
@@ -169,6 +185,7 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
             featureLabel("Disconnect", "Отключить"), { dialog = "" }) {
             calendarId = 0L
             calendarTitle = null
+            calendarChosen = false
             dialog = ""
         }
         "pending" -> PredictiveAlertDialog(onDismissRequest = close,

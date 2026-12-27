@@ -23,6 +23,7 @@
             <CheckBox android:id="@+id/event_year_known" android:text="@string/event_year_known" style="@style/Preference.CheckBox" />
             <CheckBox android:id="@+id/event_yearly" android:text="@string/event_yearly" style="@style/Preference.CheckBox" />
             <CheckBox android:id="@+id/event_reminder" android:text="@string/event_reminder" style="@style/Preference.CheckBox" />
+            <TextView android:id="@+id/event_reminder_hint" android:visibility="gone" style="@style/Preference.Summary" />
         </LinearLayout>
         <View style="@style/Preference.Separator" />
         <LinearLayout android:id="@+id/event_storage_row" style="@style/Preference.Layout.Row">
