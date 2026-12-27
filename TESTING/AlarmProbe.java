@@ -413,6 +413,46 @@ public final class AlarmProbe {
         }
     }
 
+    /** Observe the schedule saved by the editor. Do not write a trigger or reschedule here. */
+    public static void fromDial(Context app, long due, int selected, java.util.function.Consumer<String> save)
+            throws Exception {
+        var p = new AlarmProbe(app);
+        try {
+            check(p.options.edit().putBoolean("alarm_auto_new", true).commit(), "Auto-enable in QA");
+            save.accept(p.label);
+            long id;
+            try (var row = app.getContentResolver().query(ROWS, new String[]{"_id","time_minutes","next_millis","state_id"},
+                    "_id>0 AND name=?",new String[]{p.label},null)) {
+                check(row != null && row.moveToFirst() && row.getCount() == 1, "Saved QA alarm missing");
+                id = row.getLong(0);
+                p.ids.add(id);
+                check(row.getInt(1) == selected && row.getLong(2) == due && row.getInt(3)==1, "Saved time or deadline");
+            }
+            var manager = app.getSystemService(AlarmManager.class);
+            p.waitFor("Dial time missing from AlarmManager",4000,() -> {
+                var next = manager.getNextAlarmClock();
+                return next != null && next.getTriggerTime()==due && next.getShowIntent()!=null
+                        && APP.equals(next.getShowIntent().getCreatorPackage());
+            });
+            Shots.report("PASS dial carry to minute of day " + selected + ", saved and registered " + due);
+            p.waitFor("No live alarm for saved ID",95000,() -> p.main(() -> p.live(id,true)!=null));
+            long delay = System.currentTimeMillis()-due;
+            check(delay >= -1000 && delay < 15000, "Delivery delay " + delay);
+            p.waitFor("Missing service notification", 3500, () -> p.notice(11,0)!=null);
+            Shots.icon(app,p.notice(11,0),"dial ring");
+            Shots.report("PASS editor -> AlarmManager -> live saved ID, observed delayMs=" + delay);
+            SystemClock.sleep(1300);
+            Shots.alarmWindow("classic-dial-ring");
+        } finally {
+            // Recover only our unique tagged fixture if an earlier assertion interrupted the check.
+            if (p.ids.isEmpty()) try (var c = app.getContentResolver().query(ROWS,new String[]{"_id"},
+                    "_id>0 AND name=?", new String[]{p.label},null)) {
+                if (c!=null && c.moveToFirst()) p.ids.add(c.getLong(0));
+            }
+            p.cleanup();
+        }
+    }
+
     /** Short silent signal with a unique title for capturing only our own SystemUI card. */
     public static void sample(Context context) throws Exception {
         check(context.getSharedPreferences("database",0).getString("custom_folder","").contains("/alarmin-qa3-"),

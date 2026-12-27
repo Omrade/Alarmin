@@ -6,6 +6,7 @@ import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
@@ -17,6 +18,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 
 import java.util.ArrayList;
@@ -87,6 +89,7 @@ final class WheelProbe {
             var get = type.getMethod("getTimeMinutes");
             var set = type.getMethod("setTimeMinutes", int.class);
             for (boolean full : new boolean[]{true, false}) {
+                if (!modern) measureClassic(type, full);
                 View picker = (View)(modern
                         ? type.getConstructor(Context.class, boolean.class, int.class, int.class, int.class)
                             .newInstance(home, full, 0xff000000, 0xff303030, 0xffcccccc)
@@ -111,6 +114,48 @@ final class WheelProbe {
             }
             return null;
         });
+        if (!modern) Shots.report("PASS Classic wheel alignment, component widths 320/411/640dp at "
+                + "160/420/240dpi, 12h and 24h, keyboard and AM/PM controls");
+    }
+
+    // Measure real Android views with local resources only. Do not change the phone's settings.
+    private void measureClassic(Class<?> type, boolean full) throws Exception {
+        var keyboard = Class.forName(APP + ".alarms.ClassicTimeInput", true, app.getClassLoader())
+                .getDeclaredConstructor(Context.class, LinearLayout.class, boolean.class);
+        keyboard.setAccessible(true);
+        for (int[] size : new int[][]{{320, 480, 160}, {411, 820, 420}, {640, 360, 240}}) {
+            var config = new Configuration(home.getResources().getConfiguration());
+            config.screenWidthDp = size[0];
+            config.screenHeightDp = size[1];
+            config.densityDpi = size[2];
+            config.orientation = size[0] > size[1] ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
+            Context context = home.createConfigurationContext(config);
+            require(context.getResources().getDisplayMetrics().densityDpi == size[2], "Configuration density");
+            var picker = (LinearLayout)type.getConstructor(Context.class, boolean.class).newInstance(context, full);
+            keyboard.newInstance(context, picker, full);
+            int width = Math.round(size[0] * context.getResources().getDisplayMetrics().density);
+            picker.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            picker.layout(0, 0, picker.getMeasuredWidth(), picker.getMeasuredHeight());
+            Rect h = localBounds(picker, "alarm_wheel_hours"), m = localBounds(picker, "alarm_wheel_minutes");
+            float axis = picker.getWidth() * .5f;
+            require(picker.getWidth() <= width && Math.abs((h.exactCenterX() + m.exactCenterX()) * .5f - axis) <= 1
+                    && Math.abs(h.width() - m.width()) <= 1 && h.right <= m.left, "Wheel symmetry at " + width);
+            if (!drum) require(Math.abs(localBounds(picker, "alarm_wheel_colon").exactCenterX() - axis) <= 1,
+                    "Colon at " + width);
+            int bottom = Math.max(h.bottom, m.bottom);
+            require(localBounds(picker, "alarm_wheel_keyboard").top >= bottom, "Keyboard at " + width);
+            if (!full) require(localBounds(picker, "alarm_wheel_period").top >= bottom, "Period at " + width);
+        }
+    }
+
+    private Rect localBounds(LinearLayout picker, String name) {
+        View part = picker.findViewById(id(name));
+        require(part != null && part.getWidth() > 0 && part.getHeight() > 0, "Missing " + name);
+        Rect bounds = new Rect();
+        part.getDrawingRect(bounds);
+        picker.offsetDescendantRectToMyCoords(part, bounds);
+        return bounds;
     }
 
     private static boolean ours(AccessibilityNodeInfo n) {
@@ -175,11 +220,15 @@ final class WheelProbe {
             return !node.isEditable() && !title.startsWith("Часы, ") && !title.startsWith("Минуты, ")
                     && (title.matches("0?" + value + "([^0-9].*)?") || text.matches("0?" + value));
         });
+        tapNode(tick,"mark "+value);
+    }
+
+    private void tapNode(AccessibilityNodeInfo tick, String item) {
         var r = new Rect();
         tick.getBoundsInScreen(r);
         var root = ui.getRootInActiveWindow();
         require(!r.isEmpty() && ours(root) && tick.getWindowId() == root.getWindowId(), "Missing dial mark bounds");
-        Shots.report("Dial mark "+value+" "+r.toShortString());
+        Shots.report("Dial "+item+" "+r.toShortString());
         long start = SystemClock.uptimeMillis();
         for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
             var event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, r.centerX(), r.centerY(), 0);
@@ -282,6 +331,41 @@ final class WheelProbe {
         act(column(hour), SET, args);
         runner.waitForIdleSync();
         require(value(hour) == value, "Incorrect selection " + value);
+    }
+
+    private static Rect bounds(View view) {
+        require(view != null && view.isShown() && view.getWidth() > 0 && view.getHeight() > 0, "Hidden time control");
+        int[] point = new int[2];
+        view.getLocationOnScreen(point);
+        return new Rect(point[0], point[1], point[0] + view.getWidth(), point[1] + view.getHeight());
+    }
+
+    private void centered(boolean typing) throws Exception {
+        if (modern || dial != 0) return;
+        Activity activity = editor();
+        String report = main(() -> {
+            // Exclude the area reserved by Android for side navigation.
+            Rect form = bounds(activity.findViewById(id("key_layout")));
+            Rect left = bounds(activity.findViewById(id(typing ? "manual_hour" : "alarm_wheel_hours")));
+            Rect right = bounds(activity.findViewById(id(typing ? "manual_minute" : "alarm_wheel_minutes")));
+            float axis = form.exactCenterX();
+            float middle = (left.exactCenterX() + right.exactCenterX()) / 2f;
+            require(Math.abs(middle - axis) <= 1 && Math.abs(left.width() - right.width()) <= 1
+                    && left.right <= right.left && Math.abs(left.centerY() - right.centerY()) <= 1,
+                    "Unbalanced picker " + left + " " + right + " in " + form);
+            if (!typing) {
+                Rect button = bounds(activity.findViewById(id("alarm_wheel_keyboard")));
+                require(button.top >= Math.max(left.bottom, right.bottom), "Keyboard overlaps wheels " + button);
+                if (!drum) {
+                    Rect colon = bounds(activity.findViewById(id("alarm_wheel_colon")));
+                    require(Math.abs(colon.exactCenterX() - axis) <= 1, "Colon off axis " + colon);
+                }
+            }
+            return "PASS centered " + (drum ? "drum" : "wheel") + (typing ? " keyboard" : "")
+                    + " form=" + form.width() + "px density=" + activity.getResources().getDisplayMetrics().densityDpi
+                    + " axis=" + axis + " columns=" + left.exactCenterX() + "," + right.exactCenterX();
+        });
+        Shots.report(report);
     }
 
     private void drag(boolean fast) {
@@ -393,27 +477,91 @@ final class WheelProbe {
         }
     }
 
+    private Rect minuteMark(String description) {
+        var node = await(description, n -> description.equals(String.valueOf(n.getContentDescription())));
+        Rect r = new Rect();
+        node.getBoundsInScreen(r);
+        require(!r.isEmpty(), "Empty mark " + description);
+        return r;
+    }
+
     private void faceDrag(boolean hours, int from, int to, int steps, int delay) {
-        // The minute gesture must work immediately after the hour gesture, with no tab click.
-        String title = hours ? "Циферблат, часы" : "Циферблат, минуты";
-        var face = await(title, n -> title.contentEquals(String.valueOf(n.getContentDescription())));
-        var rect = new Rect();
-        face.getBoundsInScreen(rect);
-        require(rect.width() > 0 && Math.abs(rect.width() - rect.height()) <= 2 && ours(ui.getRootInActiveWindow()),
-                "Face geometry " + rect);
+        // Use the visible marks of the actual Compose dial, not a fixed dialog size.
+        float cx, cy, radius;
+        if (dial == 0) {
+            Rect left = minuteMark("45, Минуты");
+            Rect right = minuteMark("15, Минуты");
+            cx = (left.exactCenterX() + right.exactCenterX()) / 2f;
+            cy = (left.exactCenterY() + right.exactCenterY()) / 2f;
+            radius = right.exactCenterX() - cx;
+            require(radius > 0 && Math.abs(left.centerY() - right.centerY()) <= 2, "Minute mark geometry");
+        } else {
+            String title = hours ? "Циферблат, часы" : "Циферблат, минуты";
+            var face = await(title, n -> title.contentEquals(String.valueOf(n.getContentDescription())));
+            var rect = new Rect();
+            face.getBoundsInScreen(rect);
+            require(rect.width() > 0 && Math.abs(rect.width() - rect.height()) <= 2, "Face geometry " + rect);
+            cx = rect.exactCenterX();
+            cy = rect.exactCenterY();
+            radius = rect.width() * .37f;
+        }
+        require(ours(ui.getRootInActiveWindow()), "Dial window lost focus");
         long start = SystemClock.uptimeMillis();
         for (int i = 0; i <= steps; i++) {
             double index = from + (to - from) * (double)i / steps;
             double radians = Math.PI * 2 * index / (hours ? 12 : 60);
             int kind = i == 0 ? MotionEvent.ACTION_DOWN : i == steps ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
-            float x = rect.exactCenterX() + (float)(Math.sin(radians) * rect.width() * .37);
-            float y = rect.exactCenterY() - (float)(Math.cos(radians) * rect.width() * .37);
+            float x = cx + (float)(Math.sin(radians) * radius);
+            float y = cy - (float)(Math.cos(radians) * radius);
             var e = MotionEvent.obtain(start, SystemClock.uptimeMillis(), kind, x, y, 0);
             e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
             try { require(ui.injectInputEvent(e, true), "Face gesture"); } finally { e.recycle(); }
             SystemClock.sleep(delay);
+            if (!hours && dial==2 && from==55 && to==65 && i%5==0) {
+                Shots.show((modern ? "expressive" : "classic")+"-roman-motion-"+(i/5));
+            }
         }
-        SystemClock.sleep(330);
+        runner.waitForIdleSync();
+        SystemClock.sleep(130);
+    }
+
+    private AccessibilityNodeInfo dialField(String field, int value) {
+        return await(field + value, node -> String.valueOf(node.getContentDescription()).startsWith(field)
+                && (Build.VERSION.SDK_INT >= 34 || node.refresh())
+                && String.valueOf(node.getContentDescription()).matches(field + "0?" + value));
+    }
+
+    private void expectDial(int h, int m) {
+        boolean full = DateFormat.is24HourFormat(app);
+        int display = full ? h : (h + 11) % 12 + 1;
+        dialField("Часы, ", display);
+        dialField("Минуты, ", m);
+        if (!full) {
+            String period = java.text.DateFormatSymbols.getInstance(app.getResources().getConfiguration()
+                    .getLocales().get(0)).getAmPmStrings()[h / 12];
+            await("dial period " + period, n -> period.equalsIgnoreCase(String.valueOf(n.getText())));
+        }
+    }
+
+    private void minuteTurns(String name) {
+        expectDial(0, 0);
+        // Independent taps at opposite sides of the boundary must not carry an hour.
+        faceDrag(false, 59, 59, 1, 45);
+        expectDial(0, 59);
+        faceDrag(false, 0, 0, 1, 45);
+        expectDial(0, 0);
+        // A single DOWN/UP pair per two complete turns. The end angle alone is insufficient.
+        faceDrag(false, 0, 120, 40, 9);
+        expectDial(2, 0);
+        faceDrag(false, 0, -120, 40, 9);
+        expectDial(0, 0);
+        faceDrag(false, 0, -1, 4, 24);
+        expectDial(23, 59);
+        Shots.show(name + "-2359");
+        faceDrag(false, 59, 60, 4, 24);
+        expectDial(0, 0);
+        Shots.show(name + "-0000");
+        Shots.report("PASS " + name + " minute taps keep hour, two turns both ways, 00:00 -> 23:59 -> 00:00");
     }
 
     private void classicKeyboard(String h, String m, boolean back) throws Exception {
@@ -428,8 +576,10 @@ final class WheelProbe {
             return null;
         });
         runner.waitForIdleSync();
+        centered(true);
         if (!back) return;
         if (dial == 1) Shots.show("classic-manual-analog");
+        if (dial == 0 && !drum) Shots.show("classic-manual-wheel");
         click(dial == 0 ? "Колесо" : "Циферблат");
         SystemClock.sleep(550);
         require(value(true) == 8 && value(false) == 37, "Classic keyboard return");
@@ -468,12 +618,21 @@ final class WheelProbe {
         require(value(true) == 12 && value(false) == 8, "Hour crossing");
         await("automatic minute selection", n -> "Циферблат, минуты".contentEquals(String.valueOf(n.getContentDescription())));
         faceDrag(false, 59, 61, 6, 8);
-        require(value(false) == 1 && value(true) == 12, "Minute crossing");
+        expectDial(13, 1);
+        if (dial==2) {
+            faceDrag(false,55,65,20,20);
+            expectDial(14,5);
+            Shots.report("PASS continuous minute arc 13:55 through 14:05, fractional positions captured");
+        }
         Shots.report("PASS " + name + " hour gesture auto-advanced to minutes without a click");
         click(column(true));
         await("return to hours", n -> "Циферблат, часы".equals(String.valueOf(n.getContentDescription())));
-        chooseHour(23);
-        set(false, 59);
+        chooseHour(0);
+        set(false, 0);
+        click(column(false));
+        minuteTurns(name);
+        faceDrag(false, 0, -1, 4, 24);
+        expectDial(23, 59);
         long id = save(true,1439);
         open(true);
         require(value(true) == (full ? 23 : 11) && value(false) == 59, "Dial reopen 23:59");
@@ -533,8 +692,10 @@ final class WheelProbe {
             int after = value(false);
             require(value(true) == 7 && after > 27, "Fling " + after);
             set(false, 25);
+            centered(false);
             Shots.show(shell + style + "-portrait");
             rotate(0, 2);
+            centered(false);
             Shots.show(shell + style + "-landscape");
             rotate(1, 1);
             chooseHour(23);
@@ -555,9 +716,17 @@ final class WheelProbe {
                 await("alarm editor", n -> matches(n, "Сохранить"));
                 openTime();
                 await("dial keyboard toggle", n -> matches(n, "Ввести время"));
+                tapNode(dialField("Минуты, ", 0),"minute field");
+                minuteTurns("expressive-dial");
+                tapNode(dialField("Часы, ", full ? 0 : 12),"hour field");
                 materialTick(7);
                 // 25 cannot be an hour mark. No click on the minute selector in between.
                 materialTick(25);
+                expectDial(7, 25);
+                faceDrag(false, 25, -35, 24, 10);
+                expectDial(6, 25);
+                faceDrag(false, 25, 85, 24, 10);
+                expectDial(7, 25);
                 Shots.show("expressive-dial-edit");
                 require(save(false, 445) == id, "Same record after Material dial edit");
                 Shots.report("PASS standard dial auto-advance 07:25");

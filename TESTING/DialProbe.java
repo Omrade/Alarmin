@@ -24,7 +24,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
-/** On-device input test. Save only an inactive marked record in the isolated QA work area. */
+/** On-device input test. Save only a marked record in the isolated QA work area. */
 public final class DialProbe {
     private static final String APP = "com.omrade.alarmin";
     private static final String LOG = "AlarminProbe";
@@ -244,13 +244,16 @@ public final class DialProbe {
             // for a second sample, so the assertion isn't about a predicted position.
             if (n > 0) point(MotionEvent.ACTION_MOVE, angle, inner);
             int index = Math.floorMod(angle / 30, 12);
-            h = !hourMode ? fixed : inner ? (index == 0 ? 0 : index + 12) : (index == 0 ? 12 : index);
+            int carry = Math.floorDiv(angle,360) - Math.floorDiv(direction * -30,360);
+            h = !hourMode ? Math.floorMod(fixed + carry,24) : inner ? (index == 0 ? 0 : index + 12) : (index == 0 ? 12 : index);
             m = hourMode ? fixed : index * 5;
             expect(h, m);
         }
         point(MotionEvent.ACTION_UP, angle, inner);
         expect(h, m);
-        require(moves - oldMoves >= 26 && downs == ups, "Missing movement or release");
+        // Minute input is handled by the enclosing AlarmTimePicker. The platform listener
+        // above observes only the native hour rings on supported layouts.
+        require((!hourMode || moves - oldMoves >= 26) && downs == ups, "Missing movement or release");
         Log.i(LOG, "PASS dial " + phase + ", moves=" + (moves - oldMoves)
                 + ", durationMs=" + (SystemClock.uptimeMillis() - start));
     }
@@ -357,20 +360,45 @@ public final class DialProbe {
         turns(true, true, -1, false, 5);
         turns(false, false, -1, true, 23);
 
-        header(hours);
+        format(true,23);
         header(minutes);
         phase = "59/00/01";
-        // Land between printed labels, beyond Android's wider zero-minute target.
-        point(MotionEvent.ACTION_DOWN, -10, false);
-        expect(23, 59);
+        touch(0,23,0,false);
+        touch(-6,23,59,false);
+        Shots.show("classic-dial-2359");
+        phase = "minute outside circle";
+        float cornerX = cx + radius * .78f, cornerY = cy - radius * .78f;
+        send(MotionEvent.ACTION_DOWN,cornerX,cornerY);
+        send(MotionEvent.ACTION_UP,cornerX,cornerY);
+        runner.waitForIdleSync();
+        expect(23,59);
+        phase = "minute jitter";
+        float near = radius * .28f;
+        send(MotionEvent.ACTION_DOWN,cx - near * .075f,cy - near);
+        expect(23,59);
+        send(MotionEvent.ACTION_MOVE,cx - near * .012f,cy - near);
+        send(MotionEvent.ACTION_UP,cx - near * .012f,cy - near);
+        runner.waitForIdleSync();
+        expect(23,59);
+        Shots.report("PASS Classic minute corners and near-centre tap drift");
+        phase = "midnight carry";
+        point(MotionEvent.ACTION_DOWN, -6, false);
+        expect(23,59);
         point(MotionEvent.ACTION_MOVE, 0, false);
         point(MotionEvent.ACTION_MOVE, 0, false);
-        expect(23, 0);
-        point(MotionEvent.ACTION_MOVE, 10, false);
-        point(MotionEvent.ACTION_MOVE, 10, false);
-        expect(23, 1);
-        point(MotionEvent.ACTION_UP, 10, false);
-        expect(23, 1);
+        expect(0,0);
+        point(MotionEvent.ACTION_UP, 0, false);
+        expect(0,0);
+        Shots.show("classic-dial-0000");
+        point(MotionEvent.ACTION_DOWN, 6, false);
+        expect(0,1);
+        point(MotionEvent.ACTION_MOVE, 0, false);
+        expect(0,0);
+        point(MotionEvent.ACTION_MOVE, -6, false);
+        expect(23,59);
+        point(MotionEvent.ACTION_UP, -6, false);
+        expect(23,59);
+        Shots.report("PASS Classic minute tap, forward and reverse midnight, duplicate samples");
 
         phase = "12 h PM";
         format(false, 15);
@@ -382,8 +410,10 @@ public final class DialProbe {
 
         phase = "final 24 h";
         format(true, 7);
-        touch(240, 8, 37, false);
-        touch(120, 8, 20, false);
+        touch(210, 7, 37, false);
+        point(MotionEvent.ACTION_DOWN, -6, false);
+        for (int i=0; i<=20; i++) point(MotionEvent.ACTION_MOVE,i*6,false);
+        point(MotionEvent.ACTION_UP,120,false);
         require(downs == ups && cancels == 0, "Unbalanced dial gestures");
         Shots.show("classic-dial");
         expect(8, 20);
@@ -392,7 +422,36 @@ public final class DialProbe {
                 + "tap, hold, down/up=" + downs + ", move=" + moves + ", cancel=" + cancels + ", compact footer, save 08:20, reopen, type 09:41, return to dial, edit, cleanup";
     }
 
-    public static String run(Instrumentation runner, Context app) throws Exception {
+    private String fire() throws Exception {
+        var config = app.getSharedPreferences("database", 0);
+        String work = app.getSharedPreferences("qa_alpha_3_update_work", 0).getString("path", "");
+        require(config.getBoolean("custom_enabled", false) && work.equals(config.getString("custom_folder", ""))
+                && work.startsWith(app.getFilesDir().getAbsolutePath() + "/alarmin-qa3-")
+                && countAlarms()==0, "Isolated empty QA area required");
+        long due = (System.currentTimeMillis() + 80000L) / 60000L * 60000L;
+        var local = java.util.Calendar.getInstance();
+        local.setTimeInMillis(due);
+        int target = local.get(java.util.Calendar.HOUR_OF_DAY)*60 + local.get(java.util.Calendar.MINUTE);
+        format(true,(target/60+23)%24);
+        header(minutes);
+        point(MotionEvent.ACTION_DOWN,-6,false);
+        for (int i=0;i<=target%60;++i) point(MotionEvent.ACTION_MOVE,6*i,false);
+        point(MotionEvent.ACTION_UP,(target%60)*6,false);
+        expect(target/60,target%60);
+        com.omrade.alarmin.AlarmProbe.fromDial(app,due,target,label -> {
+            runner.runOnMainSync(() -> {
+                ((EditText) editor.findViewById(id("alarm_name_edit"))).setText(label);
+                for (String part : new String[]{"sound","voice_flag","vibrate"})
+                    ((android.widget.CheckBox)editor.findViewById(id("alarm_"+part+"_checkbox"))).setChecked(false);
+            });
+            require(runner.invokeMenuActionSync(editor,id("action_positive"),0),"Save and arm");
+            runner.waitForIdleSync();
+            SystemClock.sleep(800);
+        });
+        return "PASS real alarm selected across the hour, saved, fired and cleaned";
+    }
+
+    public static String run(Instrumentation runner, Context app, boolean fire) throws Exception {
         require(APP.equals(app.getPackageName()) && !app.createDeviceProtectedStorageContext()
                 .getSharedPreferences("appearance", Context.MODE_PRIVATE).getBoolean("expressive", false),
                 "Select Classic on the test device");
@@ -401,7 +460,7 @@ public final class DialProbe {
         test.ui = runner.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
         try {
             test.open();
-            return test.exercise();
+            return fire ? test.fire() : test.exercise();
         } finally {
             try {
                 if (test.downTime != 0) test.send(MotionEvent.ACTION_CANCEL, test.lastX, test.lastY);

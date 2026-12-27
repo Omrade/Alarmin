@@ -227,7 +227,7 @@ public final class ProbeRunner extends Instrumentation {
         super.callActivityOnStart(a);
         String action = args.getString("test","");
         if (APP.equals(a.getPackageName()) && (action.equals("modes") || action.startsWith("simple")
-                || action.startsWith("fab") || action.equals("dial") || action.startsWith("wheel") || action.startsWith("drum") || action.startsWith("dials") || action.startsWith("about")
+                || action.startsWith("fab") || action.startsWith("dial") || action.startsWith("wheel") || action.startsWith("drum") || action.startsWith("dials") || action.startsWith("about")
                 || action.startsWith("persisted") || action.startsWith("alarm") || action.startsWith("icons"))) {
             a.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
@@ -578,7 +578,7 @@ public final class ProbeRunner extends Instrumentation {
             case "simpleClassic": case "simpleModern":
                 result.putString("details", SimpleProbe.run(this, app, test.equals("simpleModern"))); break;
             case "counts": result.putString("details", UpgradeProbe.counts(app)); break;
-            case "dial": result.putString("details", DialProbe.run(this, app)); break;
+            case "dial": case "dialFire": result.putString("details", DialProbe.run(this, app, test.equals("dialFire"))); break;
             case "comparePublication": result.putString("details", UpgradeProbe.comparePublication(app)); break;
             case "beforeUpgrade": case "afterUpgrade":
                 result.putString("details", UpgradeProbe.run(app, test.equals("beforeUpgrade"))); break;

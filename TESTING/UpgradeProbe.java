@@ -92,7 +92,7 @@ final class UpgradeProbe {
         String path = saved.getString("path", "");
         if (test.equals("isolate")) {
             require(path.isEmpty() && !config.getBoolean("custom_enabled",false), "Existing work area");
-            require(ui.getBoolean("expressive",false), "Expected initial Expressive");
+            boolean initialModern = ui.getBoolean("expressive",false);
             checkWindow(app,ALARMS,"next_millis","_id>0 AND state_id>0");
             checkWindow(app,Uri.parse(PREFIX+"tasks"),"notify_next_millis",
                     "_id>0 AND state_id>0 AND notify_flag=1 AND notify_next_millis>0");
@@ -103,7 +103,8 @@ final class UpgradeProbe {
             var directory = java.nio.file.Files.createTempDirectory(app.getFilesDir().toPath(),"alarmin-qa3-");
             path = directory.toString();
             java.nio.file.Files.createFile(directory.resolve("alarmin.db"));
-            var store = saved.edit().putString("path", path).putInt("initialBoot",boot(app)).putString("digest", snapshot(app));
+            var store = saved.edit().putString("path", path).putBoolean("initialModern",initialModern)
+                    .putInt("initialBoot",boot(app)).putString("digest", snapshot(app));
             for (String key : keys) if (ui.contains(key)) store.putBoolean(key,ui.getBoolean(key,false));
             for (String key : styles) if (ui.contains(key)) store.putInt(key,ui.getInt(key,0));
             if (config.contains("custom_enabled")) store.putBoolean("custom_enabled",false);
@@ -159,7 +160,8 @@ final class UpgradeProbe {
                     ui.getInt(styles[2],-1)==1 && ui.getInt(styles[3],-1)==0, "Styles lost");
             return "PASS advanced + both style pairs + wheel + compact FAB persisted, shell=" + (ui.getBoolean("expressive",false)?"Expressive":"Classic");
         }
-        require(test.equals("restore") && ui.getBoolean("expressive",false), "Return to Expressive before restoring");
+        require(test.equals("restore") && ui.getBoolean("expressive",false)==saved.getBoolean("initialModern",true),
+                "Return to the initial shell before restoring");
         for (String table : new String[]{"alarms","tasks","custom/events"}) {
             try (var rows = app.getContentResolver().query(Uri.parse(PREFIX+table), new String[]{"_id"},
                     "_id>0", null,null)) { require(rows != null && !rows.moveToFirst(), "Unexpected rows " + table); }
@@ -202,19 +204,20 @@ final class UpgradeProbe {
 
     static String run(Context app, boolean before) throws Exception {
         var info = app.getPackageManager().getPackageInfo(APP, 0);
-        require(info.versionName.equals("1.0.0-alpha." + (before ? 2 : 3)), "Version");
+        require(info.versionName.equals("1.0.0-alpha.3") || (before && info.versionName.equals("1.0.0-alpha.2")), "Version");
         var state=app.getSharedPreferences(STORE,0);
         if (before) {
             require(state.getAll().isEmpty(), "Snapshot already present");
-            require(state.edit().putLong("installed",info.firstInstallTime)
+            require(state.edit().putString("version",info.versionName).putLong("installed",info.firstInstallTime)
                     .putString("before",snapshot(app)).commit(),"Snapshot");
-            return "PASS alpha.2 digest without inserting data";
+            return "PASS " + info.versionName + " digest without inserting data";
         }
         require(state.getLong("installed",0)==info.firstInstallTime, "Install identity");
         boolean repeat=state.contains("repeat");
         require(snapshot(app).equals(state.getString(repeat?"repeat":"before","")), "Data mismatch");
+        String previous = state.getString("version","alpha.2");
         require(app.deleteSharedPreferences(STORE), "Snapshot cleanup");
-        return "PASS " + (repeat?"alpha.3 repeat install":"in-place alpha.2 -> alpha.3") + ", install time, prefs, settings, alarms, tasks, events";
+        return "PASS " + (repeat?"alpha.3 repeat install":"in-place " + previous + " -> alpha.3") + ", install time, prefs, settings, alarms, tasks, events";
     }
 
     private static void checkWindow(Context app, Uri uri, String field, String where) {

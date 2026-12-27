@@ -47,7 +47,8 @@ public final class FabProbe {
             {"Полить цветы", "Купить фрукты", "Разобрать книги", "Забрать заказ", "Позвонить в сервис",
                     "Сдать книги", "Составить список", "Проверить почту", "Заказать билеты",
                     "Сдать отчёт", "Настроить часы", "Записаться в бассейн"},
-            {"Экскурсия", "Выставка", "Концерт", "Спектакль", "Соревнования", "Урок музыки", "Поход", "Фестиваль"}
+            {"Экскурсия", "Выставка", "Концерт", "Спектакль", "Соревнования", "Урок музыки", "Поход", "Фестиваль",
+                    "Матч", "Лекция", "Поездка за город", "Встреча"}
     };
     private final ProbeRunner runner;
     private final Context app;
@@ -259,25 +260,61 @@ public final class FabProbe {
         check(work.contains(r) && right >= 0 && right <= 36 * scale && bottom >= 0 && bottom <= 42 * scale
                 && (!rail || r.left > first.right), "FAB outside lower right corner " + r
                 + " safe=" + work + " nav=" + first);
-        for (var n : all) {
-            if (n.equals(fab) || !n.isClickable() && !n.isScrollable()) continue;
-            Rect other = bounds(n);
-            // Compose reports a minimum 48dp target even for a card clipped at the
-            // scroll boundary. Scroll containers clip both drawing and hit testing.
-            // Their own complete rectangles are independently checked in this loop.
-            for (var parent = n.getParent(); ours(parent); parent = parent.getParent()) {
-                if (parent.isScrollable() && !other.intersect(bounds(parent))) {
-                    other.setEmpty();
-                    break;
-                }
-            }
-            if (Rect.intersects(r, other)) {
-                Shots.show("fab-bounds");
-                throw new AssertionError("FAB overlap " + SECTION[page] + " " + r + " with " + other
-                        + " class " + n.getClassName() + " label " + n.getText() + " parent=" + bounds(n.getParent()));
-            }
+        for (String title : TAB)
+            check(!Rect.intersects(r, bounds(tab(all, title))), "FAB covered navigation " + title);
+        if (full) {
+            // A shortened viewport (portrait) or reserved side lane (landscape) must fail.
+            Rect viewport = bounds(scrollList(all));
+            check(viewport.contains(r) && viewport.right - r.right >= 10 * scale
+                    && viewport.bottom - r.bottom >= 8 * scale,
+                    "FAB not over full list " + SECTION[page] + " rect=" + r + " list=" + viewport);
         }
         return r;
+    }
+
+    private static AccessibilityNodeInfo scrollList(List<AccessibilityNodeInfo> all) {
+        return all.stream().filter(n -> n.isScrollable() && !n.isEditable())
+                .max(java.util.Comparator.comparingInt(n -> bounds(n).height()))
+                .orElseThrow(() -> new AssertionError("Expected scrollable list"));
+    }
+
+    private static Rect finalCard(List<AccessibilityNodeInfo> all, int page) {
+        String title = TITLES[page][TITLES[page].length - 1];
+        Rect card = new Rect();
+        for (var n : all) {
+            if (!String.valueOf(n.getText()).contains(title)
+                    && !String.valueOf(n.getContentDescription()).contains(title)) continue;
+            // The alarm's toggle and overflow also contain its title. Use the complete
+            // clickable row, not the label or an individual trailing control.
+            for (var row = n; ours(row) && !row.isScrollable(); row = row.getParent()) {
+                if (row.isClickable() && row.isEnabled() && bounds(row).width() > card.width())
+                    card = bounds(row);
+            }
+        }
+        return card;
+    }
+
+    private void scrollToLast(List<AccessibilityNodeInfo> all, int index, boolean icon, boolean landscape, Rect fab) {
+        for (int step = 0; step < TITLES[index].length; ++step) {
+            var scroll = scrollList(all);
+            Rect view = bounds(scroll);
+            Rect last = finalCard(all, index);
+            if (step > 0 && last.width() >= view.width() - 40 * scale && last.height() >= 46 * scale
+                    && view.contains(last) && last.bottom <= fab.top - 6 * scale) {
+                Shots.report("PASS overlay " + SECTION[index] + " viewport=" + view + " last=" + last
+                        + " fab=" + fab + " scrolls=" + step);
+                return;
+            }
+            check(scroll.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD),
+                    "Last card not clear of FAB " + SECTION[index] + " last=" + last + " fab=" + fab);
+            String before = cards(all, index);
+            act(scroll, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            SystemClock.sleep(480);
+            all = await("scroll " + SECTION[index], a -> !cards(a, index).isEmpty()
+                    && !cards(a, index).equals(before) && control(a, ADD[index]) != null);
+            check(fab.equals(verify(all, index, icon, landscape)), "FAB moved with list");
+        }
+        throw new AssertionError("Final card unreachable " + SECTION[index]);
     }
 
     private void checkTopBar(List<AccessibilityNodeInfo> all, int index) {
@@ -398,22 +435,12 @@ public final class FabProbe {
         var all = list(index);
         Rect position = verify(all, index, icon, landscape);
         boolean capture = (full ? new int[]{3, 0, 1} : new int[]{0, 3, 2})[index] == pass;
-        if (capture) {
-            String style = icon ? "icon" : "label";
-            String orientation = landscape ? "landscape" : "portrait";
-            Shots.show("fab-" + SECTION[index] + "-" + style + "-" + orientation);
-        }
+        String shot = "fab-" + SECTION[index] + (icon ? "-icon-" : "-label-")
+                + (landscape ? "landscape" : "portrait");
+        if (full || capture) Shots.show(full ? shot : shot + "-empty");
         if (full) {
-            String before = cards(all, index);
-            var list = all.stream().filter(n -> n.isScrollable() && !n.isEditable()
-                    && n.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD))
-                    .max(java.util.Comparator.comparingInt(n -> bounds(n).height())).orElseThrow(
-                            () -> new AssertionError("Expected scrollable list " + SECTION[index]));
-            act(list, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
-            SystemClock.sleep(460);
-            var moved = await("scroll " + SECTION[index], a -> !cards(a, index).isEmpty()
-                    && !cards(a, index).equals(before) && control(a, ADD[index]) != null);
-            check(position.equals(verify(moved, index, icon, landscape)), "FAB moved with list");
+            scrollToLast(all, index, icon, landscape, position);
+            if (capture) Shots.show(shot + "-end");
         }
         if (capture) {
             click(ADD[index]);
@@ -443,7 +470,7 @@ public final class FabProbe {
     private void pass(int pass, boolean navigationOnly) {
         boolean landscape = pass >= 2;
         boolean icon = pass % 2 == 1;
-        boolean dark = icon != full;
+        boolean dark = full ? pass == 1 || pass == 2 : icon;
         int density = (pass + (full ? 1 : 0)) % 3;
         check(appearance.edit().putBoolean("add_icon_only", icon).commit()
                 && options.edit().putInt("interface_density", density).commit()
@@ -509,7 +536,8 @@ public final class FabProbe {
         }
         if (navigationOnly) return "PASS context actions, template, calendar picker, event filter, clear and Back";
         return "PASS 12 FAB layouts populated=" + full + ", both styles/orientations/themes, three densities,"
-                + " three editors, accessibility labels, fixed geometry, cleanup";
+                + " three editors, accessibility labels, fixed geometry, cleanup"
+                + (full ? ", overlay and final card clearance" : "");
     }
 
     public static String run(Instrumentation runner, Context app, boolean populated) throws Exception {
