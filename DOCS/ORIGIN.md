@@ -20,3 +20,4 @@
 | 2026-12-27 | `c30345a94fdafee0015375c8f83e10bd4ad1aa33` | Reuse a matching stamped one-shot when SET_ALARM is delivered twice |
 | 2026-12-27 | `63f2c043fb059a14b1e8fca9cddebd5cbfbbc730` | Align locks, skip, rescheduling, next occurrence selection and rhythm validation across shells |
 | 2026-12-27 | `8ade2a3791301c0ab98503a08f672c9093820402` | Save Expressive drafts as templates and remove disconnected Classic status toggles |
+| 2026-12-27 | `9ef71c4d8d1a0449aa1cf795eb8b3a0ca2ff9136` | Use one countdown formatter and fit four-digit snooze intervals in Classic |

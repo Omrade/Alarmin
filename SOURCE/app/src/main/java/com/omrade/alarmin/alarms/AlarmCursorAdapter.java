@@ -181,8 +181,9 @@ public class AlarmCursorAdapter extends ResourceCursorAdapter implements OnClick
                     else {
                         String label = Misc.getFriendlyDateText(context, alertMillis, currentDateMillis);
                         if (prefs.getBoolean("alarm_card_countdown", false)) {
-                            long left = Math.max(0, (alertMillis - System.currentTimeMillis() + 59999) / 60000);
-                            label += "  ·  " + context.getString(R.string.remaining, left / 60, left % 60);
+                            String remaining = com.omrade.alarmin.expressive.AlarmCountdownKt.alarmCountdown(
+                                    context, alertMillis, System.currentTimeMillis(), true);
+                            if (remaining != null) label += "  ·  " + remaining;
                         }
                         textView.setText(label);
                         textView.setTextColor(timeColor);
