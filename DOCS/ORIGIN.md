@@ -14,3 +14,4 @@
 | 2026-12-27 | `2b3fed3cb706f7d3eab25b172faad873da40eb39` | Migrate SQLite snapshots to schema 35 and share events, tasks and document storage |
 | 2026-12-27 | `ddc3b34f63f3b6c6b9dcd23adf887eeb1dcff687` | Unify delivery, activation rules, ringing, exact snooze and guarded Android commands |
 | 2026-12-27 | `ef6bfeca0ab61db40fb1514c153029fc75cbec97` | Connect Classic and Expressive to shared options, launcher aliases, editors, cards and ringing window |
+| 2026-12-27 | `7b4f108f9f392c8d92cc65834bb533c0629d407d` | Expose table interfaces to the ringing service across Android runtime packages |

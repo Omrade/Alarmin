@@ -14,7 +14,7 @@ import com.omrade.alarmin.database.DatabaseProvider;
 import com.gmail.sikambr.alib.db.ColumnInfo;
 import com.gmail.sikambr.alib.db.TableInfo;
 
-interface AlarmsTable {
+public interface AlarmsTable {
 
 	public static final Uri TABLE_CONTENT_URI = DatabaseProvider.CONTENT_URI_ALARMS;
 	public static final int TABLE_LOADER_ID = Setup.LOADER_ALARMS;

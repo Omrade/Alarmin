@@ -6,7 +6,7 @@ import com.omrade.alarmin.Setup;
 import com.gmail.sikambr.alib.db.ColumnInfo;
 import com.gmail.sikambr.alib.db.TableInfo;
 
-interface SettingsTable {
+public interface SettingsTable {
 
 	public static final String TABLE_NAME = "settings";
 
