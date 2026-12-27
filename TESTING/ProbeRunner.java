@@ -297,6 +297,69 @@ public final class ProbeRunner extends Instrumentation {
         }
     }
 
+    /** Run only on a dedicated test install after disabling its notification permission.
+     * The calling harness restores the permission even if the test process stops. */
+    private String restoreTasks() throws Exception {
+        check(android.os.Build.VERSION.SDK_INT>=33 && !prefs().getBoolean("tasks",false), "Need API 33+, hidden tasks");
+        var notifications=app.getSystemService(android.app.NotificationManager.class);
+        check(!notifications.areNotificationsEnabled(), "Start with Alarmin notifications blocked");
+        var resolver=app.getContentResolver();
+        var tasks=android.net.Uri.parse("content://"+APP+".DatabaseProvider/tasks");
+        try (var rows=resolver.query(tasks,new String[]{"_id"},"_id>0",null,null)) {
+            check(rows!=null && !rows.moveToFirst(), "Expected an empty task list");
+        }
+        String id="QA-Restore-"+java.util.UUID.randomUUID();
+        String[] names={id+"-0",id+"-25",id+"-50"};
+        String filter="_id>0 AND name IN (?,?,?)";
+        long due=System.currentTimeMillis()+3000L;
+        var refresh=Class.forName(APP+".tasks.TaskReceiver",true,app.getClassLoader()).getMethod("updateAll",Context.class);
+        try {
+            for(int i=0;i<names.length;i++){
+                var row=new android.content.ContentValues();
+                row.put("name",names[i]); row.put("notify_flag",1); row.put("state_id",1);
+                row.put("repeat_id",25*i); row.put("notify_start_millis",due); row.put("notify_next_millis",due);
+                row.put("notify_sound_flag",0); row.put("notify_vibrate_flag",0);
+                check(resolver.insert(tasks,row)!=null,"Insert test task");
+            }
+            refresh.invoke(null,app);
+            SystemClock.sleep(4400);
+            try(var rows=resolver.query(tasks,new String[]{"_id"},filter+" AND state_id=1 AND notify_next_millis="+due,names,null)){
+                check(!notifications.areNotificationsEnabled() && rows!=null && rows.getCount()==3,"Task lost during notification block");
+            }
+            var ui=getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+            ui.grantRuntimePermission(APP,android.Manifest.permission.POST_NOTIFICATIONS);
+            check(notifications.areNotificationsEnabled(),"Notification permission did not return");
+            screen(prefs().getBoolean("expressive",false)?"expressive.ExpressiveMainActivity":"MainActivity");
+            long end=SystemClock.elapsedRealtime()+20000;
+            do {
+                java.util.Set<String> shown=new java.util.HashSet<>();
+                for(var entry:notifications.getActiveNotifications()){
+                    String title=entry.getNotification().extras.getString(android.app.Notification.EXTRA_TITLE,"");
+                    if(java.util.Arrays.asList(names).contains(title)) shown.add(title);
+                }
+                if(shown.size()==3){
+                    try(var c=resolver.query(tasks,new String[]{"name","state_id","notify_next_millis"},filter,names,null)){
+                        boolean done=false,repeated=false;
+                        while(c!=null && c.moveToNext()){
+                            done |= names[0].equals(c.getString(0)) && c.getInt(1)==0;
+                            repeated |= names[2].equals(c.getString(0)) && c.getInt(1)==1 && c.getLong(2)>due;
+                        }
+                        if(done && repeated && c.getCount()==2) return "PASS three blocked deadlines retained, then posted, finished, deleted and repeated";
+                    }
+                }
+                SystemClock.sleep(350);
+            } while(SystemClock.elapsedRealtime()<end);
+            throw new AssertionError("Overdue tasks were not delivered after permission returned");
+        } finally {
+            for(var n:notifications.getActiveNotifications()){
+                if(java.util.Arrays.asList(names).contains(n.getNotification().extras.getString(android.app.Notification.EXTRA_TITLE,"")))
+                    notifications.cancel(n.getTag(),n.getId());
+            }
+            resolver.delete(tasks,filter,names);
+            refresh.invoke(null,app);
+        }
+    }
+
     private void taskAlert() throws Exception {
         String tag="AlarminTask-"+java.util.UUID.randomUUID();
         var uri=android.net.Uri.parse("content://"+APP+".DatabaseProvider/tasks");
@@ -335,6 +398,83 @@ public final class ProbeRunner extends Instrumentation {
                     notifications.cancel(entry.getTag(),entry.getId());
             resolver.delete(uri,"_id>0 AND name=?",where);
             refresh.invoke(null,app);
+        }
+    }
+
+    /** A real, silent event at the next minute, followed by a duplicate-delivery check. */
+    private String eventAlert() throws Exception {
+        check(!prefs().getBoolean("events",false), "Expect events hidden");
+        for (String right : new String[]{android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.READ_CALENDAR})
+            check(app.checkSelfPermission(right) != PackageManager.PERMISSION_GRANTED, "Isolated run only");
+        var resolver = app.getContentResolver();
+        var events = android.net.Uri.parse("content://"+APP+".DatabaseProvider/custom/events");
+        var settings = android.net.Uri.parse("content://"+APP+".DatabaseProvider/custom/settings");
+        try (var rows = resolver.query(events,new String[]{"_id"},null,null,null)) {
+            check(rows!=null && !rows.moveToFirst(), "Expected an empty event table");
+        }
+        var manager = app.getSystemService(android.app.NotificationManager.class);
+        var refresh = Class.forName(APP+".birthdays.BirthdayReceiver",true,app.getClassLoader())
+                .getMethod("updateAll",Context.class);
+        String[] columns = {"birthdays_notify_enabled","birthdays_notify_time_minutes",
+                "birthdays_notify_sound_flag","birthdays_notify_vibrate_flag",
+                "birthdays_notify_before_days","birthdays_notify_before_days_everyday"};
+        var saved = new android.content.ContentValues();
+        try (var row = resolver.query(settings,columns,"_id=1",null,null)) {
+            check(row!=null,"Need settings cursor");
+            if (row.moveToFirst()) for (int i=0;i<columns.length;i++) {
+                if (row.isNull(i)) saved.putNull(columns[i]); else saved.put(columns[i],row.getInt(i));
+            }
+        }
+        String id = "QA-"+java.util.UUID.randomUUID();
+        String tag = "alarmin-event:"+id;
+        var due = java.time.ZonedDateTime.now().plusSeconds(8).plusMinutes(1).withSecond(0).withNano(0);
+        long deadline = due.toInstant().toEpochMilli();
+        var history = app.getSharedPreferences("event_reminders",Context.MODE_PRIVATE);
+        String key = tag+"/"+due.toLocalDate();
+        check(history.getAll().isEmpty(), "Use a clean test installation");
+        var config = new android.content.ContentValues();
+        for (String column : columns) config.put(column,0);
+        config.put(columns[0],1);
+        config.put(columns[1],due.getHour()*60+due.getMinute());
+        var event = new android.content.ContentValues();
+        event.put("event_key",id); event.put("title",id); event.put("day",due.getDayOfMonth());
+        event.put("month",due.getMonthValue()); event.put("year",due.getYear());
+        event.put("yearly",1); event.put("reminder",1);
+        try {
+            if (saved.size()==0) {
+                config.put("_id",1);
+                check(resolver.insert(settings,config)!=null,"Insert initial test settings");
+            } else check(resolver.update(settings,config,"_id=1",null)==1, "Event settings");
+            check(resolver.insert(events,event)!=null, "Event insert");
+            refresh.invoke(null,app);
+            log("Waiting for hidden event at "+deadline);
+            long end = SystemClock.elapsedRealtime() + 85000;
+            while (SystemClock.elapsedRealtime()<end) {
+                for (var n : manager.getActiveNotifications()) {
+                    if (!tag.equals(n.getTag())) continue;
+                    check(id.contentEquals(n.getNotification().extras.getCharSequence(android.app.Notification.EXTRA_TITLE,""))
+                            && n.getPostTime()>=deadline && n.getNotification().contentIntent!=null, "Wrong event");
+                    check(history.getLong(key,-1)==due.toLocalDate().toEpochDay(), "Delivery not recorded");
+                    manager.cancel(tag,n.getId());
+                    SystemClock.sleep(450);
+                    refresh.invoke(null,app);
+                    SystemClock.sleep(500);
+                    for (var after : manager.getActiveNotifications()) check(!tag.equals(after.getTag()),"Event duplicate");
+                    return "PASS hidden annual event, actual delayMs="+(n.getPostTime()-deadline)+", no duplicate";
+                }
+                SystemClock.sleep(220);
+            }
+            throw new AssertionError("Event notification missing");
+        } finally {
+            resolver.delete(events,"event_key=? AND title=?",new String[]{id,id});
+            if (saved.size()==0) {
+                resolver.delete(settings,"_id=1 AND birthdays_notify_time_minutes=? AND birthdays_notify_enabled=1"
+                        +" AND birthdays_notify_sound_flag=0 AND birthdays_notify_vibrate_flag=0",
+                        new String[]{config.getAsString(columns[1])});
+            } else resolver.update(settings,saved,"_id=1",null);
+            refresh.invoke(null,app);
+            for (var n : manager.getActiveNotifications()) if(tag.equals(n.getTag())) manager.cancel(tag,n.getId());
+            history.edit().remove(key).commit();
         }
     }
 
@@ -388,8 +528,18 @@ public final class ProbeRunner extends Instrumentation {
             check(APP.equals(app.getPackageName()), "Target mismatch");
             switch (test) {
             case "empty": case "populated": layouts(test.equals("populated")); break;
+            case "aboutClassic": case "aboutModern":
+                result.putString("details", AboutProbe.run(this, app, test.equals("aboutModern"), value -> qaOrientation = value));
+                break;
+            case "classicTask": case "classicEvent": case "modernTask": case "modernEvent":
+                result.putString("details", SectionsProbe.run(this, app, test.startsWith("modern"), test.endsWith("Event")));
+                break;
+            case "sources": result.putString("details", SourceProbe.run(app)); break;
+            case "taskEditor": result.putString("details", TaskEditorProbe.run(app)); break;
+            case "eventAlert": result.putString("details", eventAlert()); break;
             case "rotations": rotations(); break;
             case "showClock": showClock(); break;
+            case "restoreTasks": result.putString("details",restoreTasks()); break;
             case "taskAlert": taskAlert(); break;
             case "template": case "preview": case "previewEdit":
                 screen("expressive.ExpressiveMainActivity");
