@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.omrade.alarmin.events.EventCalendar
 import com.omrade.alarmin.events.EventStore
@@ -42,21 +43,27 @@ private fun Context.canReadCalendar() =
 internal fun Context.canWriteCalendar() = canReadCalendar() &&
     checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-private fun Context.canReadContacts() =
+internal fun Context.canReadContacts() =
     checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
 private enum class EventAction { Delete, CalendarDelete, Detach }
+internal enum class EventSource { Calendar, Contacts }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EventsScreen(modifier: Modifier = Modifier) {
+internal fun EventsScreen(
+    modifier: Modifier,
+    editor: MutableState<Boolean>,
+    search: String,
+    source: MutableState<EventSource?>,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var editorOpen by rememberSaveable { mutableStateOf(false) }
+    var editorOpen by editor
     var editorId by rememberSaveable { mutableLongStateOf(0) }
     var editorKey by rememberSaveable { mutableStateOf("") }
-    var search by rememberSaveable { mutableStateOf("") }
-    val listState = rememberLazyListState()
+    val unfilteredState = rememberLazyListState()
+    val listState = if (search.isEmpty()) unfilteredState else key(search) { rememberLazyListState() }
     var calendarPicker by rememberSaveable { mutableStateOf(false) }
     var permissionDenied by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Pair<ModernEventRow, EventAction>?>(null) }
@@ -91,6 +98,14 @@ fun EventsScreen(modifier: Modifier = Modifier) {
     val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) calendarPicker = true else permissionDenied = true
     }
+    LaunchedEffect(source.value) {
+        val requested = source.value ?: return@LaunchedEffect
+        source.value = null
+        when (requested) {
+            EventSource.Calendar -> calendarPicker = true
+            EventSource.Contacts -> contactsPermission.launch(Manifest.permission.READ_CONTACTS)
+        }
+    }
     fun open(row: ModernEventRow) {
         if (row.editable) {
             editorId = row.record!!.id
@@ -123,27 +138,6 @@ fun EventsScreen(modifier: Modifier = Modifier) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(density.listInset),
             state = if (entries == null) remember { LazyListState() } else listState,
             verticalArrangement = Arrangement.spacedBy(density.listGap)) {
-            item {
-                FeatureHeading(featureLabel("Events", "События"))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val actionWidth = if (density == InterfaceDensity.STANDARD) Modifier else Modifier.weight(1f, fill = false)
-                        if (!context.canReadContacts()) {
-                            TextButton(modifier = actionWidth, onClick = { contactsPermission.launch(Manifest.permission.READ_CONTACTS) }) {
-                                Text(featureLabel("Show contact dates", "Показать даты контактов"))
-                            }
-                        }
-                        TextButton(modifier = actionWidth, onClick = {
-                            if (context.canReadCalendar()) calendarPicker = true
-                            else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
-                        }) { Text(featureLabel("Event calendar", "Календарь событий")) }
-                    }
-                    if (entries?.getOrNull()?.isNotEmpty() == true || search.isNotEmpty()) {
-                        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(),
-                            label = { Text(featureLabel("Find event", "Поиск события")) }, singleLine = true)
-                    }
-                }
-            }
             if (busy || entries == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             if (error || entries?.isFailure == true) {
                 item { Text(featureLabel("The change could not be completed", "Не удалось выполнить изменение"),
@@ -172,7 +166,11 @@ fun EventsScreen(modifier: Modifier = Modifier) {
     }
 
     if (calendarPicker) {
-        FeatureCalendarPicker(writableOnly = false, includeLocal = true, close = { calendarPicker = false }) { selected ->
+        FeatureCalendarPicker(writableOnly = false, includeLocal = true, close = { calendarPicker = false },
+            requestAccess = if (context.canReadCalendar()) null else ({
+                calendarPicker = false
+                calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+            })) { selected ->
             calendarPicker = false
             change { EventCalendar.select(context, selected?.id ?: 0L) }
         }
@@ -276,6 +274,7 @@ private fun EventCard(row: ModernEventRow, quantities: MeasureFormat, todayLabel
 
 @Composable
 internal fun FeatureCalendarPicker(writableOnly: Boolean, includeLocal: Boolean, close: () -> Unit,
+                                   requestAccess: (() -> Unit)? = null,
                                    choose: (EventCalendar.CalendarOption?) -> Unit) {
     val context = LocalContext.current
     val selected = remember(context) { EventCalendar.selectedId(context) }
@@ -289,7 +288,9 @@ internal fun FeatureCalendarPicker(writableOnly: Boolean, includeLocal: Boolean,
         text = {
             if (calendars == null) LinearProgressIndicator()
             else LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (calendars.orEmpty().isEmpty()) {
+                if (requestAccess != null) {
+                    item { TextButton(onClick = requestAccess) { Text(stringResource(R.string.ex_event_calendar_access)) } }
+                } else if (calendars.orEmpty().isEmpty()) {
                     item { Text(if (writableOnly) featureLabel("No writable calendars", "Нет календарей для записи")
                         else featureLabel("No available calendars", "Нет доступных календарей")) }
                 }

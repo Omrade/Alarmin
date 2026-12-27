@@ -196,7 +196,6 @@ public final class PlatformAlarm {
         rejectedDeliveries.put(id, time);
         releaseHandoff();
         context.getSystemService(NotificationManager.class).notify(13, statusNotification(context)
-                .setSmallIcon(UiSettings.smallIcon(context))
                 .setContentTitle(context.getText(R.string.alarm))
                 .setContentText(context.getText(R.string.error) + " · "
                         + android.text.format.DateFormat.getTimeFormat(context).format(new java.util.Date(time)))
@@ -483,7 +482,6 @@ public final class PlatformAlarm {
         var command = PendingIntent.getBroadcast(context, UPCOMING_NOTIFICATION, dismiss, PendingIntent.FLAG_IMMUTABLE);
         var tap = ShowAlarms.pending(context);
         var card = statusNotification(context)
-                .setSmallIcon(UiSettings.smallIcon(context))
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setOnlyAlertOnce(true)
                 .setContentTitle(name == null || name.trim().isEmpty() ? context.getText(R.string.alarm) : name)
@@ -609,12 +607,7 @@ public final class PlatformAlarm {
         channel.setShowBadge(false);
         channel.setSound(null, null);
         context.getSystemService(NotificationManager.class).createNotificationChannel(channel);
-        return new Notification.Builder(context, STATUS_CHANNEL).setColor(accent(context));
-    }
-
-    private static int accent(Context context) {
-        if (!UiSettings.expressive(context)) return 0xff478941;
-        return Build.VERSION.SDK_INT >= 31 ? context.getColor(android.R.color.system_accent1_600) : 0xff6750a4;
+        return NotificationAppearance.apply(context, new Notification.Builder(context, STATUS_CHANNEL));
     }
 
     private static void foreground(Service service, int id, Notification.Builder builder, boolean immediate) {
@@ -630,7 +623,7 @@ public final class PlatformAlarm {
     }
 
     public static void completeRejectedForegroundStart(Service service) {
-        var brief = statusNotification(service).setSmallIcon(UiSettings.smallIcon(service))
+        var brief = statusNotification(service)
                 .setContentTitle(service.getText(R.string.alarm));
         foreground(service, ALERT_NOTIFICATION, brief, false);
     }
@@ -684,9 +677,7 @@ public final class PlatformAlarm {
         var stop = PendingIntent.getBroadcast(service, 0, stopIntent,
                 PendingIntent.FLAG_IMMUTABLE);
         currentSwipe = preview ? null : SwipeStop.create(service, alert);
-        var notification = new Notification.Builder(service, RING_CHANNEL)
-                .setSmallIcon(UiSettings.smallIcon(service))
-                .setColor(accent(service))
+        var notification = NotificationAppearance.apply(service, new Notification.Builder(service, RING_CHANNEL))
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setContentTitle(name)
                 .setOngoing(true)
@@ -875,7 +866,7 @@ public final class PlatformAlarm {
                 }
                 boolean ru = "ru".equals(context.getResources().getConfiguration().getLocales().get(0).getLanguage());
                 manager.notify(SWIPE_CONTROL, controlId, statusNotification(context)
-                        .setSmallIcon(UiSettings.smallIcon(context)).setCategory(Notification.CATEGORY_ALARM)
+                        .setCategory(Notification.CATEGORY_ALARM)
                         .setContentTitle(name).setContentText(ru ? "Смахните, чтобы остановить сигнал" : "Swipe to stop alarm")
                         .setVisibility(Notification.VISIBILITY_PRIVATE)
                         .setContentIntent(show).setDeleteIntent(delete).build());

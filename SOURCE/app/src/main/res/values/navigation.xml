@@ -1,0 +1,27 @@
+<resources>
+    <string name="task_template_settings">Task template settings</string>
+    <string name="ex_event_search">Find event</string>
+    <string name="ex_event_search_close">Close search</string>
+    <string name="ex_event_search_clear">Clear search</string>
+    <string name="event_source_calendar">Event calendar</string>
+    <string name="event_source_contacts">Show contact dates</string>
+    <string name="ex_event_calendar_access">Allow calendar access</string>
+    <string name="about_github" translatable="false"><u>GitHub</u></string>
+    <string name="about_arrow" translatable="false">→</string>
+    <string name="about_separator" translatable="false">·</string>
+
+    <style name="Preference.Summary.AboutLink">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:focusable">true</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:textColor">?android:attr/textColorLink</item>
+    </style>
+    <style name="Preference.Summary.AboutSeparator">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_marginHorizontal">8dp</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+</resources>

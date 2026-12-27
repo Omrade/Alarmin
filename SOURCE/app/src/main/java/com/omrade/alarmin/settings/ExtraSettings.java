@@ -25,6 +25,9 @@ import com.omrade.alarmin.birthdays.EventReminders;
 import com.omrade.alarmin.birthdays.ReminderNotifications;
 import com.omrade.alarmin.database.DatabaseActivity;
 import com.omrade.alarmin.events.EventCalendar;
+import com.omrade.alarmin.expressive.SettingsSection;
+import com.omrade.alarmin.expressive.SettingsStorageKt;
+import com.omrade.alarmin.expressive.TimePickerOption;
 import com.omrade.alarmin.language.LanguageActivity;
 import com.omrade.alarmin.language.LanguageUtils;
 import com.omrade.alarmin.tables.Tables;
@@ -39,26 +42,20 @@ import static com.omrade.alarmin.tables.SettingsTable.Columns.*;
 public final class ExtraSettings extends SettingsActivity {
     private static final String PAGE = "settings_page";
     private static final int CONTACTS = 401, CALENDARS = 402;
-    private static final int[][] PAGES = {
-            {R.id.classic_appearance, R.string.cs_appearance, R.string.cs_appearance_detail},
-            {R.id.classic_alarms, R.string.alarms, R.string.cs_alarms_detail},
-            {R.id.classic_stop, R.string.cs_stop, R.string.cs_stop_detail},
-            {R.id.classic_notifications, R.string.cs_notifications, R.string.cs_notifications_detail},
-            {R.id.classic_events, R.string.cs_events, R.string.cs_events_detail},
-            {R.id.classic_widgets, R.string.cs_widgets, R.string.cs_widgets_detail},
-            {R.id.classic_data, R.string.cs_data, R.string.cs_data_detail}
-    };
-
     static void index(SettingsActivity root) {
-        for (int[] page : PAGES) {
-            root.link(page[0], page[1], root.getString(page[2]), () ->
-                    root.startActivity(new Intent(root, ExtraSettings.class).putExtra(PAGE, page[0])));
+        var engines = SettingsStorageKt.installedVoices(root);
+        for (SettingsSection section : SettingsSection.values()) {
+            if (!section.available(root.values, engines)) continue;
+            root.link(section.getId(), section.getTitle(), root.getString(section.getDetail()), () ->
+                    root.startActivity(new Intent(root, ExtraSettings.class).putExtra(PAGE, section.getId())));
         }
     }
 
     @Override int pageId() {
         int id = getIntent().getIntExtra(PAGE, 0);
-        for (int[] page : PAGES) if (page[0] == id) return page[1];
+        for (SettingsSection section : SettingsSection.values()) {
+            if (section.getId() == id) return section.getTitle();
+        }
         return 0;
     }
 
@@ -69,6 +66,7 @@ public final class ExtraSettings extends SettingsActivity {
         else if (page == R.string.cs_notifications) notifications();
         else if (page == R.string.cs_events) events();
         else if (page == R.string.cs_widgets) widgets();
+        else if (page == R.string.settings_voice_features) SettingDialogs.speech(this);
         else if (page == R.string.cs_data) data();
     }
 
@@ -91,6 +89,8 @@ public final class ExtraSettings extends SettingsActivity {
     }
 
     private void alarms() {
+        heading(R.string.settings_time_picker);
+        for (TimePickerOption option : TimePickerOption.values()) pickerOption(option);
         heading(R.string.cs_new_alarms);
         alarmDefaults();
         link(R.id.classic_alarm_template, R.string.cs_alarm_template, getString(R.string.cs_template_detail),
@@ -196,7 +196,6 @@ public final class ExtraSettings extends SettingsActivity {
         int percent = values.getInt(WIDGET_TRANSP_PERCENT);
         link(R.id.settings_widget_transp_label, R.string.settings_widget_transparency, percent + "%",
                 () -> SettingDialogs.transparency(this, percent));
-        SettingDialogs.speech(this);
     }
 
     private void data() {

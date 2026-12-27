@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_simple_mode">Simple mode</string>
+    <string name="settings_advanced_mode">Advanced mode</string>
+    <string name="time_picker_method">Time picker</string>
+    <string name="time_picker_dial">Clock face</string>
+    <string name="time_picker_wheel">Wheel</string>
+    <string name="settings_voice_features">Voice features</string>
+    <string name="settings_voice_detail">Speech engine for reading alarm text</string>
+    <string name="settings_appearance_detail">Interface, theme, add button and language</string>
+    <string name="settings_time_picker">Time picker</string>
+    <string name="time_picker_dial_style">Clock face style</string>
+    <string name="time_picker_wheel_style">Wheel style</string>
+    <string name="picker_style_modern">Modern</string>
+    <string name="dial_style_classic">Classic clock</string>
+    <string name="dial_style_roman">Roman numerals</string>
+    <string name="wheel_style_mechanical">Mechanical</string>
+
+    <string-array name="time_picker_methods">
+        <item>@string/time_picker_dial</item>
+        <item>@string/time_picker_wheel</item>
+    </string-array>
+    <string-array name="time_picker_dial_styles">
+        <item>@string/picker_style_modern</item>
+        <item>@string/dial_style_classic</item>
+        <item>@string/dial_style_roman</item>
+    </string-array>
+    <string-array name="time_picker_wheel_styles">
+        <item>@string/picker_style_modern</item>
+        <item>@string/wheel_style_mechanical</item>
+    </string-array>
+</resources>

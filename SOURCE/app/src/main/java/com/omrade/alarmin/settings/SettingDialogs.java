@@ -1,10 +1,6 @@
 package com.omrade.alarmin.settings;
 
 import android.app.AlertDialog;
-import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
-import android.speech.tts.TextToSpeech;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.widget.EditText;
@@ -142,20 +138,14 @@ final class SettingDialogs {
 
     static void speech(SettingsActivity screen) {
         String current = screen.values.getString(VOICE_TTS_ENGINE, "");
-        PackageManager manager = screen.getPackageManager();
         List<String> packages = new ArrayList<>();
         List<CharSequence> labels = new ArrayList<>();
         packages.add("");
         labels.add(screen.getString(R.string.cs_system_engine));
-        Intent speech = new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE);
-        for (ResolveInfo service : manager.queryIntentServices(speech, 0)) {
-            if (service.serviceInfo == null || !service.serviceInfo.exported) continue;
-            String name = service.serviceInfo.packageName;
-            if (packages.contains(name)) continue;
+        SettingsStorageKt.installedVoices(screen).forEach((name, label) -> {
             packages.add(name);
-            labels.add(service.loadLabel(manager));
-        }
-        if (packages.size() == 1 && current.isEmpty()) return;
+            labels.add(label);
+        });
         int selected = packages.indexOf(current);
         CharSequence summary = selected < 0 ? current : labels.get(selected);
         labels.add(screen.getString(R.string.cs_tts_custom));

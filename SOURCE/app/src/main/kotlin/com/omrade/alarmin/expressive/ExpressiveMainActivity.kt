@@ -18,6 +18,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,6 +35,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,8 +67,17 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -232,8 +245,17 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
     val workingDatabase = remember(activity, page) {
         activity?.let(DatabaseSnapshots::activeName).orEmpty()
     }
-    val alarmEditor = key(workingDatabase) { rememberAlarmRoute() }
-    var menu by remember { mutableStateOf(false) }
+    val alarmEditor = key(workingDatabase) { rememberEditorRoute() }
+    val taskEditor = key(workingDatabase) { rememberEditorRoute() }
+    val eventEditor = key(workingDatabase) { rememberSaveable { mutableStateOf(false) } }
+    val eventSource = remember(tab, workingDatabase) { mutableStateOf<EventSource?>(null) }
+    // A null query closes the field. Leaving the tab or changing databases clears the filter.
+    var query by rememberSaveable(tab, workingDatabase) { mutableStateOf<String?>(null) }
+    val taskList = tab == HomeTab.Tasks && taskEditor.value == null
+    val eventList = tab == HomeTab.Events && !eventEditor.value
+    val searching = eventList && query != null
+    var menu by remember(tab, page) { mutableStateOf(false) }
+    BackHandler(enabled = page == null && searching) { query = null }
     LaunchedEffect(requested, visibleTabs) {
         if (requested != null) {
             page = null
@@ -249,8 +271,30 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 if (page == null) TopAppBar(
-                    title = { Text("Alarmin") },
+                    title = {
+                        if (searching) EventSearchField(query.orEmpty()) { query = it }
+                        else Text("Alarmin")
+                    },
+                    navigationIcon = {
+                        if (searching) IconButton(onClick = { query = null }) {
+                            Icon(painterResource(R.drawable.ex_symbol_back), stringResource(R.string.ex_event_search_close))
+                        }
+                    },
                     actions = {
+                        when {
+                            taskList -> IconButton(onClick = {
+                                taskEditor.value = EditorRoute(CustomInfo.ActionKind.TEMPLATE, 0)
+                            }) {
+                                Icon(painterResource(R.drawable.ex_symbol_template),
+                                    stringResource(R.string.task_template_settings))
+                            }
+                            eventList && !searching -> IconButton(onClick = { query = "" }) {
+                                Icon(painterResource(R.drawable.ex_symbol_search), stringResource(R.string.ex_event_search))
+                            }
+                            searching && !query.isNullOrEmpty() -> IconButton(onClick = { query = "" }) {
+                                Icon(painterResource(R.drawable.ex_symbol_clear), stringResource(R.string.ex_event_search_clear))
+                            }
+                        }
                         Box {
                             IconButton(onClick = { menu = true }) {
                                 Icon(painterResource(R.drawable.ex_symbol_more), tr("More options", "Дополнительно"))
@@ -273,6 +317,17 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
                                             menu = false
                                             alarmEditor.value = EditorRoute(CustomInfo.ActionKind.TEMPLATE, 0)
                                         },
+                                    )
+                                }
+                                if (eventList) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.event_source_calendar)) },
+                                        leadingIcon = { Icon(painterResource(R.drawable.ex_symbol_event), null) },
+                                        onClick = { menu = false; eventSource.value = EventSource.Calendar },
+                                    )
+                                    if (!context.canReadContacts()) DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.event_source_contacts)) },
+                                        onClick = { menu = false; eventSource.value = EventSource.Contacts },
                                     )
                                 }
                                 Page.entries.forEach { option ->
@@ -326,8 +381,10 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
                                     tabState.SaveableStateProvider("${tab.name}:$workingDatabase") {
                                         when (tab) {
                                             HomeTab.Alarms -> AlarmsScreen(Modifier.weight(1f), editor = alarmEditor)
-                                            HomeTab.Tasks -> TasksScreen(Modifier.weight(1f))
-                                            HomeTab.Events -> EventsScreen(Modifier.weight(1f))
+                                            HomeTab.Tasks -> TasksScreen(Modifier.weight(1f), taskEditor)
+                                            HomeTab.Events -> EventsScreen(
+                                                Modifier.weight(1f), eventEditor, query.orEmpty(), eventSource,
+                                            )
                                         }
                                     }
                                 }
@@ -338,6 +395,37 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
             }
         }
     }
+}
+
+@Composable
+private fun EventSearchField(query: String, onChange: (String) -> Unit) {
+    val focus = remember { FocusRequester() }
+    val manager = LocalFocusManager.current
+    val hint = stringResource(R.string.ex_event_search)
+    val style = MaterialTheme.typography.bodyLarge
+    BasicTextField(
+        value = query,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = hint },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { manager.clearFocus() }),
+        textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        decorationBox = { input ->
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    if (query.isEmpty()) Text(hint, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    input()
+                }
+            }
+        },
+    )
+    LaunchedEffect(focus) { focus.requestFocus() }
 }
 
 @Composable

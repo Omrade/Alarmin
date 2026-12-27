@@ -26,7 +26,7 @@
                         android:layout_marginStart="5dp" android:textColor="#B4C7E4" android:textSize="18sp" />
                 </LinearLayout>
                 <TextView android:id="@id/alarm_alert_name"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="8dp" android:fontFamily="sans-serif-medium" android:freezesText="true"
                     android:gravity="center" android:textColor="#DFE9FC" android:textSize="21sp" />
             </LinearLayout>

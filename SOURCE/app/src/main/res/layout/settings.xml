@@ -5,38 +5,7 @@
     android:clipToPadding="false"
     android:paddingBottom="12dp">
 
-    <LinearLayout style="@style/Preference.Layout.Top">
-        <LinearLayout
-            android:id="@+id/classic_mode"
-            style="@style/Preference.Layout.Top">
-            <com.gmail.sikambr.alib.PreferenceCategoryView
-                style="@style/Preference.Category"
-                android:text="@string/cs_mode" />
-            <RadioGroup
-                android:id="@+id/classic_mode_choices"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:orientation="horizontal">
-                <RadioButton
-                    android:id="@+id/classic_simple"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="48dp"
-                    android:text="@string/cs_simple" />
-                <RadioButton
-                    android:id="@+id/classic_advanced"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="48dp"
-                    android:text="@string/cs_advanced" />
-            </RadioGroup>
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/classic_settings_rows"
-            style="@style/Preference.Layout.Top" />
-    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/classic_settings_rows"
+        style="@style/Preference.Layout.Top" />
 </ScrollView>

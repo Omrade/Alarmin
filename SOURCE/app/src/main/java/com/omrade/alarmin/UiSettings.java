@@ -25,6 +25,27 @@ public final class UiSettings {
     public static boolean expressive(Context c) { return prefs(c).getBoolean("expressive", false); }
     // Device preferences deliberately independent of the working database and launcher alias.
     public static boolean advanced(Context c) { return prefs(c).getBoolean("settings_advanced", false); }
+    public static boolean isWheelTime(Context c) { return prefs(c).getBoolean("wheel_time", false); }
+    public static void setWheelTime(Context c, boolean on) { prefs(c).edit().putBoolean("wheel_time", on).apply(); }
+    // The input method is global, but the two faces belong to the selected shell.
+    private static String styleKey(Context c, String suffix) {
+        return (expressive(c) ? "expressive_" : "classic_") + suffix;
+    }
+    private static int style(Context c, String suffix, int last) {
+        int value = prefs(c).getInt(styleKey(c, suffix), 0);
+        return value >= 0 && value <= last ? value : 0;
+    }
+    public static int dialStyle(Context c) { return style(c, "dial_style", 2); }
+    public static int wheelStyle(Context c) { return style(c, "wheel_style", 1); }
+    public static void setDialStyle(Context c, int value) {
+        if (value < 0 || value > 2) throw new IllegalArgumentException("Invalid dial style");
+        prefs(c).edit().putInt(styleKey(c, "dial_style"), value).apply();
+    }
+    public static void setWheelStyle(Context c, int value) {
+        if (value < 0 || value > 1) throw new IllegalArgumentException("Invalid wheel style");
+        prefs(c).edit().putInt(styleKey(c, "wheel_style"), value).apply();
+    }
+
     public static boolean iconOnly(Context c) { return prefs(c).getBoolean("add_icon_only", false); }
     public static void setAdvanced(Context c, boolean on) { prefs(c).edit().putBoolean("settings_advanced", on).apply(); }
     public static void setIconOnly(Context c, boolean on) { prefs(c).edit().putBoolean("add_icon_only", on).apply(); }
@@ -34,7 +55,12 @@ public final class UiSettings {
     public static void setTasks(Context c, boolean on) { prefs(c).edit().putBoolean("tasks", on).apply(); }
     public static void setEvents(Context c, boolean on) { prefs(c).edit().putBoolean("events", on).apply(); }
     public static void setNearest(Context c, boolean on) { prefs(c).edit().putBoolean("nearest", on).apply(); }
-    public static int smallIcon(Context c) { return expressive(c) ? R.drawable.alarmin_alarm : R.drawable.notify_alarm; }
+    public static int smallIcon(Context c) {
+        return expressive(c) ? R.drawable.status_expressive : R.drawable.status_classic;
+    }
+    public static int launcherIcon(Context c) {
+        return expressive(c) ? R.mipmap.ex_launcher : R.mipmap.classic_launcher;
+    }
     public static int dp(Context c, int dp) { return Math.round(c.getResources().getDisplayMetrics().density * dp); }
 
     private static boolean enabled(PackageManager pm, ComponentName alias, boolean defaultValue) {
@@ -78,6 +104,7 @@ public final class UiSettings {
             return;
         }
         com.omrade.alarmin.alarms.AlarmReceiver.refreshPresentation(activity);
+        NotificationAppearance.refreshPosted(activity);
         activity.startActivity(RouterActivity.intent(activity, 0)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }

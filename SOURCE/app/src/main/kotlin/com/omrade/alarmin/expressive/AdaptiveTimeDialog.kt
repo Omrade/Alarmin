@@ -15,7 +15,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.viewinterop.AndroidView
+import com.omrade.alarmin.alarms.AlarmTimeWheels
+import com.omrade.alarmin.alarms.AnalogAlarmPicker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
@@ -33,6 +37,8 @@ internal fun AdaptiveTimeDialog(
     title: String,
     confirmLabel: String,
     allowInput: Boolean = true,
+    wheel: Boolean = false,
+    dialStyle: Int = 0,
     onDismiss: () -> Unit,
     onSet: (Int) -> Unit,
 ) {
@@ -41,7 +47,11 @@ internal fun AdaptiveTimeDialog(
     var numeric by rememberSaveable { mutableStateOf(false) }
     val toggle: @Composable () -> Unit = {
         if (allowInput) TextButton(onClick = { numeric = !numeric }) {
-            Text(if (numeric) tr("Clock face", "Циферблат") else tr("Type a time", "Ввести время"))
+            Text(when {
+                !numeric -> tr("Type a time", "Ввести время")
+                wheel -> tr("Wheel", "Колесо")
+                else -> tr("Clock face", "Циферблат")
+            })
         }
     }
 
@@ -57,7 +67,7 @@ internal fun AdaptiveTimeDialog(
                 // Its dial picks a fixed diameter from the height constraint alone. Limit that
                 // constraint to the largest diameter that fits BOTH dimensions after insets.
                 val wide = maxWidth >= 476.dp && (maxWidth > maxHeight || maxHeight < 600.dp)
-                val width = if (wide) minOf(556.dp, maxWidth - 8.dp)
+                val width = if (wide) minOf(if (wheel) 480.dp else 556.dp, maxWidth - 8.dp)
                     else (maxWidth - 16.dp).coerceIn(0.dp, 360.dp)
                 val labelHeight = with(density) { MaterialTheme.typography.labelLarge.lineHeight.toDp() }
                 val dialRoom = maxHeight - maxOf(48.dp, labelHeight + 16.dp) - 16.dp
@@ -71,7 +81,7 @@ internal fun AdaptiveTimeDialog(
                     wide -> if (width >= 506.dp) 12.dp else 6.dp
                     else -> ((width - 280.dp) / 2).coerceIn(0.dp, 24.dp)
                 }
-                val inlineTitle = wide && !numeric
+                val inlineTitle = wide && !numeric && !wheel && dialStyle == 0
                 Surface(
                     modifier = Modifier.width(width).then(predictiveBackModifier(onDismiss)),
                     shape = AlertDialogDefaults.shape,
@@ -99,6 +109,36 @@ internal fun AdaptiveTimeDialog(
                             ) {
                                 when {
                                     numeric -> TimeInput(state)
+                                    wheel -> {
+                                        val colors = MaterialTheme.colorScheme
+                                        AndroidView(factory = { context ->
+                                            AlarmTimeWheels(context, state.is24hour,
+                                                colors.onPrimaryContainer.toArgb(), colors.onSurfaceVariant.toArgb(),
+                                                colors.primaryContainer.toArgb()).apply {
+                                                setTimeMinutes(state.hour * 60 + state.minute)
+                                                setOnTimeChangedListener { total ->
+                                                    state.hour = total / 60
+                                                    state.minute = total % 60
+                                                }
+                                            }
+                                        })
+                                    }
+                                    dialStyle != 0 -> {
+                                        val colors = MaterialTheme.colorScheme
+                                        AndroidView(factory = { context ->
+                                            AnalogAlarmPicker(context, state.is24hour, dialStyle, true,
+                                                colors.surfaceContainerHigh.toArgb(), colors.onSurface.toArgb(),
+                                                colors.tertiary.toArgb(), colors.primary.toArgb(),
+                                                colors.primaryContainer.toArgb(), colors.onPrimaryContainer.toArgb(),
+                                                colors.onSurface.toArgb()).apply {
+                                                setTimeMinutes(state.hour * 60 + state.minute)
+                                                setOnTimeChangedListener { total ->
+                                                    state.hour = total / 60
+                                                    state.minute = total % 60
+                                                }
+                                            }
+                                        })
+                                    }
                                     wide -> TimePicker(state, Modifier.heightIn(max = pickerHeight),
                                         layoutType = TimePickerLayoutType.Horizontal)
                                     else -> TimePicker(state, layoutType = TimePickerLayoutType.Vertical)

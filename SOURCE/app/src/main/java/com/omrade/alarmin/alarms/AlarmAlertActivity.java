@@ -61,6 +61,14 @@ public class AlarmAlertActivity extends Activity {
         modern = UiSettings.expressive(this);
         setContentView(modern ? R.layout.expressive_alarm_alert : R.layout.alarm_alert);
         alertNameTextView = findViewById(R.id.alarm_alert_name);
+        int icon = UiSettings.launcherIcon(this);
+        int size = UiSettings.dp(this, 28);
+        var badge = getDrawable(icon);
+        if (badge != null) {
+            badge.setBounds(0, 0, size, size);
+            alertNameTextView.setCompoundDrawablesRelative(badge, null, null, null);
+            alertNameTextView.setCompoundDrawablePadding(UiSettings.dp(this, 8));
+        }
         snoozeTextView = findViewById(R.id.alarm_alert_snooze_textview);
         bind(findViewById(R.id.alarm_alert_stop_imagebutton), StopEvent.STOP_BUTTON);
         bind(snoozeTextView, StopEvent.SNOOZE_BUTTON);

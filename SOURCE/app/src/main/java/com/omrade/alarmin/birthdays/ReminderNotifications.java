@@ -8,7 +8,7 @@ import android.media.AudioAttributes;
 import android.provider.Settings;
 
 import com.omrade.alarmin.R;
-import com.omrade.alarmin.UiSettings;
+import com.omrade.alarmin.NotificationAppearance;
 
 /** A channel's sound and vibration are immutable once Android creates it. */
 public final class ReminderNotifications {
@@ -31,10 +31,7 @@ public final class ReminderNotifications {
                 new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build());
         channel.enableVibration(vibrate);
         context.getSystemService(NotificationManager.class).createNotificationChannel(channel);
-        return new Notification.Builder(context, channelId)
-                .setSmallIcon(UiSettings.expressive(context)
-                        ? UiSettings.smallIcon(context)
-                        : task ? R.drawable.notify_task : R.drawable.notify_birthday)
+        return NotificationAppearance.apply(context, new Notification.Builder(context, channelId))
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setAutoCancel(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE);

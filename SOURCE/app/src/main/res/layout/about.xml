@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     style="@style/Preference.ScrollView" >
 
     <LinearLayout
@@ -22,21 +21,55 @@
 
         <View style="@style/Preference.Separator" />
 
-        <LinearLayout
-            android:id="@+id/about_fork"
-            style="@style/Preference.Layout.Row"
-            android:minHeight="48dp"
-            android:focusable="true">
-
+        <LinearLayout style="@style/Preference.Layout.Row" android:background="@null">
             <TextView
                 style="@style/Preference.Text"
                 android:singleLine="false"
                 android:text="@string/about_fork_role" />
 
-            <TextView
-                style="@style/Preference.Summary"
-                android:textColor="?android:attr/textColorLink"
-                android:text="@string/about_fork_name" />
+            <LinearLayout
+                android:id="@+id/about_fork_links"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/about_fork"
+                        style="@style/Preference.Summary.AboutLink"
+                        android:text="@string/about_fork_name" />
+
+                    <TextView
+                        style="@style/Preference.Summary.AboutSeparator"
+                        android:text="@string/about_arrow" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/about_github"
+                        style="@style/Preference.Summary.AboutLink"
+                        android:text="@string/about_github" />
+
+                    <TextView
+                        style="@style/Preference.Summary.AboutSeparator"
+                        android:text="@string/about_separator" />
+
+                    <TextView
+                        android:id="@+id/about_profile"
+                        style="@style/Preference.Summary.AboutLink"
+                        android:text="@string/about_profile_role" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
 
         <View style="@style/Preference.Separator" />
@@ -56,24 +89,6 @@
                 style="@style/Preference.Summary"
                 android:textColor="?android:attr/textColorLink"
                 android:text="@string/about_original_name" />
-        </LinearLayout>
-
-        <View style="@style/Preference.Separator" />
-        <LinearLayout
-            android:id="@+id/about_profile"
-            style="@style/Preference.Layout.Row"
-            android:minHeight="48dp"
-            android:focusable="true">
-
-            <TextView
-                style="@style/Preference.Text"
-                android:singleLine="false"
-                android:text="@string/about_profile_role" />
-
-            <TextView
-                style="@style/Preference.Summary"
-                android:textColor="?android:attr/textColorLink"
-                android:text="@string/about_profile_name" />
         </LinearLayout>
 
         <View style="@style/Preference.Separator" />

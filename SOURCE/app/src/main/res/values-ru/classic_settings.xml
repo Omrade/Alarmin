@@ -1,19 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="cs_mode">Режим настроек</string>
-    <string name="cs_simple">Простой</string>
-    <string name="cs_advanced">Расширенный</string>
     <string name="cs_appearance">Оформление</string>
     <string name="cs_appearance_detail">Интерфейс, тема, плотность и навигация</string>
-    <string name="cs_alarms_detail">Шаблон, звук, вибрация и включение сигналов</string>
+    <string name="cs_alarms_detail">Выбор времени, шаблон, звук и включение сигналов</string>
     <string name="cs_stop">Остановка и откладывание</string>
     <string name="cs_stop_detail">Удержание кнопок, жесты и смахивание</string>
     <string name="cs_notifications">Уведомления</string>
     <string name="cs_notifications_detail">Время показа, пропуск сигнала и каналы Android</string>
     <string name="cs_events">Задачи и события</string>
     <string name="cs_events_detail">Разделы, напоминания, контакты и календарь</string>
-    <string name="cs_widgets">Виджеты и голос</string>
-    <string name="cs_widgets_detail">Прозрачность виджета и синтез речи</string>
+    <string name="cs_widgets">Виджеты</string>
+    <string name="cs_widgets_detail">Прозрачность виджета</string>
     <string name="cs_data">Данные и журнал</string>
     <string name="cs_data_detail">Резервные копии, база данных и диагностика</string>
     <string name="cs_new_alarms">Новые будильники</string>

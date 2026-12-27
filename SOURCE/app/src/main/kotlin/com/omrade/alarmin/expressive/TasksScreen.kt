@@ -61,11 +61,10 @@ private fun loadTasks(context: Context): List<TaskRow> = buildList {
 }
 
 @Composable
-fun TasksScreen(modifier: Modifier = Modifier) {
+internal fun TasksScreen(modifier: Modifier, editor: MutableState<EditorRoute?>) {
     val context = LocalContext.current
     val revision = featureRevision(TaskUri)
-    var editor by rememberSaveable { mutableStateOf<String?>(null) }
-    var editorId by rememberSaveable { mutableLongStateOf(0) }
+    var route by editor
     val listState = rememberLazyListState()
     var deletion by remember { mutableStateOf<TaskRow?>(null) }
     var error by remember { mutableStateOf(false) }
@@ -74,19 +73,18 @@ fun TasksScreen(modifier: Modifier = Modifier) {
     }
 
     fun open(action: ActionKind, id: Long) {
-        editorId = id
-        editor = action.name
+        route = EditorRoute(action, id)
     }
     fun change(action: () -> Boolean) {
         error = !runCatching(action).getOrDefault(false)
         if (!error) revision.intValue++
     }
 
-    val route = editor
-    if (route != null) {
-        val backMotion = predictiveBackModifier(onBack = { editor = null })
-        TaskEditor(ActionKind.valueOf(route), editorId, modifier.then(backMotion)) {
-            editor = null
+    val active = route
+    if (active != null) {
+        val backMotion = predictiveBackModifier(onBack = { route = null })
+        TaskEditor(active.action, active.id, modifier.then(backMotion)) {
+            route = null
             revision.intValue++
         }
         return
@@ -98,12 +96,6 @@ fun TasksScreen(modifier: Modifier = Modifier) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(density.listInset),
             state = if (tasks == null) remember { LazyListState() } else listState,
             verticalArrangement = Arrangement.spacedBy(density.listGap)) {
-            item {
-                FeatureHeading(featureLabel("Tasks", "Задачи"))
-                TextButton(onClick = { open(ActionKind.TEMPLATE, 0) }) {
-                    Text(featureLabel("Task template", "Шаблон задачи"))
-                }
-            }
             if (error || tasks?.isFailure == true) {
                 item { Text(featureLabel("The change could not be completed", "Не удалось выполнить изменение"),
                     color = MaterialTheme.colorScheme.error) }

@@ -33,7 +33,12 @@
     <item type="id" name="classic_upcoming" />
     <item type="id" name="classic_vibration" />
     <item type="id" name="classic_wake" />
+    <item type="id" name="classic_mode" />
+    <item type="id" name="classic_time_picker" />
+    <item type="id" name="classic_dial_style" />
+    <item type="id" name="classic_wheel_style" />
     <item type="id" name="classic_widgets" />
+    <item type="id" name="classic_voice" />
     <item type="id" name="settings_alarm_flip_to_stop_checkbox" />
     <item type="id" name="settings_alarm_long_click_to_stop_checkbox" />
     <item type="id" name="settings_alarm_shake_to_stop_checkbox" />

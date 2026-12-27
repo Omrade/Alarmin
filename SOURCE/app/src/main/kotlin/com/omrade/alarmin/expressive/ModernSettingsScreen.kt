@@ -17,7 +17,6 @@ import android.os.Environment
 import android.preference.PreferenceManager
 import android.provider.DocumentsContract
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -364,15 +364,15 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val hasContacts = remember(accessVersion) {
         context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
     }
-    val engines = remember(active, accessVersion) {
-        if (active == SettingsSection.Widgets) installedVoices(app) else emptyList()
+    val engines = remember(advanced, accessVersion, reload) {
+        if (advanced) installedVoices(app) else emptyMap()
     }
     val themeTitle = settingsCopy("Theme", "Тема")
     val buttonTitle = settingsCopy("Add button", "Кнопка добавления")
     val densityTitle = settingsCopy("Interface density", "Плотность интерфейса")
     val snoozeTitle = settingsCopy("Snooze duration", "Длительность откладывания")
     val voiceTitle = settingsCopy("Text-to-speech engine", "Синтезатор речи")
-    val subtitle = active?.let { settingsCopy(it.en, it.ru) }
+    val subtitle = active?.let { stringResource(it.title) }
     SettingsPage(
         subtitle ?: stableLabel("settings", settingsCopy("Settings", "Настройки")),
         ::goBack,
@@ -380,6 +380,12 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         settings = true,
         root = active == null,
         density = density,
+        actions = {
+            SettingsModeMenu(advanced) {
+                UiSettings.setAdvanced(app, it)
+                advanced = UiSettings.advanced(app)
+            }
+        },
         // Keep the index position even when a nested editor replaces the whole page.
         scrollState = if (current == null) rememberScrollState() else if (active == null) rootScroll else sectionScroll,
     ) {
@@ -390,17 +396,11 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
             return@SettingsPage
         }
-        if (active == null) {
-            SettingsMode(advanced) {
-                UiSettings.setAdvanced(app, it)
-                advanced = UiSettings.advanced(app)
+        if (active == null && advanced) {
+            for (section in SettingsSection.entries) {
+                if (section.available(current, engines)) SettingsCategory(section) { category = section }
             }
-            if (advanced) {
-                for (section in SettingsSection.entries) {
-                    SettingsCategory(section) { category = section }
-                }
-                return@SettingsPage
-            }
+            return@SettingsPage
         }
 
         // Each simple row uses the same value and click handler on its advanced page.
@@ -431,7 +431,11 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
         }
         if (active == null || active == SettingsSection.Alarms) {
-            SettingsGroup(settingsCopy("New alarms", "Новые будильники")) {
+            if (active != null) SettingsGroup(stringResource(R.string.settings_time_picker)) {
+                for (option in TimePickerOption.entries) TimePickerPreference(option)
+            }
+            SettingsGroup(stringResource(if (active == null) R.string.alarms else R.string.cs_new_alarms)) {
+                if (active == null) TimePickerPreference(TimePickerOption.Method)
                 val template = defaults
                 if (template == null) {
                     SettingsLink(settingsCopy("Retry loading the template", "Загрузить шаблон ещё раз")) { reload++ }
@@ -536,16 +540,18 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
         }
         if (active == SettingsSection.Widgets) {
-            SettingsGroup(settingsCopy("Widgets", "Виджеты")) {
+            SettingsGroup(settingsCopy("Appearance", "Внешний вид")) {
                 SettingsSlider(
                     settingsCopy("Widget transparency, %", "Прозрачность виджета, %"),
                     current.getInt("widget_transp_percent").coerceIn(0, 100),
                     maximum = 100, reset = writeFailures, step = 10,
                 ) { patch("widget_transp_percent", it) }
             }
+        }
+        if (active == SettingsSection.Voice) {
             val engine = current.getString("voice_tts_engine").orEmpty()
-            if (engines.isNotEmpty() || engine.isNotBlank()) SettingsGroup(settingsCopy("Voice", "Голос")) {
-                SettingsLink(voiceTitle, engines.firstOrNull { it.first == engine }?.second
+            SettingsGroup(settingsCopy("Speech", "Озвучивание")) {
+                SettingsLink(voiceTitle, engines[engine]
                     ?: engine.ifBlank { settingsCopy("System default", "Системный") }) { dialog = "voice" }
             }
         }
@@ -733,6 +739,25 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun TimePickerPreference(option: TimePickerOption) {
+    val context = LocalContext.current
+    val choices = stringArrayResource(option.choices)
+    val title = stringResource(option.title)
+    var selected by remember(option) { mutableIntStateOf(option.read(context)) }
+    var open by rememberSaveable(option) { mutableStateOf(false) }
+    SettingsLink(title, choices[selected]) { open = true }
+    if (open) SettingsDialog(title, { open = false }) {
+        choices.forEachIndexed { index, label ->
+            SettingsChoice(label, selected == index) {
+                option.save(context, index)
+                selected = option.read(context)
+                open = false
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsDialog(title: String, dismiss: () -> Unit, content: @Composable () -> Unit) {
     PredictiveAlertDialog(
         onDismissRequest = dismiss,
@@ -760,16 +785,6 @@ private fun snoozeLabel(minutes: Int) = when {
     minutes % 60 == 0 -> settingsCopy("${minutes / 60} h", "${minutes / 60} ч")
     else -> settingsCopy("${minutes / 60} h ${minutes % 60} min", "${minutes / 60} ч ${minutes % 60} мин")
 }
-
-private fun installedVoices(context: Context): List<Pair<String, String>> = runCatching {
-    val manager = context.packageManager
-    manager.queryIntentServices(Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0)
-        .mapNotNull { entry ->
-            val pkg = entry.serviceInfo?.packageName ?: return@mapNotNull null
-            if (validTextSetting("voice_tts_engine", pkg)) pkg to entry.loadLabel(manager).toString() else null
-        }
-        .distinctBy { it.first }.sortedBy { it.second }
-}.getOrDefault(emptyList())
 
 @Composable
 private fun AlarmSettings(values: Bundle, accessVersion: Int, patch: (String, Int) -> Unit, system: (String) -> Unit) {

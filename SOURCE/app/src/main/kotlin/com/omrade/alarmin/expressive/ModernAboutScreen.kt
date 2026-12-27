@@ -6,11 +6,13 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,8 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +48,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             true
         }
     }
-    SettingsPage(stringResource(R.string.about), onBack, modifier) {
+    SettingsPage(stringResource(R.string.about), onBack, modifier, root = true) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.extraLarge,
@@ -65,19 +67,27 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
-            Column(Modifier.padding(vertical = 4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 val forkUrl = stringResource(R.string.about_fork_url)
                 val originalUrl = stringResource(R.string.about_original_url)
                 val profileUrl = stringResource(R.string.about_profile_url)
-                Credit(stringResource(R.string.about_fork_role), stringResource(R.string.about_fork_name)) {
-                    openLink(forkUrl)
+                val github = stringResource(R.string.about_github)
+                val forum = stringResource(R.string.about_profile_role)
+                Text(stringResource(R.string.about_fork_role), fontWeight = FontWeight.Bold)
+                FlowRow {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AboutLink(stringResource(R.string.about_fork_name), github) { openLink(forkUrl) }
+                        Text(stringResource(R.string.about_arrow), Modifier.padding(horizontal = 8.dp))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AboutLink(github) { openLink(forkUrl) }
+                        Text(stringResource(R.string.about_separator), Modifier.padding(horizontal = 8.dp))
+                        AboutLink(forum) { openLink(profileUrl) }
+                    }
                 }
-                Credit(stringResource(R.string.about_original_role), stringResource(R.string.about_original_name)) {
-                    openLink(originalUrl)
-                }
-                Credit(stringResource(R.string.about_profile_role), stringResource(R.string.about_profile_name), "4PDA") {
-                    openLink(profileUrl)
-                }
+                Text(stringResource(R.string.about_original_role), Modifier.padding(top = 8.dp),
+                    fontWeight = FontWeight.Bold)
+                AboutLink(stringResource(R.string.about_original_name), github) { openLink(originalUrl) }
             }
         }
         if (failed) Text(
@@ -88,14 +98,12 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Credit(role: String, name: String, site: String = "GitHub", onClick: () -> Unit) {
-    ListItem(
-        modifier = Modifier.clickable(onClickLabel = site, onClick = onClick),
-        headlineContent = { Text(role, fontWeight = FontWeight.Bold) },
-        supportingContent = {
-            Text(name, style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+private fun AboutLink(name: String, site: String = name, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.clickable(onClickLabel = site, onClick = onClick).sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(name, style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
+    }
 }

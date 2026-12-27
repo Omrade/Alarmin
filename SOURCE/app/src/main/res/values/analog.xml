@@ -1,0 +1,9 @@
+<resources>
+    <item type="id" name="analog_hour"/>
+    <item type="id" name="analog_minute"/>
+    <item type="id" name="analog_period"/>
+    <item type="id" name="analog_face"/>
+    <string name="analog_colon" translatable="false">:</string>
+    <string name="analog_hours">Clock face, hours</string>
+    <string name="analog_minutes">Clock face, minutes</string>
+</resources>

@@ -1,0 +1,290 @@
+package com.omrade.alarmin.alarms;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Canvas;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.omrade.alarmin.R;
+import com.omrade.alarmin.UiSettings;
+import java.text.DateFormatSymbols;
+import java.text.NumberFormat;
+import java.util.function.IntConsumer;
+
+/** Common minute-of-day model for the two optional analog faces. */
+public final class AnalogAlarmPicker extends LinearLayout {
+    private final boolean full, modern;
+    private boolean wide;
+    private final LinearLayout header;
+    private final TextView colon;
+    private final int active, foreground, background, normal;
+    private final Field hours, minutes;
+    private final Button period;
+    private final Face face;
+    private final NumberFormat two, single;
+    private final String[] periods;
+    private int time;
+    private boolean minuteMode;
+    private IntConsumer listener;
+
+    public AnalogAlarmPicker(Context context) {
+        this(context,android.text.format.DateFormat.is24HourFormat(context),UiSettings.dialStyle(context));
+    }
+
+    public AnalogAlarmPicker(Context context, boolean full, int style) {
+        this(context,full,style,false,0xfffcf3dc,0xff2e1d11,0xff88522c,0xff8e2c18,0,0,0);
+    }
+
+    public AnalogAlarmPicker(Context context, boolean full, int style, boolean modern, int paper,
+                             int ink, int metal, int accent, int selected, int onSelected, int normal) {
+        super(context);
+        this.full=full;
+        this.modern=modern;
+        var locale=getResources().getConfiguration().getLocales().get(0);
+        single=NumberFormat.getIntegerInstance(locale);
+        two=NumberFormat.getIntegerInstance(locale);
+        two.setMinimumIntegerDigits(2);
+        periods=DateFormatSymbols.getInstance(locale).getAmPmStrings();
+        if (!modern) {
+            var colors=context.obtainStyledAttributes(new int[]{android.R.attr.textColorPrimary,android.R.attr.colorAccent});
+            normal=colors.getColor(0,0xff202020);
+            selected=colors.getColor(1,normal);
+            colors.recycle();
+            onSelected=androidx.core.graphics.ColorUtils.calculateLuminance(selected)>.18 ? 0xff161616 : 0xffffffff;
+        }
+        active=selected;
+        foreground=onSelected;
+        background=androidx.core.graphics.ColorUtils.setAlphaComponent(normal,22);
+        this.normal=normal;
+        setOrientation(VERTICAL);
+        setGravity(Gravity.CENTER);
+        setLayoutDirection(LAYOUT_DIRECTION_LTR);
+        setPadding(0,dp(4),0,dp(6));
+        header=new LinearLayout(context);
+        header.setOrientation(HORIZONTAL);
+        header.setGravity(Gravity.CENTER);
+        header.setBaselineAligned(false);
+        hours=new Field(true);
+        minutes=new Field(false);
+        period=new Button(context);
+        period.setId(R.id.analog_period);
+        format(period,15);
+        period.setOnClickListener(v -> change((time+720)%1440));
+        colon=new TextView(context);
+        colon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        colon.setText(R.string.analog_colon);
+        colon.setGravity(Gravity.CENTER);
+        colon.setTextSize(24);
+        colon.setTextColor(normal);
+        header.addView(hours,new LayoutParams(dp(64),dp(52)));
+        header.addView(colon,new LayoutParams(dp(17),dp(52)));
+        header.addView(minutes,new LayoutParams(dp(64),dp(52)));
+        LayoutParams periodParams=new LayoutParams(dp(78),dp(52));
+        periodParams.setMarginStart(dp(10));
+        header.addView(period,periodParams);
+        addView(header,new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT));
+        face=new Face(context,new ClockFaceArt(locale,style==2,modern,paper,ink,metal,accent));
+        addView(face,new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));
+        selectMinutes(false);
+    }
+
+    // Classic can resize the same Activity without reconstructing the picker.
+    // Use the available content width, not the configuration at construction time.
+    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+        boolean next=MeasureSpec.getMode(widthSpec)!=MeasureSpec.UNSPECIFIED
+                && MeasureSpec.getSize(widthSpec)>=dp(416);
+        if (wide!=next) {
+            wide=next;
+            setOrientation(wide?HORIZONTAL:VERTICAL);
+            header.setOrientation(wide?VERTICAL:HORIZONTAL);
+            header.getLayoutParams().width=wide?dp(110):LayoutParams.MATCH_PARENT;
+            colon.setVisibility(wide?GONE:VISIBLE);
+            ((LayoutParams)minutes.getLayoutParams()).topMargin=wide?dp(6):0;
+            LayoutParams params=(LayoutParams)period.getLayoutParams();
+            params.setMarginStart(wide?0:dp(10));
+            params.topMargin=wide?dp(6):0;
+        }
+        super.onMeasure(widthSpec,heightSpec);
+    }
+
+    private int dp(int value) { return UiSettings.dp(getContext(),value); }
+
+    private void format(Button field,int size) {
+        field.setAllCaps(false);
+        field.setGravity(Gravity.CENTER);
+        field.setPadding(dp(4),0,dp(4),0);
+        field.setSingleLine();
+        field.setAutoSizeTextTypeUniformWithConfiguration(11,size,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+    }
+
+    private void tint(Button field, boolean selected) {
+        field.setSelected(selected);
+        field.setTextColor(selected?foreground:normal);
+        GradientDrawable shape=new GradientDrawable();
+        shape.setCornerRadius(dp(modern?16:2));
+        shape.setColor(selected?active:background);
+        field.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33888888),shape,null));
+    }
+
+    public void selectMinutes(boolean next) {
+        minuteMode=next;
+        tint(hours,!next);
+        tint(minutes,next);
+        tint(period,false);
+        face.setContentDescription(getContext().getString(next ? R.string.analog_minutes : R.string.analog_hours));
+        update();
+    }
+
+    public boolean selectingMinutes() { return minuteMode; }
+    public void setOnTimeChangedListener(IntConsumer listener) { this.listener=listener; }
+    public int getTimeMinutes() { return time; }
+    public void setTimeMinutes(int value) {
+        time=Math.floorMod(value,1440);
+        update();
+    }
+
+    private void update() {
+        hours.setText(full?two.format(time/60):single.format((time/60+11)%12+1));
+        minutes.setText(two.format(time%60));
+        period.setText(full?two.format(time<720?0:12)+"–"+two.format(time<720?11:23):periods[time/720]);
+        period.setContentDescription(getContext().getString(R.string.alarm_wheel_period_label,period.getText()));
+        hours.setContentDescription(getContext().getString(R.string.alarm_wheel_hour_label,hours.getText()));
+        minutes.setContentDescription(getContext().getString(R.string.alarm_wheel_minute_label,minutes.getText()));
+        face.invalidate();
+    }
+
+    private void change(int next) {
+        if (time==next) return;
+        setTimeMinutes(next);
+        if (listener!=null) listener.accept(time);
+    }
+
+    private void step(boolean hour,int delta) {
+        if (hour) change(Math.floorMod(time/60+delta,24)*60+time%60);
+        else change(time/60*60+Math.floorMod(time%60+delta,60));
+    }
+
+    private final class Field extends android.widget.Button {
+        private final boolean hour;
+        Field(boolean hour) {
+            super(AnalogAlarmPicker.this.getContext());
+            this.hour=hour;
+            setId(hour?R.id.analog_hour:R.id.analog_minute);
+            format(this,30);
+            setOnClickListener(v -> selectMinutes(!hour));
+        }
+        @Override public boolean onKeyDown(int keyCode,KeyEvent event) {
+            if (!isEnabled()) return false;
+            if (keyCode==KeyEvent.KEYCODE_DPAD_UP || keyCode==KeyEvent.KEYCODE_DPAD_DOWN) {
+                step(hour,keyCode==KeyEvent.KEYCODE_DPAD_UP?1:-1);
+                return true;
+            }
+            return super.onKeyDown(keyCode,event);
+        }
+        @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.setRangeInfo(AccessibilityNodeInfo.RangeInfo.obtain(AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT,
+                    hour&&!full?1:0,hour?(full?23:12):59,hour?(full?time/60:(time/60+11)%12+1):time%60));
+            if (!isEnabled()) return;
+            info.setScrollable(true);
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS);
+        }
+        @Override public boolean performAccessibilityAction(int action,Bundle args) {
+            if (!isEnabled()) return false;
+            String key=AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE;
+            if (action==AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId()
+                    && args!=null && args.containsKey(key)) {
+                int next=Math.round(args.getFloat(key));
+                if (hour && !full) {
+                    if (next<1 || next>12) return false;
+                    next=time/720*12+next%12;
+                }
+                if (next<0 || next>=(hour?24:60)) return false;
+                change(hour?next*60+time%60:time/60*60+next);
+            } else if (action==AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ||
+                    action==AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) {
+                step(hour,action==AccessibilityNodeInfo.ACTION_SCROLL_FORWARD?1:-1);
+            } else return super.performAccessibilityAction(action,args);
+            sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SELECTED);
+            return true;
+        }
+    }
+
+    private final class Face extends View {
+        private final ClockFaceArt art;
+        private int last=-1, pointer=-1;
+        Face(Context context,ClockFaceArt art) {
+            super(context);
+            this.art=art;
+            setId(R.id.analog_face);
+            setFocusable(true);
+            setClickable(true);
+        }
+        @Override protected void onMeasure(int widthSpec,int heightSpec) {
+            int side=Math.min(resolveSize(dp(wide?214:284),widthSpec),resolveSize(dp(wide?214:284),heightSpec));
+            setMeasuredDimension(side,side);
+        }
+        @Override protected void onDraw(Canvas canvas) { art.draw(canvas,getWidth(),time,minuteMode); }
+        private void point(float x,float y) {
+            double dx=x-getWidth()*.5, dy=getHeight()*.5-y;
+            // Do not jump to the opposite side when the finger crosses the spindle.
+            if (Math.hypot(dx,dy)<getWidth()*.11) return;
+            int units=minuteMode?60:12;
+            int tick=Math.floorMod((int)Math.round(Math.atan2(dx,dy)*units/(2*Math.PI)),units);
+            if (tick==last) return;
+            if (last<0) {
+                change(minuteMode?time/60*60+tick:(time/720*12+tick)*60+time%60);
+            } else {
+                int delta=Math.floorMod(tick-last+units/2,units)-units/2;
+                step(!minuteMode,delta);
+            }
+            last=tick;
+        }
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            if (!isEnabled()) return false;
+            int action=event.getActionMasked();
+            if (action==MotionEvent.ACTION_DOWN) {
+                getParent().requestDisallowInterceptTouchEvent(true);
+                last=-1;
+                pointer=event.getPointerId(0);
+            }
+            int index=event.findPointerIndex(pointer);
+            if (action==MotionEvent.ACTION_CANCEL || index<0 || action==MotionEvent.ACTION_POINTER_DOWN) {
+                pointer=-1;
+                getParent().requestDisallowInterceptTouchEvent(false);
+                return true;
+            }
+            for(int i=0;i<event.getHistorySize();i++)
+                point(event.getHistoricalX(index,i),event.getHistoricalY(index,i));
+            point(event.getX(index),event.getY(index));
+            if (action==MotionEvent.ACTION_UP) {
+                pointer=-1;
+                getParent().requestDisallowInterceptTouchEvent(false);
+                if(last>=0) {
+                    performClick();
+                }
+            }
+            return true;
+        }
+        @Override public boolean performClick() {
+            if (!isEnabled()) return false;
+            super.performClick();
+            (minuteMode?minutes:hours).sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_SELECTED);
+            if (!minuteMode) selectMinutes(true);
+            return true;
+        }
+    }
+}

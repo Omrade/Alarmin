@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="alarm_wheel_hours" />
+    <item type="id" name="alarm_wheel_minutes" />
+    <item type="id" name="alarm_wheel_period" />
+    <string name="alarm_wheel_hour_label">Hours, %1$s</string>
+    <string name="alarm_wheel_minute_label">Minutes, %1$s</string>
+    <string name="alarm_wheel_period_label">Time of day, %1$s</string>
+</resources>

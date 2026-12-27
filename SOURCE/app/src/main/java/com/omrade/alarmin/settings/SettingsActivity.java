@@ -10,10 +10,11 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -25,6 +26,7 @@ import com.omrade.alarmin.CustomActivity;
 import com.omrade.alarmin.R;
 import com.omrade.alarmin.UiSettings;
 import com.omrade.alarmin.expressive.SettingsStorageKt;
+import com.omrade.alarmin.expressive.TimePickerOption;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -61,29 +63,30 @@ public class SettingsActivity extends CustomActivity {
         refresh();
     }
 
+    @Override public boolean onCreateOptionsMenu(Menu menu) {
+        if (pageId() != 0) return super.onCreateOptionsMenu(menu);
+        int action = UiSettings.advanced(this) ? R.string.settings_simple_mode : R.string.settings_advanced_mode;
+        menu.add(Menu.NONE, R.id.classic_mode, Menu.NONE, action)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        return true;
+    }
+
+    @Override public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() != R.id.classic_mode) return super.onOptionsItemSelected(item);
+        UiSettings.setAdvanced(this, !UiSettings.advanced(this));
+        scroll.scrollTo(0, 0);
+        refresh();
+        invalidateOptionsMenu();
+        return true;
+    }
+
     /** Re-read on return from a picker, template, language screen or database switch. */
     final void refresh() {
         boolean advanced = UiSettings.advanced(this);
         int page = advanced ? pageId() : 0;
         setTitle(page == 0 ? R.string.settings : page);
-        findViewById(R.id.classic_mode).setVisibility(page == 0 ? View.VISIBLE : View.GONE);
-        if (page == 0) {
-            RadioGroup choices = findViewById(R.id.classic_mode_choices);
-            choices.setOnCheckedChangeListener(null);
-            choices.check(advanced ? R.id.classic_advanced : R.id.classic_simple);
-            choices.setOnCheckedChangeListener((group, id) -> {
-                if (id == View.NO_ID) return;
-                UiSettings.setAdvanced(this, id == R.id.classic_advanced);
-                scroll.scrollTo(0, 0);
-                refresh();
-            });
-        }
         rows.removeAllViews();
         divider = false;
-        if (advanced && page == 0) {
-            ExtraSettings.index(this);
-            return;
-        }
         try {
             values = SettingsStorageKt.readSettings(this);
         } catch (RuntimeException unavailable) {
@@ -92,10 +95,13 @@ public class SettingsActivity extends CustomActivity {
         }
         if (page != 0) {
             renderPage(page);
+        } else if (advanced) {
+            ExtraSettings.index(this);
         } else {
             heading(R.string.cs_appearance);
             shellAndTheme();
-            heading(R.string.cs_new_alarms);
+            heading(R.string.alarms);
+            pickerOption(TimePickerOption.Method);
             alarmDefaults();
             heading(R.string.cs_notifications);
             upcoming();
@@ -246,6 +252,16 @@ public class SettingsActivity extends CustomActivity {
             EFFECTS.execute(() -> PlatformAlarm.refreshUpcoming(app));
         }
         refresh();
+    }
+
+    final void pickerOption(TimePickerOption option) {
+        String[] choices = getResources().getStringArray(option.getChoices());
+        int selected = option.read(this);
+        link(option.getId(), option.getTitle(), choices[selected],
+                () -> choose(option.getTitle(), choices, selected, index -> {
+                    option.save(this, index);
+                    refresh();
+                }));
     }
 
     final void alarmDefaults() {

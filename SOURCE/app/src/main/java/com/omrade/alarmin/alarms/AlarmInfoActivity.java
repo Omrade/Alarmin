@@ -41,6 +41,8 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
     private int originalStrength, originalRamp;
     private boolean lockFlag;
     private TimePicker timePicker;
+    private AlarmTimeWheels wheels;
+    private AnalogAlarmPicker analog;
     private long startDateMillisUTC;
     private LinearLayout startDateLayout;
     private TextView startDateTextView;
@@ -99,8 +101,21 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         /********
          * Time *
          ********/
-        timePicker = (TimePicker) findViewById(R.id.alarm_time_picker);
-        {
+        timePicker = findViewById(R.id.alarm_time_picker);
+        boolean useWheels = UiSettings.isWheelTime(this);
+        int dialStyle = UiSettings.dialStyle(this);
+        if (useWheels || dialStyle != 0) {
+            LinearLayout parent = findViewById(R.id.key_layout);
+            if (useWheels) wheels = new AlarmTimeWheels(this);
+            else analog = new AnalogAlarmPicker(this);
+            int position = parent.indexOfChild(timePicker);
+            parent.removeView(timePicker);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            parent.addView(useWheels ? wheels : analog, position, params);
+            timePicker = null;
+        } else {
             timePicker.setIs24HourView(Misc.is24Hour(this));
         }
 
@@ -253,6 +268,9 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
          * restore *
          ***********/
         if (savedInstanceState != null) {
+            if (savedInstanceState.containsKey("pickerMinutes"))
+                setPickerMinutes(savedInstanceState.getInt("pickerMinutes"));
+            if (analog != null) analog.selectMinutes(savedInstanceState.getBoolean("selectingMinutes"));
             Bundle exact = savedInstanceState.getBundle("exact");
             if (exact != null) for (String id : exact.keySet()) exactValues.put(Integer.parseInt(id), exact.getInt(id));
             actionKind =
@@ -294,8 +312,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
             nameEdit.setText(info.getName());
 
             // Time
-            timePicker.setCurrentHour(info.getHour());
-            timePicker.setCurrentMinute(info.getMinute());
+            setPickerMinutes(info.getTimeMinutes());
             setExact(snoozeSeekBar, info.getSnoozeMinutes());
             setExact(autostopSeekBar, info.getAutostopSeconds());
 
@@ -405,12 +422,30 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         context.startActivity(intent);
     }
 
+    private void setPickerMinutes(int minutes) {
+        if (analog != null) {
+            analog.setTimeMinutes(minutes);
+        } else if (wheels != null) {
+            wheels.setTimeMinutes(minutes);
+        } else {
+            timePicker.setHour(minutes / 60);
+            timePicker.setMinute(minutes % 60);
+        }
+    }
+
+    private int pickerMinutes() {
+        if (analog != null) return analog.getTimeMinutes();
+        return wheels != null ? wheels.getTimeMinutes() : timePicker.getHour() * 60 + timePicker.getMinute();
+    }
+
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         Bundle exact = new Bundle();
         for (int i = 0; i < exactValues.size(); i++) exact.putInt(String.valueOf(exactValues.keyAt(i)), exactValues.valueAt(i));
         outState.putBundle("exact", exact);
+        outState.putInt("pickerMinutes", pickerMinutes());
+        if (analog != null) outState.putBoolean("selectingMinutes", analog.selectingMinutes());
         outState.putSerializable(AlarmInfo.ACTION_KIND, actionKind);
         outState.putLong(Columns.ID, alarmId);
         outState.putInt("strength", strength);
@@ -684,7 +719,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         info.setName(nameEdit.getText());
 
         // Time
-        info.setTime(timePicker.getCurrentHour(), timePicker.getCurrentMinute());
+        info.setTimeMinutes(pickerMinutes());
         info.setSnoozeMinutes(exact(snoozeSeekBar));
         info.setAutostopSeconds(exact(autostopSeekBar));
 

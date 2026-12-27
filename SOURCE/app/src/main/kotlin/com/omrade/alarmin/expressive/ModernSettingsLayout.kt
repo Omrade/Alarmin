@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,16 +26,15 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -72,6 +74,7 @@ internal fun SettingsPage(
     settings: Boolean = false,
     root: Boolean = false,
     density: InterfaceDensity = InterfaceDensity.STANDARD,
+    actions: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val trim = when (density) {
@@ -83,16 +86,12 @@ internal fun SettingsPage(
         modifier = modifier.then(predictiveBackModifier(onBack, animateBack)).fillMaxSize(),
         topBar = {
             if (root) {
-                TopAppBar(title = { Text(title) })
+                TopAppBar(title = { Text(title) }, actions = { actions() })
             } else TopAppBar(
                 title = { Text(title, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    if (settings) {
-                        IconButton(onClick = onBack) {
-                            Icon(painterResource(R.drawable.ex_symbol_back), settingsCopy("Navigate up", "На уровень выше"))
-                        }
-                    } else {
-                        TextButton(onClick = onBack) { Text(settingsCopy("Back", "Назад")) }
+                    IconButton(onClick = onBack) {
+                        Icon(painterResource(R.drawable.ex_symbol_back), settingsCopy("Navigate up", "На уровень выше"))
                     }
                 },
             )
@@ -107,36 +106,20 @@ internal fun SettingsPage(
     }
 }
 
-internal enum class SettingsSection(
-    val icon: Int, val en: String, val ru: String, val summaryEn: String, val summaryRu: String,
-) {
-    Appearance(R.drawable.ex_symbol_dark, "Appearance", "Оформление",
-        "Interface, theme, add button and language", "Интерфейс, тема, кнопка добавления и язык"),
-    Alarms(R.drawable.ex_symbol_alarm, "Alarms", "Будильники",
-        "Template, sound, vibration and activation", "Шаблон, звук, вибрация и включение"),
-    Stop(R.drawable.ex_symbol_repeat, "Stop and snooze", "Остановка и откладывание",
-        "Hold the button or swipe a ringing alarm", "Удержание кнопки и смахивание при звонке"),
-    Notifications(R.drawable.ex_symbol_info, "Notifications", "Уведомления",
-        "Notice period, skip and countdown", "Время показа, пропуск сигнала и отсчёт"),
-    Events(R.drawable.ex_symbol_event, "Tasks and events", "Задачи и события",
-        "Sections, reminders, contacts and calendar", "Разделы, напоминания, контакты и календарь"),
-    Widgets(R.drawable.ex_symbol_sound, "Widgets and voice", "Виджеты и голос",
-        "Widget transparency and speech", "Прозрачность виджета и синтез речи"),
-    Data(R.drawable.ex_symbol_backup, "Data and log", "Данные и журнал",
-        "Backups, import and diagnostics", "Резервные копии, импорт и диагностика"),
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsMode(advanced: Boolean, change: (Boolean) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        for (index in 0..1) {
-            val value = index == 1
-            SegmentedButton(
-                selected = advanced == value,
-                onClick = { if (advanced != value) change(value) },
-                shape = SegmentedButtonDefaults.itemShape(index, 2),
-                label = { Text(if (value) settingsCopy("Advanced", "Расширенный") else settingsCopy("Simple", "Простой")) },
+internal fun SettingsModeMenu(advanced: Boolean, change: (Boolean) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(painterResource(R.drawable.ex_symbol_more), settingsCopy("More options", "Дополнительно"))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(if (advanced) R.string.settings_simple_mode else R.string.settings_advanced_mode)) },
+                onClick = {
+                    expanded = false
+                    change(!advanced)
+                },
             )
         }
     }
@@ -152,9 +135,11 @@ internal fun SettingsCategory(section: SettingsSection, open: () -> Unit) {
         ListItem(
             modifier = Modifier.clickable(role = Role.Button, onClick = open),
             headlineContent = {
-                Text(settingsCopy(section.en, section.ru), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(section.title), style = MaterialTheme.typography.titleMedium)
             },
-            supportingContent = { Text(settingsCopy(section.summaryEn, section.summaryRu)) },
+            supportingContent = {
+                Text(stringResource(if (section == SettingsSection.Appearance) R.string.settings_appearance_detail else section.detail))
+            },
             leadingContent = {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -162,9 +147,6 @@ internal fun SettingsCategory(section: SettingsSection, open: () -> Unit) {
                 ) {
                     Icon(painterResource(section.icon), null, Modifier.padding(10.dp).size(22.dp))
                 }
-            },
-            trailingContent = {
-                Icon(painterResource(R.drawable.ex_symbol_back), null, Modifier.size(18.dp).rotate(180f))
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )

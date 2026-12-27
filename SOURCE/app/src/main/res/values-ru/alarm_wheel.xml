@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarm_wheel_hour_label">Часы, %1$s</string>
+    <string name="alarm_wheel_minute_label">Минуты, %1$s</string>
+    <string name="alarm_wheel_period_label">Время суток, %1$s</string>
+</resources>

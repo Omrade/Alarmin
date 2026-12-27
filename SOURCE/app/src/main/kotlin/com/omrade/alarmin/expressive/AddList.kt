@@ -51,7 +51,7 @@ internal fun AddList(
         val button = children[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
         val side = width > height && width - button.width >= 344.dp.roundToPx()
         val list = children[0].measure(if (side) Constraints.fixed(width - button.width, height)
-            else Constraints.fixed(width, height - button.height))
+            else Constraints.fixed(width, (height - button.height).coerceAtLeast(0)))
         layout(width, height) {
             list.placeRelative(0, 0)
             button.placeRelative(width - button.width, height - button.height)

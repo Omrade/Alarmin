@@ -2,6 +2,8 @@ package com.omrade.alarmin.expressive
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import android.speech.tts.TextToSpeech
 import android.content.SharedPreferences
 import com.omrade.alarmin.database.DatabaseProvider.CONTENT_URI_SETTINGS as SETTINGS_URI
 import android.os.Bundle
@@ -79,6 +81,19 @@ internal fun SharedPreferences.commitSetting(key: String, value: Any?) {
         error("Could not save setting")
     }
 }
+
+internal fun installedVoices(context: Context): Map<String, String> = runCatching {
+    val manager = context.packageManager
+    manager.queryIntentServices(Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0)
+        .mapNotNull { entry ->
+            val service = entry.serviceInfo ?: return@mapNotNull null
+            val pkg = service.packageName
+            if (service.exported && validTextSetting("voice_tts_engine", pkg)) {
+                pkg to entry.loadLabel(manager).toString()
+            } else null
+        }
+        .distinctBy { it.first }.sortedBy { it.second }.toMap()
+}.getOrDefault(emptyMap())
 
 internal fun validTextSetting(key: String, value: String): Boolean {
     if (value.any { it.isISOControl() }) return false

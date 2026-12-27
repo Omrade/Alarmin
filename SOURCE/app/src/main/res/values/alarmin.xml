@@ -16,7 +16,6 @@
     <string name="about_original_url" translatable="false">https://github.com/Sikambr</string>
     <string name="advanced">Advanced · Sections and alarms</string>
     <string name="default_alarm_silent">Silent</string>
-    <string name="about_profile_role" translatable="false">4PDA</string>
+    <string name="about_profile_role" translatable="false"><u>4PDA</u></string>
     <string name="about_profile_url" translatable="false">https://4pda.to/forum/index.php?showuser=8353053</string>
-    <string name="about_profile_name"><u>Område’s profile</u></string>
 </resources>

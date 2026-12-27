@@ -1,0 +1,9 @@
+<resources>
+    <string name="task_template_settings">Настройки шаблона задачи</string>
+    <string name="ex_event_search">Поиск события</string>
+    <string name="ex_event_search_close">Закрыть поиск</string>
+    <string name="ex_event_search_clear">Очистить поиск</string>
+    <string name="event_source_calendar">Календарь событий</string>
+    <string name="event_source_contacts">Показать даты контактов</string>
+    <string name="ex_event_calendar_access">Разрешить доступ к календарю</string>
+</resources>

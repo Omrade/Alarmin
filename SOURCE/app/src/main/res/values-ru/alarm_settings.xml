@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_simple_mode">Простой режим</string>
+    <string name="settings_advanced_mode">Расширенный режим</string>
+    <string name="time_picker_method">Способ выбора времени</string>
+    <string name="time_picker_dial">Циферблат</string>
+    <string name="time_picker_wheel">Колесо</string>
+    <string name="settings_voice_features">Голосовые функции</string>
+    <string name="settings_voice_detail">Синтезатор речи для чтения текста будильника</string>
+    <string name="settings_appearance_detail">Интерфейс, тема, кнопка добавления и язык</string>
+    <string name="settings_time_picker">Выбор времени</string>
+    <string name="time_picker_dial_style">Стиль циферблата</string>
+    <string name="time_picker_wheel_style">Стиль колеса</string>
+    <string name="picker_style_modern">Современный</string>
+    <string name="dial_style_classic">Классические часы</string>
+    <string name="dial_style_roman">Римские цифры</string>
+    <string name="wheel_style_mechanical">Механический</string>
+</resources>

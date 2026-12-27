@@ -147,7 +147,7 @@ private fun AlarmInfo.reloadForSave(context: Context, expectedId: Long): Boolean
     } == true
 }.getOrDefault(false)
 
-private val alarmRouteSaver = Saver<EditorRoute?, Bundle>(
+private val editorRouteSaver = Saver<EditorRoute?, Bundle>(
     save = { route ->
         route?.let {
             Bundle().apply {
@@ -163,8 +163,8 @@ private val alarmRouteSaver = Saver<EditorRoute?, Bundle>(
 )
 
 @Composable
-internal fun rememberAlarmRoute(external: AlarmInfo? = null) =
-    rememberSaveable(stateSaver = alarmRouteSaver) {
+internal fun rememberEditorRoute(external: AlarmInfo? = null) =
+    rememberSaveable(stateSaver = editorRouteSaver) {
         mutableStateOf(external?.let { EditorRoute(CustomInfo.ActionKind.ADD, 0) })
     }
 
@@ -173,7 +173,7 @@ internal fun AlarmsScreen(
     modifier: Modifier = Modifier,
     external: AlarmInfo? = null,
     completeCommand: () -> Unit = {},
-    editor: MutableState<EditorRoute?> = rememberAlarmRoute(external),
+    editor: MutableState<EditorRoute?> = rememberEditorRoute(external),
 ) {
     val context = LocalContext.current
     var route by editor
@@ -803,7 +803,8 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
         cancel = { composingRhythm = false },
         save = { draft = draft.copy(rhythm = it); composingRhythm = false })
     if (pickTime) AdaptiveTimeDialog(draft.minute, tr("Alarm time", "Время будильника"),
-        tr("Set time", "Выбрать время"), onDismiss = { pickTime = false }) {
+        tr("Set time", "Выбрать время"), wheel = UiSettings.isWheelTime(context),
+        dialStyle = UiSettings.dialStyle(context), onDismiss = { pickTime = false }) {
         draft = draft.copy(minute = it)
         pickTime = false
     }

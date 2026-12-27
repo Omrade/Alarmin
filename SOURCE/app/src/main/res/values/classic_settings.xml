@@ -1,19 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="cs_mode">Settings mode</string>
-    <string name="cs_simple">Simple</string>
-    <string name="cs_advanced">Advanced</string>
     <string name="cs_appearance">Appearance</string>
     <string name="cs_appearance_detail">Interface, theme, density and navigation</string>
-    <string name="cs_alarms_detail">Defaults, sound, vibration and activation</string>
+    <string name="cs_alarms_detail">Time picker, template, sound and activation</string>
     <string name="cs_stop">Stop and snooze</string>
     <string name="cs_stop_detail">Long press, gestures and swiping</string>
     <string name="cs_notifications">Notifications</string>
     <string name="cs_notifications_detail">Timing, skipping alarms and Android channels</string>
     <string name="cs_events">Tasks and events</string>
     <string name="cs_events_detail">Sections, reminders, contacts and calendar</string>
-    <string name="cs_widgets">Widgets and voice</string>
-    <string name="cs_widgets_detail">Widget transparency and speech engine</string>
+    <string name="cs_widgets">Widgets</string>
+    <string name="cs_widgets_detail">Widget transparency</string>
     <string name="cs_data">Data and log</string>
     <string name="cs_data_detail">Backups, database and diagnostics</string>
     <string name="cs_new_alarms">New alarms</string>
