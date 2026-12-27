@@ -197,6 +197,12 @@ public final class SetAlarmCommand {
             // Only keys written by AlarmInfo.getContentValues() are used. User data is always bound.
             if (column.equals("state_id") || column.equals("next_millis")
                     || column.equals("offset_millis_utc_to_local")) continue;
+            // Headless one-shots are persisted with repeat_id=25. Only match an
+            // already active disposable created by us, never a user's delete-on-stop row.
+            if (column.equals("repeat_id") && expected.getAsInteger(column) == ONCE) {
+                where.append(" AND (repeat_id=0 OR (repeat_id=25 AND state_id=1))");
+                continue;
+            }
             where.append(" AND ").append(column);
             if (expected.get(column) == null) {
                 where.append(" IS NULL");
@@ -207,13 +213,18 @@ public final class SetAlarmCommand {
         }
         long id;
         int state;
-        try (Cursor rows = resolver.query(DatabaseProvider.CONTENT_URI_ALARMS, new String[]{"_id", "state_id"},
+        try (Cursor rows = resolver.query(DatabaseProvider.CONTENT_URI_ALARMS, new String[]{"_id", "state_id", "repeat_id", "insert_datetime"},
                 where.toString(), args.toArray(new String[0]), null)) {
             if (rows == null) return -1;
-            if (!rows.moveToFirst()) return 0;
-            id = rows.getLong(0);
-            state = rows.getInt(1);
-            if (rows.moveToNext()) return 0;
+            id = 0;
+            state = 0;
+            while (rows.moveToNext()) {
+                if (rows.getInt(2) == DISPOSABLE && !RingControl.isTemporary(DISPOSABLE, rows.getString(3))) continue;
+                if (id > 0) return 0;
+                id = rows.getLong(0);
+                state = rows.getInt(1);
+            }
+            if (id == 0) return 0;
         }
         for (RingControl.Item item : RingControl.active(owner)) if (item.id == id) return 0;
         if (state == 1) return id;
