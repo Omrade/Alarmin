@@ -29,7 +29,7 @@ public final class BootProbe {
     private static final String FILE = "qa_alarmin_boot_v1";
     private static final String PREFIX = "AlarminBootQA-";
     private static final String MATCH = "_id=? AND name=? AND next_millis=? AND repeat_id=0"
-            + " AND sound_flag=0 AND voice_flag=0 AND vibrate_flag=0 AND autostop_seconds=3";
+            + " AND sound_flag=0 AND voice_flag=0 AND vibrate_flag=0 AND autostop_seconds IN (3,12)";
     private final Context app, device;
     private final AlarmManager manager;
     private final SharedPreferences saved;
@@ -122,13 +122,13 @@ public final class BootProbe {
         }
     }
 
-    private String prepare() throws Exception {
+    private String prepare(boolean wake) throws Exception {
         require(saved.getAll().isEmpty(), "Existing probe found. Run cleanBoot first");
         try (Cursor rows = app.getContentResolver().query(ROWS, new String[]{"_id"},
                 "_id>0 AND state_id>0", null, null)) {
             require(rows != null && !rows.moveToFirst(), "Active alarms exist, refusing to interfere");
         }
-        long due = System.currentTimeMillis() + 600_000L;
+        long due = System.currentTimeMillis() + (wake ? 35_000L : 600_000L);
         AlarmManager.AlarmClockInfo previous = manager.getNextAlarmClock();
         require(previous == null || previous.getTriggerTime() > due,
                 "An earlier system alarm prevents verification of a ten-minute fixture");
@@ -144,7 +144,7 @@ public final class BootProbe {
         row.put("state_id", 1);
         row.put("repeat_id", 0);
         row.put("snooze_minutes", 0);
-        row.put("autostop_seconds", 3);
+        row.put("autostop_seconds", wake ? 12 : 3);
         row.put("sound_flag", 0);
         row.put("voice_flag", 0);
         row.put("vibrate_flag", 0);
@@ -208,7 +208,8 @@ public final class BootProbe {
         BootProbe probe = new BootProbe(app);
         String details;
         switch (action) {
-            case "prepareBoot": details = probe.prepare(); break;
+            case "prepareWake": details = probe.prepare(true); break;
+            case "prepareBoot": details = probe.prepare(false); break;
             case "checkBoot": details = probe.check(); break;
             case "cleanBoot": details = probe.clean(); break;
             default: throw new IllegalArgumentException("Unknown boot probe action");

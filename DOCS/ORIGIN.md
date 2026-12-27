@@ -24,3 +24,4 @@
 | 2026-12-27 | `42cd5b452d81f6938f148afc332ff03f27dd9153` | Remove the Expressive alarm heading, move template editing to the app bar and preview the draft beside sound and vibration |
 | 2026-12-27 | `ddf707860218ac3959b3aee0f94e4f9bbfce20a8` | Keep the Expressive add button clear of switches and label it for accessibility in both orientations |
 | 2026-12-27 | `4b9abbba02ced78bcceab192415dc5a6aa726c06` | Exercise app bar navigation, draft playback, rotations, live controls and boot recovery on phones |
+| 2026-12-27 | `c8d5c91abe380523260fe182355aa320b8ee9efc` | Observe a scheduled silent alarm with the QA process detached |

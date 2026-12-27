@@ -398,7 +398,7 @@ public final class ProbeRunner extends Instrumentation {
             case "commands": systemCommands(); break;
             case "records": records(); break;
             case "db": result.putString("details", DatabaseProbe.run(app)); break;
-            case "prepareBoot": case "checkBoot": case "cleanBoot":
+            case "prepareWake": case "prepareBoot": case "checkBoot": case "cleanBoot":
                 result.putString("details", BootProbe.run(app, test)); break;
             case "alarms": case "alarmIntent": timed(test.equals("alarmIntent")); break;
             case "sections": sections(); break;
