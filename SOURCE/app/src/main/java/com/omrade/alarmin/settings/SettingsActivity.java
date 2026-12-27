@@ -45,8 +45,6 @@ public class SettingsActivity extends CustomPreferencesActivity implements View.
 
 	private CheckBox ignoreSilentModeCheckBox;
 
-	private CheckBox alarmIconInStatusbarCheckBox;
-	private CheckBox alarmNotifyInStatusbarCheckBox;
 	private CheckBox alarmShakeToStopCheckBox;
 	private CheckBox alarmFlipToStopCheckBox;
 	private CheckBox alarmLongClickToStopCheckBox;
@@ -93,10 +91,6 @@ public class SettingsActivity extends CustomPreferencesActivity implements View.
 		showTabsPanelCheckBox = (CheckBox) findViewById(R.id.settings_show_tabs_panel_checkbox);
 		ignoreScreenRotationCheckBox = (CheckBox) findViewById(R.id.settings_ignore_screen_rotation_checkbox);
 
-		alarmIconInStatusbarCheckBox =
-				(CheckBox) findViewById(R.id.settings_alarm_icon_in_statusbar_checkbox);
-		alarmNotifyInStatusbarCheckBox =
-				(CheckBox) findViewById(R.id.settings_alarm_notify_in_statusbar_checkbox);
 		alarmShakeToStopCheckBox =
 				(CheckBox) findViewById(R.id.settings_alarm_shake_to_stop_checkbox);
 		alarmFlipToStopCheckBox =
@@ -181,8 +175,6 @@ public class SettingsActivity extends CustomPreferencesActivity implements View.
 			int showTabsMenuFlag = Constraints.SHOW_TABS_MENU_DEFAULT;
 			int showTabsPanelFlag = Constraints.SHOW_TABS_PANEL_DEFAULT;
 			int ignoreScreenRotationFlag = Constraints.IGNORE_SCREEN_ROTATION_DEFAULT;
-			int alarmIconInStatusbarFlag = Constraints.ALARM_ICON_IN_STATUSBAR_DEFAULT;
-			int alarmNotifyInStatusbarFlag = Constraints.ALARM_NOTIFY_IN_STATUSBAR_DEFAULT;
 			int alarmShakeToStopFlag = Constraints.ALARM_SHAKE_TO_STOP_DEFAULT;
 			int alarmFlipToStopFlag = Constraints.ALARM_FLIP_TO_STOP_DEFAULT;
 			int alarmLongClickToStopFlag = Constraints.ALARM_LONG_CLICK_TO_STOP_DEFAULT;
@@ -212,8 +204,6 @@ public class SettingsActivity extends CustomPreferencesActivity implements View.
 					ignoreScreenRotationFlag = cursor.getInt(cursor.getColumnIndexOrThrow(Columns.IGNORE_SCREEN_ROTATION));
 					// alarms
 					useDeviceSoundProfilesFlag = cursor.getInt(cursor.getColumnIndexOrThrow(Columns.USE_DEVICE_SOUND_PROFILES));
-					alarmIconInStatusbarFlag = cursor.getInt(cursor.getColumnIndexOrThrow(Columns.ALARM_ICON_IN_STATUSBAR));
-					alarmNotifyInStatusbarFlag = cursor.getInt(cursor.getColumnIndexOrThrow(Columns.ALARM_NOTIFY_IN_STATUSBAR));
 					// stop
 					alarmShakeToStopFlag = cursor.getInt(cursor.getColumnIndexOrThrow(Columns.ALARM_SHAKE_TO_STOP));
 					alarmFlipToStopFlag = cursor.getInt(cursor.getColumnIndexOrThrow(Columns.ALARM_FLIP_TO_STOP));
@@ -245,8 +235,6 @@ public class SettingsActivity extends CustomPreferencesActivity implements View.
 			ignoreScreenRotationCheckBox.setChecked(Misc.intToBool(ignoreScreenRotationFlag));
 			// Alarms
 			ignoreSilentModeCheckBox.setChecked(!Misc.intToBool(useDeviceSoundProfilesFlag));
-			alarmIconInStatusbarCheckBox.setChecked(Misc.intToBool(alarmIconInStatusbarFlag));
-			alarmNotifyInStatusbarCheckBox.setChecked(Misc.intToBool(alarmNotifyInStatusbarFlag));
 			// stop
 			alarmShakeToStopCheckBox.setChecked(Misc.intToBool(alarmShakeToStopFlag));
 			alarmFlipToStopCheckBox.setChecked(Misc.intToBool(alarmFlipToStopFlag));
@@ -436,8 +424,6 @@ public class SettingsActivity extends CustomPreferencesActivity implements View.
 		values.put(Columns.SHOW_TABS_PANEL, Misc.boolToInt(showTabsPanelCheckBox.isChecked()));
 		values.put(Columns.IGNORE_SCREEN_ROTATION, Misc.boolToInt(ignoreScreenRotationCheckBox.isChecked()));
 		values.put(Columns.USE_DEVICE_SOUND_PROFILES, Misc.boolToInt(!ignoreSilentModeCheckBox.isChecked()));
-		values.put(Columns.ALARM_ICON_IN_STATUSBAR, Misc.boolToInt(alarmIconInStatusbarCheckBox.isChecked()));
-		values.put(Columns.ALARM_NOTIFY_IN_STATUSBAR, Misc.boolToInt(alarmNotifyInStatusbarCheckBox.isChecked()));
 		values.put(Columns.ALARM_SHAKE_TO_STOP, Misc.boolToInt(alarmShakeToStopCheckBox.isChecked()));
 		values.put(Columns.ALARM_FLIP_TO_STOP, Misc.boolToInt(alarmFlipToStopCheckBox.isChecked()));
 		values.put(Columns.ALARM_LONG_CLICK_TO_STOP, Misc.boolToInt(alarmLongClickToStopCheckBox.isChecked()));

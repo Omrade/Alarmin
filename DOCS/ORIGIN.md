@@ -19,3 +19,4 @@
 | 2026-12-27 | `563e749f25036308902cc26e92b5014c424c9552` | Test separate launcher modes, database recovery, signal delivery and system commands on physical phones |
 | 2026-12-27 | `c30345a94fdafee0015375c8f83e10bd4ad1aa33` | Reuse a matching stamped one-shot when SET_ALARM is delivered twice |
 | 2026-12-27 | `63f2c043fb059a14b1e8fca9cddebd5cbfbbc730` | Align locks, skip, rescheduling, next occurrence selection and rhythm validation across shells |
+| 2026-12-27 | `8ade2a3791301c0ab98503a08f672c9093820402` | Save Expressive drafts as templates and remove disconnected Classic status toggles |

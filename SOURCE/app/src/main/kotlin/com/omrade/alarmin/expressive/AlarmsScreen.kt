@@ -663,6 +663,7 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var discard by rememberSaveable { mutableStateOf(false) }
+    var saveTemplate by rememberSaveable { mutableStateOf(false) }
     val draftChanged = draft != original
     val back = { if (draftChanged) discard = true else onClose() }
     val backMotion = predictiveBackModifier(back)
@@ -717,7 +718,7 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item {
+            if (action != CustomInfo.ActionKind.TEMPLATE) item {
                 AlarmSection(tr("Time and name", "Время и название")) {
                     FilledTonalButton(onClick = { pickTime = true }, enabled = readable) {
                         Text(timeLabel(context, draft.minute), style = MaterialTheme.typography.headlineLarge)
@@ -799,6 +800,12 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
                         style = MaterialTheme.typography.bodyMedium)
                 }
             }
+            if (action != CustomInfo.ActionKind.TEMPLATE) item {
+                TextButton(onClick = {
+                    val problem = draft.rhythm.takeIf { it != original.rhythm }?.problem()
+                    if (problem != null) error = problem else saveTemplate = true
+                }) { Text(tr("Save as template", "Сохранить как шаблон")) }
+            }
             item {
                 FilledTonalButton(onClick = {
                     if (draft.vibration && draft.rhythm != original.rhythm) {
@@ -838,6 +845,23 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
         }, dismissButton = { TextButton(onClick = { pickDate = false }) { Text(tr("Cancel", "Отмена")) } }) {
             DatePicker(date)
         }
+    }
+    if (saveTemplate) FeatureConfirm(
+        tr("Replace alarm template?", "Заменить шаблон будильника?"),
+        tr("New alarms will use these options and repeats. The time, start date and name stay in this draft.",
+            "Новые будильники получат эти настройки и повторы. Время, дата начала и название останутся в черновике."),
+        tr("Save", "Сохранить"), { saveTemplate = false },
+    ) {
+        saveTemplate = false
+        // Saving a template changes the model ID to zero. Never reuse the open editor's model.
+        val saved = runCatching {
+            val template = AlarmInfo.createByDefault(context)
+            draft.write(template)
+            template.saveEditor(context, CustomInfo.ActionKind.TEMPLATE, draft.rhythm.strength, draft.rhythm.ramp)
+        }.getOrDefault(false)
+        if (saved) android.widget.Toast.makeText(context,
+            tr("Template saved", "Шаблон сохранён"), android.widget.Toast.LENGTH_SHORT).show()
+        else error = tr("Could not save the template.", "Не удалось сохранить шаблон.")
     }
     if (discard) PredictiveAlertDialog(onDismissRequest = { discard = false },
         title = { Text(tr("Discard changes?", "Отменить изменения?")) },

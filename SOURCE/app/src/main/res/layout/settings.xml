@@ -51,23 +51,6 @@
                 android:text="@string/ignore_silent_mode" />
         </LinearLayout>
 
-        <LinearLayout style="@style/Preference.Layout.Row" >
-
-            <TextView
-                style="@style/Preference.Text"
-                android:text="@string/status_bar" />
-
-            <CheckBox
-                android:id="@+id/settings_alarm_icon_in_statusbar_checkbox"
-                style="@style/Preference.CheckBox"
-                android:text="@string/settings_alarm_icon_in_statusbar_label" />
-
-            <CheckBox
-                android:id="@+id/settings_alarm_notify_in_statusbar_checkbox"
-                style="@style/Preference.CheckBox"
-                android:text="@string/settings_alarm_notify_in_statusbar_label" />
-        </LinearLayout>
-
         <View style="@style/Preference.Separator" />
 
         <LinearLayout style="@style/Preference.Layout.Row" >
