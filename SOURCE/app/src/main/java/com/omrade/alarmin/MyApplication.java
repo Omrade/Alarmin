@@ -16,7 +16,8 @@ public class MyApplication extends Application {
 		if (Log.LOGD)
 			Log.d(getClass(), "onCreate");
 
-		LanguageUtils.appOnCreate(this);
+		UiSettings.applyIcon(this);
+        LanguageUtils.appOnCreate(this);
 		
 		// Exception
 		// Можно при объявлении проинить, но вдруг в следующих версия Андроид позже проинитит

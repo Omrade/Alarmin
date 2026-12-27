@@ -1,0 +1,77 @@
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/main_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/ex_ring_background">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:gravity="center_horizontal" android:orientation="vertical"
+        android:paddingHorizontal="12dp" android:paddingTop="12dp" android:paddingBottom="18dp">
+
+        <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_marginHorizontal="8dp" android:layout_weight="1" android:fillViewport="true">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center" android:orientation="vertical" android:paddingVertical="4dp">
+                <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:gravity="center" android:orientation="horizontal">
+                    <TextView android:id="@id/alarm_alert_time_text"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="32sp" android:autoSizeMaxTextSize="72sp"
+                        android:maxLines="1" android:gravity="center"
+                        android:fontFamily="sans-serif" android:fontFeatureSettings="tnum" android:freezesText="true"
+                        android:includeFontPadding="false" android:letterSpacing="-0.035"
+                        android:textColor="#F3F6FF" android:textSize="72sp" />
+                    <TextView android:id="@id/alarm_alert_time_ampm"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp" android:textColor="#B4C7E4" android:textSize="18sp" />
+                </LinearLayout>
+                <TextView android:id="@id/alarm_alert_name"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" android:fontFamily="sans-serif-medium" android:freezesText="true"
+                    android:gravity="center" android:textColor="#DFE9FC" android:textSize="21sp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Keep the same button width and center the remaining column when snooze is gone. -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:baselineAligned="false" android:gravity="center_horizontal|top"
+            android:orientation="horizontal" android:weightSum="2">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:paddingHorizontal="8dp"
+                android:gravity="center_horizontal" android:orientation="vertical">
+                <view class="com.omrade.alarmin.expressive.RingControls$Stop"
+                    android:id="@id/alarm_alert_stop_imagebutton"
+                    android:layout_width="match_parent" android:layout_height="72dp"
+                    android:background="@drawable/ex_ring_primary" android:contentDescription="@string/ex_ring_stop"
+                    android:scaleType="center" android:src="@drawable/ex_symbol_done" android:tint="#17364B" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp" android:importantForAccessibility="no"
+                    android:gravity="center" android:maxLines="1"
+                    android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="15sp"
+                    android:text="@string/ex_ring_stop" android:textColor="#F3F6FF" android:textSize="15sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:paddingHorizontal="8dp"
+                android:gravity="center_horizontal" android:orientation="vertical">
+                <view class="com.omrade.alarmin.expressive.RingControls$Snooze"
+                    android:id="@id/alarm_alert_snooze_textview"
+                    android:layout_width="match_parent" android:layout_height="72dp"
+                    android:contentDescription="@string/ex_ring_snooze"
+                    android:background="@drawable/ex_ring_secondary" android:fontFamily="sans-serif-medium"
+                    android:autoSizeTextType="uniform" android:autoSizeMinTextSize="18sp" android:autoSizeMaxTextSize="34sp"
+                    android:gravity="center" android:maxLines="1" android:textColor="#EDF5FF" android:textSize="34sp" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp" android:importantForAccessibility="no"
+                    android:gravity="center" android:maxLines="1"
+                    android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="15sp"
+                    android:text="@string/ex_ring_snooze" android:textColor="#F3F6FF" android:textSize="15sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <view class="com.omrade.alarmin.expressive.RingControls$Instructions"
+            android:id="@+id/ex_ring_instructions"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginHorizontal="8dp" android:layout_marginTop="14dp"
+            android:gravity="center" android:text="@string/ex_ring_tap"
+            android:textColor="#AFC1DC" android:textSize="13sp" />
+    </LinearLayout>
+</RelativeLayout>

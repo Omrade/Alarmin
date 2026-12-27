@@ -1,0 +1,12 @@
+<resources>
+    <string name="ex_ring_stop">Остановить</string>
+    <string name="ex_ring_swipe">Смахните, чтобы остановить сигнал</string>
+    <string name="ex_ring_snooze">Отложить</string>
+    <string name="ex_ring_tap">Нажмите кнопку, чтобы остановить или отложить сигнал.</string>
+    <string name="ex_ring_hold">Удерживайте кнопку, чтобы остановить или отложить сигнал.</string>
+    <string name="ex_ring_tap_only_stop">Нажмите кнопку, чтобы остановить сигнал.</string>
+    <string name="ex_ring_hold_only_stop">Удерживайте кнопку, чтобы остановить сигнал.</string>
+    <string name="ex_ring_hold_stop">Удерживать для остановки</string>
+    <string name="ex_ring_hold_snooze">Удерживать для откладывания</string>
+    <string name="ex_widget_state">Состояние ближайшего будильника</string>
+</resources>

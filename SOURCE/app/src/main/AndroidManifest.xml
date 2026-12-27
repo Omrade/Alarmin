@@ -1,200 +1,129 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-          xmlns:tools="http://schemas.android.com/tools" package="com.omrade.alarmin"
-          android:versionCode="4176"
-          android:versionName="3.47">
-
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
-<!--    <uses-permission android:name="android.permission.STORAGE" />-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
-
-<!--    https://stackoverflow.com/a/46174872/3766526
-See
-    https://stackoverflow.com/questions/44179407/settings-action-manage-overlay-permission-permission-is-not-working-in-all-devic
-
-    public void testPermission() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-    if (!Settings.canDrawOverlays(this)) {
-    Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-    Uri.parse("package:" + getPackageName()));
-    startActivityForResult(intent, ACTION_MANAGE_OVERLAY_PERMISSION_REQUEST_CODE);
-    }
-    }
-
-    https://stackoverflow.com/questions/46173460/why-in-android-8-method-settings-candrawoverlays-returns-false-when-user-has
-and
-    https://stackoverflow.com/questions/59645936/displaying-popup-windows-while-running-in-the-background
-
-    -->
-
+    <uses-permission android:name="android.permission.READ_CALENDAR"/>
+    <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
-
-
-
-    <!--    TODO-->
-<!--    <permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />-->
-<!--    <permission android:name="android.permission.READ_EXTERNAL_STORAGE" />-->
-
-    <!--
-    for AdMob
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    -->
-
-    <application
-            android:name="MyApplication"
-            android:allowBackup="true"
-            android:icon="@drawable/launcher_app"
-            android:label="@string/app_name"
-            android:supportsRtl="true"
-            android:theme="@style/AppTheme">
-
-        <!--
-        for AdMob
-        <meta-data
-            android:name="com.google.android.gms.version"
-            android:value="@integer/google_play_services_version" />
-
-        -->
-
-        <activity
-                android:name=".MainActivity"
-                android:configChanges="orientation"
-                android:label="@string/app_name">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
+    </queries>
+    <application android:allowBackup="false" android:icon="@mipmap/classic_launcher" android:label="@string/app_name" android:name="com.omrade.alarmin.MyApplication" android:supportsRtl="true" android:theme="@style/AppTheme">
+        <activity android:name="com.omrade.alarmin.ShowAlarms" android:exported="true" android:noHistory="true" android:excludeFromRecents="true" android:taskAffinity=":alarmNavigation" android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-
+                <action android:name="android.intent.action.SHOW_ALARMS"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.VOICE"/>
             </intent-filter>
         </activity>
-        <activity
-                android:name=".language.LanguageActivity"
-                android:configChanges="orientation"
-                android:label="@string/language">
+        <activity android:name="com.omrade.alarmin.AlarmCommandActivity" android:exported="true" android:permission="com.android.alarm.permission.SET_ALARM" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" android:excludeFromRecents="true" android:taskAffinity=":alarmCommands" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SET_ALARM"/>
+                <action android:name="android.intent.action.DISMISS_ALARM"/>
+                <action android:name="android.intent.action.SNOOZE_ALARM"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.VOICE"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DISMISS_ALARM"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.VOICE"/>
+                <data android:scheme="alarmin" android:host="alarm"/>
+            </intent-filter>
         </activity>
-        <activity
-                android:name=".settings.SettingsActivity"
-                android:configChanges="orientation"
-                android:label="@string/settings">
-        </activity>
-        <activity
-                android:name=".database.DatabaseActivity"
-                android:configChanges="orientation"
-                android:label="@string/database">
-        </activity>
-        <activity
-                android:name=".PermissionsActivity"
-                android:configChanges="orientation"
-                android:label="@string/permissions">
-        </activity>
-        <activity
-                android:name=".AboutActivity"
-                android:configChanges="orientation"
-                android:label="@string/about">
-        </activity>
-        <activity
-                android:name=".LogActivity"
-                android:configChanges="orientation"
-                android:label="@string/log_title">
-        </activity>
-        <activity
-                android:name=".alarms.AlarmInfoActivity"
-                android:configChanges="orientation"
-                android:label="@string/alarm">
-        </activity>
-        <activity
-                android:name=".alarms.AlarmAlertActivity"
-                android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize"
-                android:excludeFromRecents="true"
-                android:label="@string/alarm_alert_activity"
-                android:launchMode="singleTask"
-                android:taskAffinity=":AlarmAlert"
-                android:theme="@android:style/Theme.Black.NoTitleBar">
+        <activity android:name=".RouterActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" />
+        <activity android:name=".MainActivity" android:exported="false" android:launchMode="singleTop" />
+        <activity android:name=".settings.ExtraSettings" android:exported="false" android:label="@string/advanced"/>
+        <activity android:name=".PermissionsActivity" android:exported="false" android:label="@string/permissions"/>
+        <activity android:name=".expressive.ExpressiveMainActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/ExpressiveWindowTheme" />
+        <activity android:name=".expressive.ClassicRhythmActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
+        <receiver android:exported="false" android:name=".PlatformAlarm$UpcomingDismissed"/>
+        <receiver android:exported="false" android:name=".PlatformAlarm$UpcomingReady"/>
+        <activity-alias android:name=".ClassicLauncher" android:targetActivity=".RouterActivity" android:exported="true" android:enabled="true" android:icon="@mipmap/classic_launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".ExpressiveLauncher" android:targetActivity=".RouterActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ex_launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity android:exported="false" android:configChanges="orientation" android:label="@string/language" android:name="com.omrade.alarmin.language.LanguageActivity"/>
+        <activity android:exported="false" android:configChanges="orientation" android:label="@string/settings" android:name="com.omrade.alarmin.settings.SettingsActivity"/>
+        <activity android:exported="false" android:configChanges="orientation" android:label="@string/database" android:name="com.omrade.alarmin.database.DatabaseActivity"/>
+        <activity android:exported="false" android:configChanges="orientation" android:label="@string/about" android:name="com.omrade.alarmin.AboutActivity"/>
+        <activity android:exported="false" android:configChanges="orientation" android:label="@string/log_title" android:name="com.omrade.alarmin.LogActivity"/>
+        <activity android:exported="false" android:configChanges="orientation" android:label="@string/alarm" android:name="com.omrade.alarmin.alarms.AlarmInfoActivity"/>
+        <activity android:directBootAware="true" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize" android:excludeFromRecents="true" android:label="@string/alarm_alert_activity" android:launchMode="singleTask" android:name="com.omrade.alarmin.alarms.AlarmAlertActivity" android:showWhenLocked="true" android:taskAffinity=":AlarmAlert" android:theme="@android:style/Theme.Black.NoTitleBar">
             <intent-filter>
                 <action android:name="com.omrade.alarmin.ALARM_ALERT_ACTIVITY_FINISH"/>
             </intent-filter>
         </activity>
-        <activity
-                android:name=".tasks.TaskInfoActivity"
-                android:configChanges="orientation"
-                android:label="@string/task">
-        </activity>
-<!--        <activity-->
-<!--                android:name="com.google.android.gms.ads.AdActivity"-->
-<!--                android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize"-->
-<!--                android:theme="@android:style/Theme.Translucent"/>-->
-
-        <service android:name=".alarms.AlarmAlertService">
-
+        <activity android:exported="false" android:configChanges="orientation" android:label="@string/task" android:name="com.omrade.alarmin.tasks.TaskInfoActivity"/>
+        <service android:directBootAware="true" android:exported="false" android:foregroundServiceType="mediaPlayback" android:name="com.omrade.alarmin.alarms.AlarmAlertService">
             <intent-filter>
                 <action android:name="com.omrade.alarmin.DATABASE_REOPENED"/>
                 <action android:name="com.omrade.alarmin.ALARM_ALERT_SERVICE_STOP"/>
                 <action android:name="com.omrade.alarmin.ALARM_ALERT_SERVICE_CHECK"/>
             </intent-filter>
         </service>
-
-        <service
-                android:name=".alarms.AlarmVoiceService"
-                android:process=":AlarmVoiceService"/>
-        <service
-                android:name=".alarms.AlarmNotifyService"
-                android:process=":AlarmNotifyService"/>
-
-        <provider
-                android:name=".database.DatabaseProvider"
-                android:authorities="com.omrade.alarmin.DatabaseProvider">
-        </provider>
-
-        <receiver android:name=".MainReceiver">
-            <intent-filter android:priority="999">
-                <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                <!-- LOCKED_BOOT_COMPLETED не работает Xiaomi после перезагрухки и перед вводом графического ключа -->
+        <service android:exported="false" android:name="com.omrade.alarmin.alarms.AlarmVoiceService" android:process=":AlarmVoiceService"/>
+        <provider android:exported="false" android:authorities="com.omrade.alarmin.DatabaseProvider" android:name="com.omrade.alarmin.database.DatabaseProvider"/>
+        <receiver android:directBootAware="true" android:exported="false" android:name="com.omrade.alarmin.PlatformAlarm$StopReceiver"/>
+        <receiver android:directBootAware="true" android:exported="false" android:name="com.omrade.alarmin.alarms.DirectBoot$Receiver">
+            <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+        <activity android:exported="false" android:configChanges="orientation" android:label="@string/event" android:name="com.omrade.alarmin.events.EventEditor"/>
+        <receiver android:exported="false" android:name="com.omrade.alarmin.MainReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.DATE_CHANGED"/>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
                 <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
                 <action android:name="com.omrade.alarmin.SETTINGS_CHANGED"/>
                 <action android:name="com.omrade.alarmin.DATABASE_REOPENED"/>
             </intent-filter>
         </receiver>
-        <receiver android:name=".alarms.AlarmReceiver">
+        <receiver android:exported="false" android:name="com.omrade.alarmin.alarms.AlarmReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
                 <action android:name="com.omrade.alarmin.ALARM_ALERT_ON_TIMER"/>
                 <action android:name="com.omrade.alarmin.ALARM_UPDATE_STATUSBAR_AND_WIDGETS"/>
             </intent-filter>
         </receiver>
-        <receiver android:name=".tasks.TaskReceiver">
+        <receiver android:exported="false" android:name="com.omrade.alarmin.tasks.TaskReceiver">
             <intent-filter>
                 <action android:name="com.omrade.alarmin.TASK_ALERT"/>
             </intent-filter>
         </receiver>
-        <receiver
-                android:name=".birthdays.BirthdayReceiver">
+        <receiver android:exported="false" android:name="com.omrade.alarmin.birthdays.BirthdayReceiver">
             <intent-filter>
                 <action android:name="com.omrade.alarmin.BIRTHDAY_ALERT"/>
             </intent-filter>
         </receiver>
-        <receiver
-                android:name=".alarms.AlarmWidgetProvider"
-                android:icon="@drawable/launcher_app"
-                android:label="@string/app_name">
+        <receiver android:exported="false" android:icon="@drawable/launcher_app" android:label="@string/app_name" android:name="com.omrade.alarmin.alarms.AlarmWidgetProvider">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/>
             </intent-filter>
-
-            <meta-data
-                    android:name="android.appwidget.provider"
-                    android:resource="@xml/alarm_widget_provider">
-            </meta-data>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/alarm_widget_provider"/>
         </receiver>
     </application>
-
 </manifest>

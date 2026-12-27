@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- A two-bell alarm with a rounded face and a rising sun. -->
+    <path android:fillColor="#FFDB84"
+        android:pathData="M30,44C23,43 23,35 30,30C37,24 45,25 45,32Q35,35 30,44Z M63,32C63,25 71,24 78,30C85,35 85,43 78,44Q73,35 63,32Z"/>
+    <path android:fillColor="#82D8C6"
+        android:pathData="M54,34C68,34 77,43 77,57C77,71 68,80 54,80C40,80 31,71 31,57C31,43 40,34 54,34Z"/>
+    <path android:fillColor="#14233F"
+        android:pathData="M54,40C64,40 71,47 71,57C71,67 64,74 54,74C44,74 37,67 37,57C37,47 44,40 54,40Z"/>
+    <path android:strokeColor="#F4F7FF" android:strokeWidth="4.6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M46,51L54,58L63,48"/>
+    <path android:fillColor="#FFDB84"
+        android:pathData="M50.5,58a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0"/>
+</vector>

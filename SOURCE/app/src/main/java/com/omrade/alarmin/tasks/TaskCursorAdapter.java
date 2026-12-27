@@ -75,6 +75,7 @@ public class TaskCursorAdapter extends ResourceCursorAdapter implements OnClickL
 
     @Override
     public void bindView(View parent, Context context, Cursor cursor) {
+        com.omrade.alarmin.UiSettings.applySpacing(parent);
 
         long taskId = cursor.getLong(ColumnEnum.ID.columnIndex);
 

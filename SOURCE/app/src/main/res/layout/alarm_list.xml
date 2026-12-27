@@ -6,6 +6,11 @@
     android:layout_height="match_parent"
     android:orientation="vertical" >
 
+    <Button android:id="@+id/nearest" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="48dp" android:visibility="gone"
+        android:textAllCaps="false" android:maxLines="2" android:ellipsize="end"
+        android:drawableStart="@drawable/action_alarm" android:drawablePadding="8dp" />
+
     <Button
         android:id="@+id/btn_add"
         android:layout_width="match_parent"

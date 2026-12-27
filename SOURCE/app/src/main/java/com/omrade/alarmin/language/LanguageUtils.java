@@ -1,11 +1,3 @@
-/*
- * LanguageUtils
- * 
- * Так и не получилось корректно перегрузить App, чтобы применить выбранный язык.
- * Одна Activity с одним языком, другая с другим, в независимости от в памяти она или нет.
- * После поворота экрана вроде как все нормализуется.
- */
-
 package com.omrade.alarmin.language;
 
 import java.text.SimpleDateFormat;
@@ -39,7 +31,7 @@ public class LanguageUtils {
 	private static final String LOCALE_CODE_PREFS = "locale_code";
 
 	public static void appOnCreate(ContextWrapper context) {
-		if (!Setup.isChangeLanguageEnabled())
+		if (android.os.Build.VERSION.SDK_INT >= 33 || !context.getSystemService(android.os.UserManager.class).isUserUnlocked())
 			return;
 		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
 		currentLocaleCode = Misc.adjustString(prefs.getString(LOCALE_CODE_PREFS, null));
@@ -58,7 +50,18 @@ public class LanguageUtils {
 		else
 			editor.putString(LOCALE_CODE_PREFS, locale.toString());
 		editor.commit();
-		restartApp(context);
+		currentLocaleCode = locale == null ? null : locale.toString();
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            context.getSystemService(android.app.LocaleManager.class).setApplicationLocales(
+                locale == null ? android.os.LocaleList.getEmptyLocaleList() : new android.os.LocaleList(locale));
+        } else {
+            Locale use = locale == null ? Resources.getSystem().getConfiguration().getLocales().get(0) : locale;
+            Locale.setDefault(use);
+            Configuration config = new Configuration(context.getResources().getConfiguration());
+            config.setLocale(use);
+            context.getResources().updateConfiguration(config, context.getResources().getDisplayMetrics());
+            restartApp(context);
+        }
 	};
 
 	public static Locale getCurrentLocale() {
@@ -132,26 +135,11 @@ public class LanguageUtils {
 		return new Locale(codes[0], codes[1], codes[2]);
 	}
 
-	/*
-	 * http://stackoverflow.com/questions/2470870/force-application-to-restart-on-first-activity
-	 */
 	public static void restartApp(Activity context) {
-		final int delay = 1000;
-		/*
-		 * Intent restartIntent = context.getPackageManager().getLaunchIntentForPackage(
-		 * context.getPackageName());* PendingIntent intent = PendingIntent.getActivity( context, 0,
-		 * restartIntent, 0);
-		 */
-		PendingIntent intent =
-				PendingIntent.getActivity(context.getApplicationContext(), 0,
-						new Intent(context.getIntent()), context.getIntent().getFlags());
-		AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-		manager.set(AlarmManager.RTC, System.currentTimeMillis() + delay, intent);
-		// System.exit(2);
-		android.os.Process.killProcess(android.os.Process.myPid());
-	}
+        context.recreate();
+    }
 
-	public static Locale[] getDemoLocales() {
+    public static Locale[] getDemoLocales() {
 		ArrayList<Locale> list = new ArrayList<Locale>();
 		list.add(new Locale("af"));
 		list.add(new Locale("am"));

@@ -1,0 +1,10 @@
+<resources>
+    <string name="shell_title">Interface</string>
+    <string name="no_next">No active alarms · Add</string>
+    <string name="remaining">in %1$d h %2$02d min</string>
+    <string name="rhythm_editor">Vibration pattern and strength</string>
+    <string name="audio_file">Audio file</string>
+    <string name="system_sound">System ringtone</string>
+    <string name="credits">Original Alarmius by Andrey (Sikambr)\nAlarmin · Classic + Material 3 Expressive\nModified by Omåde</string>
+    <string name="advanced">Advanced · Sections and alarms</string>
+</resources>

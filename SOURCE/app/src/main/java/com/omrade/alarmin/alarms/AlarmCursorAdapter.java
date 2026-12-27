@@ -67,6 +67,10 @@ public class AlarmCursorAdapter extends ResourceCursorAdapter implements OnClick
     @Override
     public void bindView(View parent, Context context, Cursor cursor) {
 
+        android.content.SharedPreferences prefs = com.omrade.alarmin.database.DatabaseSnapshots.notificationPreferences(context);
+        int density = prefs.getInt("interface_density", 0);
+        int inset = com.omrade.alarmin.UiSettings.dp(context, density == 2 ? 0 : density == 1 ? 3 : 6);
+        parent.setPadding(parent.getPaddingLeft(), inset, parent.getPaddingRight(), inset);
         int stateId = cursor.getInt(ColumnEnum.STATE_ID.columnIndex);
         boolean lockFlag = Misc.intToBool(cursor.getInt(ColumnEnum.LOCK_FLAG.columnIndex));
         int repeatId = cursor.getInt(ColumnEnum.REPEAT_ID.columnIndex);
@@ -175,7 +179,12 @@ public class AlarmCursorAdapter extends ResourceCursorAdapter implements OnClick
                     if (!stateParam.isActive())
                         textView.setVisibility(View.GONE);
                     else {
-                        textView.setText(Misc.getFriendlyDateText(context, alertMillis, currentDateMillis));
+                        String label = Misc.getFriendlyDateText(context, alertMillis, currentDateMillis);
+                        if (prefs.getBoolean("alarm_card_countdown", false)) {
+                            long left = Math.max(0, (alertMillis - System.currentTimeMillis() + 59999) / 60000);
+                            label += "  ·  " + context.getString(R.string.remaining, left / 60, left % 60);
+                        }
+                        textView.setText(label);
                         textView.setTextColor(timeColor);
                         textView.setVisibility(View.VISIBLE);
                     }

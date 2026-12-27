@@ -1,0 +1,9 @@
+<resources>
+    <string name="ex_notification_options">Notifications</string>
+    <string name="ex_alarm_message">Time until alarm notification</string>
+    <string name="ex_alarm_message_summary">Show the time left when you enable or change an alarm and in the notification shade</string>
+    <string name="ex_alarm_countdown">Time left on alarm cards</string>
+    <string name="ex_alarm_countdown_summary">Show the time until each active alarm next rings</string>
+    <string name="ex_alarm_swipe">Swipe to stop a ringing alarm</string>
+    <string name="ex_alarm_swipe_summary">Dismissing the ringing alarm notification stops the current alert. Swipe the separate notification on your phone or a compatible watch. Clear all may also stop the alarm, even when the on-screen button requires a long press.</string>
+</resources>

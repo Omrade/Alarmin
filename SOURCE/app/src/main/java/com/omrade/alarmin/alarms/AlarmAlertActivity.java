@@ -20,7 +20,7 @@ import android.widget.TextView;
 import com.omrade.alarmin.*;
 import com.omrade.alarmin.alarms.AlarmAlertService.StopEvent;
 import com.omrade.alarmin.tables.Tables;
-import com.gmail.sikambr.alib.strange.RippleDrawable;
+import androidx.core.content.ContextCompat;
 
 public class AlarmAlertActivity extends Activity {
 
@@ -30,16 +30,15 @@ public class AlarmAlertActivity extends Activity {
 
     private boolean snoozeExists = false;
     private int snoozeMinutes = 0;
-    private int clickedButton = 0;
+    private boolean modern;
     private TextView snoozeTextView;
 
-    private boolean longClickToStopFlag;
-    private RippleDrawable rippleDrawable;
+
 
     private final BroadcastReceiver finishReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            finish();
+            if (PlatformAlarm.belongsToScreen(AlarmAlertActivity.this, intent)) finish();
         }
     };
 
@@ -51,70 +50,44 @@ public class AlarmAlertActivity extends Activity {
         if (Log.LOGD)
             Log.d(getClass(), "onCreate");
 
-        // setContentView
-        setContentView(R.layout.alarm_alert);
-
-        // При глубоком сне до сюда не доходит!!!
-        // Предположение: пока аккум не заряжен - работает, когда 100% - нет.
-        // Эти флаги должны работать без WakeLock.acquire()
-        getWindow().addFlags(
-                // WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON |
-                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-                        | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-                        | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        // так и не понял, нафига флаг FLAG_ALLOW_LOCK_WHILE_SCREEN_ON
-        // http://4pda.ru/forum/index.php?showtopic=642273&view=findpost&p=37922590
-        // А что бы тот же датчик приближения мог экран заблокировать.
-
-        // alertNameTextView
-        alertNameTextView = ((TextView) findViewById(R.id.alarm_alert_name));
-
-        // Buttons
-        {
-            ImageButton button = (ImageButton) findViewById(R.id.alarm_alert_stop_imagebutton);
-            button.setOnTouchListener(new ButtonListener());
-        }
-        {
-            snoozeTextView = (TextView) findViewById(R.id.alarm_alert_snooze_textview);
-            snoozeTextView.setOnTouchListener(new ButtonListener());
-        }
-
-        // Settings Flag
-        {
-            String[] columns =
-                    new String[]{Tables.Settings.Columns.ALARM_LONG_CLICK_TO_STOP};
-            int[] values =
-                    new int[]{Tables.Settings.Constraints.ALARM_LONG_CLICK_TO_STOP_DEFAULT};
-            Tables.getTableIntValues(this, Tables.Settings.TABLE_NAME,
-                    Tables.Settings.Constraints.VALID_WHERE, columns, values);
-            longClickToStopFlag = Misc.intToBool(values[0]);
-        }
-
-        if (longClickToStopFlag) {
-            View view = findViewById(R.id.main_layout);
-            rippleDrawable = RippleDrawable.createRipple(view, Color.RED);
-            rippleDrawable.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    stopAlert(StopEvent.SCREEN_CLICK);
-                }
-            });
-        }
-
-        registerReceiver(finishReceiver, new IntentFilter(Setup.INTENT_ACTION_ALARM_ALERT_ACTIVITY_FINISH));
-
+        PlatformAlarm.configureAlarmWindow(this);
+        ContextCompat.registerReceiver(this, finishReceiver,
+            new IntentFilter(Setup.INTENT_ACTION_ALARM_ALERT_ACTIVITY_FINISH), ContextCompat.RECEIVER_NOT_EXPORTED);
+        bindControls();
         newAlert();
-
     }
 
-    @Override
-    public void onDestroy() {
+    private void bindControls() {
+        modern = UiSettings.expressive(this);
+        setContentView(modern ? R.layout.expressive_alarm_alert : R.layout.alarm_alert);
+        alertNameTextView = findViewById(R.id.alarm_alert_name);
+        snoozeTextView = findViewById(R.id.alarm_alert_snooze_textview);
+        bind(findViewById(R.id.alarm_alert_stop_imagebutton), StopEvent.STOP_BUTTON);
+        bind(snoozeTextView, StopEvent.SNOOZE_BUTTON);
+        if (!modern && DirectBoot.longPressFor(this)) {
+            View background = findViewById(R.id.main_layout);
+            background.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x66ff5555), null, null));
+            background.setOnLongClickListener(v -> { stopAlert(StopEvent.SCREEN_CLICK); return true; });
+        }
+    }
+
+    private void bind(View v, StopEvent event) {
+        if (!modern && DirectBoot.longPressFor(this)) {
+            v.setOnLongClickListener(button -> { stopAlert(event); return true; });
+        } else {
+            v.setOnClickListener(button -> stopAlert(event));
+        }
+    }
+
+    @Override public void onDestroy() {
+        localHandler.removeCallbacksAndMessages(null);
         unregisterReceiver(finishReceiver);
         super.onDestroy();
     }
 
     public static void finishActivity(Context context) {
-        context.sendBroadcast(new Intent(Setup.INTENT_ACTION_ALARM_ALERT_ACTIVITY_FINISH));
+        PlatformAlarm.finishAlertActivity(context);
     }
 
     private void updateTimeText() {
@@ -136,12 +109,9 @@ public class AlarmAlertActivity extends Activity {
     }
 
     private void newAlert() {
-
-		/* Close dialogs and window shade */
-        sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS));
-
+        localHandler.removeCallbacksAndMessages(null);
         AlarmInfo alarmInfo = (AlarmInfo) getIntent().getParcelableExtra(AlarmInfo.INFO_KEY);
-        assert alarmInfo != null;
+        if (alarmInfo == null) { finish(); return; }
 
         if (UserLog.isEnabled()) {
             UserLog.log(getClass(), "newAlert", "[1] alarm=#%d, time=%s", alarmInfo.getId(),
@@ -165,11 +135,6 @@ public class AlarmAlertActivity extends Activity {
         }
         snoozeTextView.setVisibility(snoozeExists ? View.VISIBLE : View.GONE);
 
-        if (rippleDrawable != null)
-            rippleDrawable
-                    .setColor(snoozeExists ? getResources().getColor(R.color.alarm_alert_snooze)
-                            : getResources().getColor(R.color.alarm_alert_stop));
-
         if (UserLog.isEnabled()) {
             UserLog.log(getClass(), "newAlert", "[2] alarm=#%d, time=%s", alarmInfo.getId(),
                     UserLog.getMillisText(alarmInfo.getNextMillis()));
@@ -182,7 +147,13 @@ public class AlarmAlertActivity extends Activity {
         super.onNewIntent(intent);
         if (Log.LOGD)
             Log.d(getClass(), "onNewIntent");
+        if (!PlatformAlarm.belongsToScreen(this, intent)) {
+            snoozeExists = false;
+            snoozeMinutes = 0;
+        }
         setIntent(intent);
+        PlatformAlarm.configureAlarmWindow(this);
+        bindControls();
         newAlert();
     }
 
@@ -196,6 +167,11 @@ public class AlarmAlertActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (modern != UiSettings.expressive(this)) {
+            bindControls();
+            newAlert();
+        }
+        DirectBoot.screenResumed(this);
         if (UserLog.isEnabled())
             UserLog.log(getClass(), "onResume");
     }
@@ -220,10 +196,6 @@ public class AlarmAlertActivity extends Activity {
         stopAlert(StopEvent.BACK_BUTTON);
     }
 
-    private boolean isSnoozeClicked() {
-        return (clickedButton != R.id.alarm_alert_stop_imagebutton);
-    }
-
     public void stopAlert(StopEvent event) {
 
         localHandler.removeCallbacksAndMessages(null);
@@ -234,59 +206,6 @@ public class AlarmAlertActivity extends Activity {
         AlarmAlertService.stopAlertExternal(this, event);
         finish();
 
-    }
-
-    class ButtonListener implements OnTouchListener {
-        @Override
-        public boolean onTouch(View v, MotionEvent event) {
-            if (Log.LOGD)
-                Log.d(AlarmAlertActivity.class, "onTouch", "getAction()=" + event.getAction());
-            int id = v.getId();
-            switch (id) {
-                case R.id.main_layout:
-                case R.id.alarm_alert_stop_imagebutton:
-                case R.id.alarm_alert_snooze_textview:
-                    switch (event.getAction()) {
-                        case MotionEvent.ACTION_DOWN: // нажатие
-                            if (id == R.id.main_layout) {
-                                float x = event.getX();
-                                float y = event.getY();
-                                int duration = 350 * 2;
-                                // set
-                                AnimationSet set = new AnimationSet(false);
-                                set.setRepeatCount(Animation.INFINITE);
-                                set.setRepeatMode(Animation.REVERSE);
-                                // anims
-                                set.addAnimation(new ScaleAnimation(1.0f, 1.5f, 1.0f, 1.5f, x, y));
-                                set.addAnimation(new RotateAnimation(0, 360, x, y));
-                                for (Animation anim : set.getAnimations()) {
-                                    anim.setDuration(duration);
-                                    anim.setRepeatCount(Animation.INFINITE);
-                                    anim.setRepeatMode(Animation.REVERSE);
-                                }
-                                ;
-                                v.startAnimation(set);
-                            } else {
-                                Animation animation =
-                                        AnimationUtils.loadAnimation(AlarmAlertActivity.this,
-                                                R.anim.alarm_alert_button);
-                                v.startAnimation(animation);
-                            }
-                            return true;
-                        case MotionEvent.ACTION_UP:
-                        case MotionEvent.ACTION_CANCEL:
-                            if (clickedButton == 0)
-                                clickedButton = v.getId();
-                            // v.clearAnimation();
-                            // иначе, если событие происходит за кнопкой, то анимация продолжается и ничего
-                            // не происходит
-                            stopAlert(isSnoozeClicked() ? StopEvent.SNOOZE_BUTTON : StopEvent.STOP_BUTTON);
-                            return true;
-                    }
-                    break;
-            }
-            return false;
-        }
     }
 
     class LocalHandler extends Handler {

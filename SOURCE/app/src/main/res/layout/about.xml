@@ -30,64 +30,9 @@
 
             <TextView
                 style="@style/Preference.Summary"
-                android:text="@string/developer_name" />
+                android:text="@string/credits" />
         </LinearLayout>
-
         <View style="@style/Preference.Separator" />
-
-        <LinearLayout
-            android:id="@+id/about_email_layout"
-            style="@style/Preference.Layout.Row"
-            android:clickable="true" >
-
-            <TextView
-                style="@style/Preference.Text"
-                android:text="@string/email_label" />
-
-            <TextView
-                style="@style/Preference.Summary"
-                android:autoLink="email"
-                android:linksClickable="false"
-                android:text="@string/developer_email" />
-        </LinearLayout>
-
-        <View style="@style/Preference.Separator" />
-
-        <LinearLayout
-            android:id="@+id/about_google_play_layout"
-            style="@style/Preference.Layout.Row"
-            android:clickable="true" >
-
-            <TextView
-                style="@style/Preference.Text"
-                android:text="@string/google_play_label" />
-
-            <TextView
-                style="@style/Preference.Summary"
-                android:autoLink="web"
-                android:linksClickable="false"
-                android:singleLine="true"
-                android:text="@string/google_play_url" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/about_forum_4pda_layout"
-            style="@style/Preference.Layout.Row"
-            android:clickable="true" >
-
-            <TextView
-                style="@style/Preference.Text"
-                android:text="@string/forum_4pda_label" />
-
-            <TextView
-                style="@style/Preference.Summary"
-                android:autoLink="web"
-                android:linksClickable="false"
-                android:singleLine="true"
-                android:text="@string/forum_4pda_url" />
-        </LinearLayout>
-
-        <View style="@style/Preference.Separator" />
+        <TextView style="@style/Preference.Text" android:text="GPL-3.0-or-later" />
     </LinearLayout>
-
 </ScrollView>

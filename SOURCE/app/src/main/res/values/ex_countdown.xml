@@ -1,0 +1,21 @@
+<resources>
+    <string name="ex_alarm_in">Alarm will ring in %1$s.</string>
+    <string name="ex_alarm_under_minute">Alarm will ring in less than a minute.</string>
+    <string name="ex_countdown_in">In %1$s</string>
+    <string name="ex_countdown_under_minute">Less than a minute</string>
+    <string name="ex_countdown_days">%1$d d</string>
+    <string name="ex_countdown_hours">%1$d h</string>
+    <string name="ex_countdown_minutes">%1$d min</string>
+    <plurals name="ex_alarm_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="ex_alarm_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="ex_alarm_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+</resources>

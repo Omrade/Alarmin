@@ -1,0 +1,27 @@
+<resources>
+    <string name="ex_alarm_in">Будильник сработает через %1$s.</string>
+    <string name="ex_alarm_under_minute">Будильник сработает менее чем через минуту.</string>
+    <string name="ex_countdown_in">Через %1$s</string>
+    <string name="ex_countdown_under_minute">Менее минуты</string>
+    <string name="ex_countdown_days">%1$d д</string>
+    <string name="ex_countdown_hours">%1$d ч</string>
+    <string name="ex_countdown_minutes">%1$d мин</string>
+    <plurals name="ex_alarm_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+    <plurals name="ex_alarm_hours">
+        <item quantity="one">%1$d час</item>
+        <item quantity="few">%1$d часа</item>
+        <item quantity="many">%1$d часов</item>
+        <item quantity="other">%1$d часа</item>
+    </plurals>
+    <plurals name="ex_alarm_minutes">
+        <item quantity="one">%1$d минуту</item>
+        <item quantity="few">%1$d минуты</item>
+        <item quantity="many">%1$d минут</item>
+        <item quantity="other">%1$d минуты</item>
+    </plurals>
+</resources>

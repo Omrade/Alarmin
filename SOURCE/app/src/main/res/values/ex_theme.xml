@@ -1,0 +1,9 @@
+<resources>
+    <color name="ex_launcher_background">#14233F</color>
+    <color name="ex_splash_background">#F9F9FF</color>
+    <style name="ExpressiveWindowTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/ex_splash_background</item>
+    </style>
+</resources>

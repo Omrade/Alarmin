@@ -22,6 +22,7 @@ import android.widget.ListView;
 
 import com.omrade.alarmin.CustomInfo.ActionKind;
 import com.omrade.alarmin.Log;
+import com.omrade.alarmin.UiSettings;
 import com.omrade.alarmin.Misc;
 import com.omrade.alarmin.PageFragment;
 import com.omrade.alarmin.R;
@@ -35,12 +36,59 @@ public class AlarmListFragment extends ListFragment implements PageFragment,
 		Tables.Alarms {
 	
 	private AlarmCursorAdapter mAdapter;
+    private Button nearest;
+    private final Runnable tick = new Runnable() {
+        public void run() {
+            if (!isResumed()) return;
+            mAdapter.notifyDataSetChanged();
+            refreshNearest();
+            nearest.postDelayed(this, 60000 - System.currentTimeMillis() % 60000);
+        }
+    };
+    @Override public void onResume() {
+        super.onResume();
+        tick.run();
+    }
+    @Override public void onPause() {
+        nearest.removeCallbacks(tick);
+        super.onPause();
+    }
+    private void refreshNearest() {
+        if (nearest == null || !isAdded()) return;
+        if (!UiSettings.nearest(getActivity())) {
+            nearest.setVisibility(View.GONE);
+            return;
+        }
+        nearest.setVisibility(View.VISIBLE);
+        long id = 0, time = Long.MAX_VALUE;
+        String title = "";
+        Cursor cursor = mAdapter.getCursor();
+        if (cursor != null && !cursor.isClosed()) {
+            int old = cursor.getPosition();
+            cursor.moveToPosition(-1);
+            while (cursor.moveToNext()) {
+                long t = cursor.getLong(ColumnEnum.NEXT_MILLIS.columnIndex);
+                if (t <= 0 || t >= time || !Constraints.StateParam.getParam(cursor.getInt(ColumnEnum.STATE_ID.columnIndex)).isActive()) continue;
+                id = cursor.getLong(ColumnEnum.ID.columnIndex);
+                time = t;
+                title = cursor.getString(ColumnEnum.NAME.columnIndex);
+            }
+            cursor.moveToPosition(old);
+        }
+        final long selected = id;
+        nearest.setText(id == 0 ? getString(R.string.no_next) : DateUtils.formatDateTime(getActivity(), time,
+            DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_SHOW_WEEKDAY | DateUtils.FORMAT_ABBREV_WEEKDAY)
+            + (android.text.TextUtils.isEmpty(title) ? "" : "   ·   " + title));
+        nearest.setOnClickListener(v -> AlarmInfoActivity.show(getActivity(), selected == 0 ? ActionKind.ADD : ActionKind.EDIT,
+            selected == 0 ? Constraints.VALUE_INSERT_ID : selected));
+    }
 
 	@Override
 	public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
 
 		View rootView = inflater.inflate(R.layout.alarm_list, container, false);
 
+		nearest = rootView.findViewById(R.id.nearest);
 		// addAlarmButton
 		Button bntAdd = (Button) rootView.findViewById(R.id.btn_add);
 		bntAdd.setOnClickListener(new View.OnClickListener() {
@@ -243,6 +291,7 @@ public class AlarmListFragment extends ListFragment implements PageFragment,
 		if (Log.LOGD)
 			Log.d(getClass(), "onLoadFinished");
 		mAdapter.swapCursor(data);
+        refreshNearest();
 		if (isResumed()) {
 			setListShown(true);
 		} else {

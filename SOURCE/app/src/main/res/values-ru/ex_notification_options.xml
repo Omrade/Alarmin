@@ -1,0 +1,9 @@
+<resources>
+    <string name="ex_notification_options">Уведомления</string>
+    <string name="ex_alarm_message">Уведомление о времени до будильника</string>
+    <string name="ex_alarm_message_summary">Показывать оставшееся время до сигнала при включении или изменении будильника и в системной шторке</string>
+    <string name="ex_alarm_countdown">Время до сигнала на карточке</string>
+    <string name="ex_alarm_countdown_summary">Отображать оставшееся время до ближайшего срабатывания активного будильника</string>
+    <string name="ex_alarm_swipe">Остановка звонящего будильника смахиванием</string>
+    <string name="ex_alarm_swipe_summary">Удаление уведомления срабатывающего будильника завершает текущий сигнал. Можно смахнуть отдельное уведомление на телефоне или совместимых часах. Команда «Очистить все» тоже может остановить сигнал, даже если на экране нужно удерживать кнопку.</string>
+</resources>

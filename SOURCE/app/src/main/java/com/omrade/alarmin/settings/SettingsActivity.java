@@ -80,6 +80,8 @@ public class SettingsActivity extends CustomPreferencesActivity implements View.
 		super.onCreate(savedInstanceState);
 		setAutoHideKeyboard();
 		setContentView(R.layout.settings);
+        findViewById(R.id.choose_shell).setOnClickListener(v -> com.omrade.alarmin.UiSettings.choose(this));
+        findViewById(R.id.extra_settings).setOnClickListener(v -> startActivity(new Intent(this, ExtraSettings.class)));
 
 		displayHomeAsUp(R.drawable.action_settings);
 
@@ -460,7 +462,8 @@ public class SettingsActivity extends CustomPreferencesActivity implements View.
 		getContentResolver().update(DatabaseProvider.CONTENT_URI_SETTINGS, values,
 				Constraints.VALID_WHERE, null);
 
-		sendBroadcast(new Intent(Setup.INTENT_ACTION_SETTINGS_CHANGED));
+		com.omrade.alarmin.alarms.AlarmReceiver.refreshPresentation(this);
+        BirthdayReceiver.updateAll(this);
 
 		return true;
 	}

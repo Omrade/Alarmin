@@ -1,0 +1,12 @@
+<resources>
+    <string name="ex_ring_stop">Stop</string>
+    <string name="ex_ring_swipe">Swipe away to stop the alarm</string>
+    <string name="ex_ring_snooze">Snooze</string>
+    <string name="ex_ring_tap">Tap to stop or snooze.</string>
+    <string name="ex_ring_hold">Touch and hold to stop or snooze.</string>
+    <string name="ex_ring_tap_only_stop">Tap to stop the alarm.</string>
+    <string name="ex_ring_hold_only_stop">Touch and hold to stop the alarm.</string>
+    <string name="ex_ring_hold_stop">Hold to stop</string>
+    <string name="ex_ring_hold_snooze">Hold to snooze</string>
+    <string name="ex_widget_state">Next alarm status</string>
+</resources>

@@ -63,7 +63,9 @@ public class AlarmWidgetProvider extends AppWidgetProvider implements Tables.Ala
 						Tables.Settings.Constraints.WIDGET_TRANSP_DEFAULT);
 		int widgetColor = ((int) ((100 - widgetTranspPrecent) * 0xFF / 100.0)) << (3 * 8);
 
-		int color = 0;
+		boolean modern = com.omrade.alarmin.UiSettings.expressive(context);
+        if (modern) widgetColor |= 0x30274a;
+        int color = 0;
 		int drawableResId = Tables.Alarms.Constraints.StateParam.OFF.drawableId;
 		String timeText = null;
 		String timeAMPM = null;
@@ -109,7 +111,8 @@ public class AlarmWidgetProvider extends AppWidgetProvider implements Tables.Ala
 			views.setInt(R.id.alarm_widget_layout, "setBackgroundColor", widgetColor);
 			views.setOnClickPendingIntent(R.id.alarm_widget_layout, pendingIntent);
 			// image
-			views.setImageViewResource(R.id.alarm_widget_state_image, drawableResId);
+			views.setImageViewResource(R.id.alarm_widget_state_image, modern ? R.drawable.ex_symbol_alarm : drawableResId);
+            if (modern) color = alertMillis > 0 ? 0xffd5c6ff : Color.LTGRAY;
 			views.setInt(R.id.alarm_widget_state_image, "setColorFilter", color);
 			if (color == 0)
 				color = Color.LTGRAY;

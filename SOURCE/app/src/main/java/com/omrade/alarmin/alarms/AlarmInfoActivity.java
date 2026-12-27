@@ -35,6 +35,8 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
 
     private ActionKind actionKind;
     private long alarmId;
+    private static final int RHYTHM = 0x324;
+    private int strength, ramp;
     private boolean lockFlag;
     private TimePicker timePicker;
     private long startDateMillisUTC;
@@ -164,6 +166,12 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
 
         // parrent
         vibratePatternEdit = (EditText) findViewById(R.id.alarm_vibrate_pattern_edit);
+        android.widget.Button rhythm = new android.widget.Button(this);
+        rhythm.setText(R.string.rhythm_editor);
+        rhythm.setOnClickListener(v -> startActivityForResult(
+            com.omrade.alarmin.expressive.ClassicRhythmActivity.intent(this,
+                vibratePatternEdit.getText().toString(), strength, ramp), RHYTHM));
+        vibrateDetailLayout.addView(rhythm);
 
         /*********
          * Sound *
@@ -242,6 +250,8 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
                     ActionKind.convertFrom(savedInstanceState
                             .getSerializable(AlarmInfo.ACTION_KIND));
             alarmId = savedInstanceState.getLong(Columns.ID);
+            strength = savedInstanceState.getInt("strength");
+            ramp = savedInstanceState.getInt("ramp");
             lockFlag = savedInstanceState.getBoolean(Columns.LOCK_FLAG);
             startDateMillisUTC = savedInstanceState.getLong(Columns.STARTDATE_MILLIS_UTC);
             repeatController.readFromBundle(savedInstanceState);
@@ -262,6 +272,10 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
                 throw new NullPointerException("Info is null");
 
             alarmId = info.getId();
+            long patternId = intent.getLongExtra("patternId", alarmId);
+            int[] options = com.omrade.alarmin.database.DatabaseSnapshots.vibration(this, patternId);
+            strength = options[0];
+            ramp = options[1];
             lockFlag = info.getLockFlag();
 
             // Name
@@ -330,6 +344,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         Intent intent = new Intent(context, AlarmInfoActivity.class);
         intent.putExtra(AlarmInfo.INFO_KEY, info);
         intent.putExtra(AlarmInfo.ACTION_KIND, action);
+        intent.putExtra("patternId", action == ActionKind.ADD ? Constraints.VALUE_TEMPLATE_ID : id);
         context.startActivity(intent);
     }
 
@@ -338,6 +353,8 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         super.onSaveInstanceState(outState);
         outState.putSerializable(AlarmInfo.ACTION_KIND, actionKind);
         outState.putLong(Columns.ID, alarmId);
+        outState.putInt("strength", strength);
+        outState.putInt("ramp", ramp);
         outState.putBoolean(Columns.LOCK_FLAG, lockFlag);
         outState.putLong(Columns.STARTDATE_MILLIS_UTC, startDateMillisUTC);
         repeatController.writeToBundle(outState);
@@ -525,42 +542,13 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
                 fragment.show(getFragmentManager());
                 break;
             }
-            case R.id.alarm_sound_file_layout: {
-                final boolean SHOW_DEFAULT = true;
-                final boolean SHOW_SILENT = false;
-                final int RINGTONE_TYPE = RingtoneManager.TYPE_ALARM;
-
-                Uri uri = FileUtils.adjustFileUri(this, getSoundFileUri());
-                if (uri == null)
-                    uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-                else {
-
-                }
-
-                Intent intent = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
-                // Params
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uri);
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, SHOW_DEFAULT);
-                if (SHOW_DEFAULT) {
-                    intent.putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,
-                            RingtoneManager.getDefaultUri(RINGTONE_TYPE));
-                }
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, SHOW_SILENT);
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RINGTONE_TYPE);
-                // intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE,
-                // getString(R.string.alarm_sound_file_label));
-                // go!
-                startActivityForResult(intent, R.id.alarm_sound_file_layout);
+            case R.id.alarm_sound_file_layout:
+                AlarmSoundDocuments.pickFile(this, getSoundFileUri(), R.string.alarm_sound_file_default_text,
+                    R.string.system_sound, R.string.audio_file, R.string.cannot_load_sound_file);
                 break;
-            }
-            case R.id.alarm_sound_folder_layout: {
-                FolderDialogFragment fragment = new FolderDialogFragment();
-                fragment.setListener(this);
-                fragment.setActiveFolder(FileUtils.adjustFilePath(this, getSoundFolderString()));
-                fragment.action = v.getId();
-                fragment.show(getFragmentManager());
+            case R.id.alarm_sound_folder_layout:
+                AlarmSoundDocuments.pickFolder(this, R.string.cannot_load_sound_file);
                 break;
-            }
             case R.id.alarm_test_with_sleep_button: {
                 TestProgressFragment fragment = new TestProgressFragment();
                 fragment.show(getFragmentManager());
@@ -576,7 +564,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
                 case ACTION_SAVE_AS_TEMPLATE: {
                     AlarmInfo info = createInfo();
                     info.setTemplating(true);
-                    info.saveFromUI(this);
+                    info.saveEditor(this, ActionKind.TEMPLATE, strength, ramp);
                     break;
                 }
                 case R.id.alarm_startdate_layout: {
@@ -604,34 +592,23 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         }
 
         switch (requestCode) {
-            case R.id.alarm_sound_file_layout: {
-                Uri uri = resultData.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
-                if (uri != null) {
-                    if (uri.equals(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)))
-                        uri = null;
-                    else if (uri.toString().startsWith(
-                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI.toString())) {
-                        final String[] COLUMNS = {MediaStore.MediaColumns.DATA};
-                        try {
-                            Cursor cursor =
-                                    getContentResolver().query(uri, COLUMNS, null, null, null);
-                            if (cursor != null) {
-                                try {
-                                    if (cursor.moveToFirst())
-                                        uri = FileUtils.getValidFileUri(this, cursor.getString(0));
-                                } finally {
-                                    cursor.close();
-                                }
-                            }
-                        } catch (Exception e) {
-                        }
-                    }
-                } else if (Setup.isDebug()) {
-                    QuickToast.show(this, "URI is null");
-                }
-                setSoundFileUri(uri);
+            case RHYTHM:
+                vibratePatternEdit.setText(resultData.getStringExtra("pattern"));
+                strength = resultData.getIntExtra("strength", strength);
+                ramp = resultData.getIntExtra("ramp", ramp);
                 break;
-            }
+            case AlarmSoundDocuments.PICK_AUDIO_FILE:
+            case AlarmSoundDocuments.PICK_AUDIO_TREE:
+                Uri grant = AlarmSoundDocuments.persistReadGrant(this, resultData, R.string.cannot_load_sound_file);
+                if (grant != null) {
+                    if (requestCode == AlarmSoundDocuments.PICK_AUDIO_TREE) setSoundFolderString(grant.toString());
+                    else setSoundFileUri(grant);
+                }
+                break;
+            case AlarmSoundDocuments.PICK_SYSTEM_SOUND:
+                Uri uri = resultData.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+                if (uri != null) setSoundFileUri(uri);
+                break;
         }
     }
 
@@ -686,12 +663,13 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
     private AlarmInfo createInfoForTest() {
         AlarmInfo alarmInfo = createInfo();
         alarmInfo.setTesting(true);
+        com.omrade.alarmin.AlarmVibrationPattern.testOptions(strength, ramp);
         return alarmInfo;
     }
 
     @Override
     protected boolean save() {
-        return createInfo().saveFromUI(this);
+        return createInfo().saveEditor(this, actionKind, strength, ramp);
     }
 
     public int getSoundSourceId() {
@@ -735,16 +713,8 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
             summary = getString(R.string.alarm_sound_file_default_text);
         } else {
             soundFileUriString = uri.toString();
-            Ringtone ringtone = RingtoneManager.getRingtone(this, uri);
-            if (ringtone != null) {
-                summary = ringtone.getTitle(this);
-                if (Setup.isDebug() || !soundFileUriString.contains(summary))
-                    summary += '\n' + soundFileUriString + '\n';
-                else
-                    summary = soundFileUriString;
-            } else {
-                summary = getString(R.string.file_not_found) + '\n' + soundFileUriString;
-            }
+            summary = AlarmSoundDocuments.displayName(this, uri);
+            if (TextUtils.isEmpty(summary)) summary = uri.getLastPathSegment();
         }
         soundFileText.setText(summary);
     }
