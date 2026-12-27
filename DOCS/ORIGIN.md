@@ -35,3 +35,4 @@
 | 2026-12-27 | `1aefddd89e909a2d1152fd64bed21b9a13da2c98` | Exercise upgrade, two-way settings navigation, all three add actions, dial motion and second ringing |
 | 2026-12-27 | `03db41f4ef4934416dd3ed30cb8afb51ebc2c662` | Document alpha.2 settings, migration, dial input and acceptance on both phones |
 | 2026-12-27 | `edcb6ec77ffe77e41c85d526e23c96cfad4c857c` | Add interactive alarm clock styles, contextual navigation and shell-aware notifications for alpha.3 |
+| 2026-12-27 | `4233e0fda6917637e76d2489bb630386c1e30e78` | Use an Alarmin monogram where SystemUI shows the package alongside notification artwork |
