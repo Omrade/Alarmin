@@ -22,16 +22,42 @@
 
         <View style="@style/Preference.Separator" />
 
-        <LinearLayout style="@style/Preference.Layout.Row" >
+        <LinearLayout
+            android:id="@+id/about_fork"
+            style="@style/Preference.Layout.Row"
+            android:minHeight="48dp"
+            android:focusable="true">
 
             <TextView
                 style="@style/Preference.Text"
-                android:text="@string/developer_label" />
+                android:singleLine="false"
+                android:text="@string/about_fork_role" />
 
             <TextView
                 style="@style/Preference.Summary"
-                android:text="@string/credits" />
+                android:textColor="?android:attr/textColorLink"
+                android:text="@string/about_fork_name" />
         </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout
+            android:id="@+id/about_original"
+            style="@style/Preference.Layout.Row"
+            android:minHeight="48dp"
+            android:focusable="true">
+
+            <TextView
+                style="@style/Preference.Text"
+                android:singleLine="false"
+                android:text="@string/about_original_role" />
+
+            <TextView
+                style="@style/Preference.Summary"
+                android:textColor="?android:attr/textColorLink"
+                android:text="@string/about_original_name" />
+        </LinearLayout>
+
         <View style="@style/Preference.Separator" />
         <TextView style="@style/Preference.Text" android:text="GPL-3.0-or-later" />
     </LinearLayout>

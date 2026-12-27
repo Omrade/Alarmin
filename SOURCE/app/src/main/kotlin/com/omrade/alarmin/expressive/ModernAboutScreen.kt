@@ -5,6 +5,7 @@ import com.omrade.alarmin.R
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -37,6 +39,16 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val forum = stringResource(R.string.forum_4pda_url).replace("http://4pda.ru/", "https://4pda.to/")
     var confirmForum by rememberSaveable { mutableStateOf(false) }
     var failed by rememberSaveable { mutableStateOf(false) }
+    fun openLink(url: String) {
+        failed = try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            false
+        } catch (_: ActivityNotFoundException) {
+            true
+        } catch (_: SecurityException) {
+            true
+        }
+    }
     SettingsPage(stringResource(R.string.about), onBack, modifier) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -57,25 +69,19 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             Column(Modifier.padding(vertical = 4.dp)) {
-                Credit(settingsCopy("Original Alarmius code", "Исходный код Alarmius"),
-                    stringResource(R.string.developer_name) + " (Sikambr)")
-                Credit(settingsCopy("Alarmin", "Alarmin"),
-                    settingsCopy("Shared alarm engine, Classic and Material 3 Expressive interfaces",
-                        "Общее ядро будильника, интерфейсы Classic и Material 3 Expressive"))
-                Text(
-                    "Modified by Omåde",
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Credit(stringResource(R.string.about_fork_role), stringResource(R.string.about_fork_name)) {
+                    openLink(context.getString(R.string.about_fork_url))
+                }
+                Credit(stringResource(R.string.about_original_role), stringResource(R.string.about_original_name)) {
+                    openLink(context.getString(R.string.about_original_url))
+                }
             }
         }
         TextButton(onClick = { confirmForum = true }) {
             Text(stringResource(R.string.forum_4pda_label))
         }
         if (failed) Text(
-            settingsCopy("No suitable application is available.", "Подходящее приложение не найдено."),
+            stringResource(R.string.about_no_handler),
             color = MaterialTheme.colorScheme.error,
         )
     }
@@ -87,14 +93,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmForum = false
-                    failed = try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(forum)))
-                        false
-                    } catch (_: ActivityNotFoundException) {
-                        true
-                    } catch (_: SecurityException) {
-                        true
-                    }
+                    openLink(forum)
                 }) { Text(stableLabel("open", settingsCopy("Open", "Открыть"))) }
             },
             dismissButton = { TextButton(onClick = { confirmForum = false }) { Text(settingsCopy("Cancel", "Отмена")) } },
@@ -103,10 +102,14 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Credit(role: String, name: String) {
+private fun Credit(role: String, name: String, onClick: () -> Unit) {
     ListItem(
+        modifier = Modifier.clickable(onClickLabel = "GitHub", onClick = onClick),
         headlineContent = { Text(role, fontWeight = FontWeight.Bold) },
-        supportingContent = { Text(name, style = MaterialTheme.typography.bodyLarge) },
+        supportingContent = {
+            Text(name, style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
+        },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }

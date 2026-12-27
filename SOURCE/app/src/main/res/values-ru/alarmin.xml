@@ -7,6 +7,8 @@
     <string name="invalid_ramp">Для этого ритма сократите нарастание вибрации или установите 0.</string>
     <string name="audio_file">Аудиофайл</string>
     <string name="system_sound">Системный звук</string>
-    <string name="credits">Оригинальное приложение Alarmius — Андрей (Sikambr)\nAlarmin · Classic + Material 3 Expressive\nModified by Omåde</string>
+    <string name="about_fork_role">Разработчик форка</string>
+    <string name="about_original_role">Разработчик оригинального приложения</string>
+    <string name="about_no_handler">Подходящее приложение не найдено.</string>
     <string name="advanced">Дополнительно · Разделы и сигналы</string>
 </resources>

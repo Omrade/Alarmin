@@ -7,6 +7,12 @@
     <string name="invalid_ramp">Shorten the vibration fade-in or set it to zero for this pattern.</string>
     <string name="audio_file">Audio file</string>
     <string name="system_sound">System ringtone</string>
-    <string name="credits">Original Alarmius by Andrey (Sikambr)\nAlarmin · Classic + Material 3 Expressive\nModified by Omåde</string>
+    <string name="about_fork_role">Fork developer</string>
+    <string name="about_original_role">Original app developer</string>
+    <string name="about_no_handler">No suitable application is available.</string>
+    <string name="about_fork_name" translatable="false"><u>Område</u></string>
+    <string name="about_original_name" translatable="false"><u>Андрей (Sikambr)</u></string>
+    <string name="about_fork_url" translatable="false">https://github.com/Omrade</string>
+    <string name="about_original_url" translatable="false">https://github.com/Sikambr</string>
     <string name="advanced">Advanced · Sections and alarms</string>
 </resources>
