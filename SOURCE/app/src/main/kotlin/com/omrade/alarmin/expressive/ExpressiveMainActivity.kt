@@ -2,6 +2,7 @@ package com.omrade.alarmin.expressive
 
 import com.omrade.alarmin.R
 import com.omrade.alarmin.RouterActivity
+import com.omrade.alarmin.MainReceiver
 import com.omrade.alarmin.UiSettings
 import com.omrade.alarmin.alarms.AlarmInfo
 import com.omrade.alarmin.CustomInfo
@@ -170,6 +171,7 @@ class ExpressiveMainActivity : ComponentActivity() {
             finish()
             return
         }
+        MainReceiver.onHomeResumed(this)
         AlarmAlertService.showAlertExternal(this)
     }
 

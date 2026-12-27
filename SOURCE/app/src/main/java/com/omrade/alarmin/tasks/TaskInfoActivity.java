@@ -192,7 +192,7 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 		notifyPreviewMenuItem = menu.findItem(ACTION_PREVIEW);
 		updateNotifyPreviewMenu();
 
-		menu.findItem(ACTION_SAVE_AS_TEMPLATE).setVisible(actionKind != ActionKind.TEMPLATE);
+		menu.findItem(ACTION_SAVE_AS_TEMPLATE).setVisible(!lockFlag && actionKind != ActionKind.TEMPLATE);
 		menu.findItem(ACTION_NEGATIVE).setVisible(!lockFlag);
 		menu.findItem(ACTION_POSITIVE).setVisible(!lockFlag);
 		menu.findItem(ACTION_CLOSE).setVisible(lockFlag);
@@ -264,6 +264,8 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 			break;
 		}
 		case R.id.task_notify_time_layout: {
+			// A cached TimePickerDialog captures the date from the first opening.
+			removeDialog(R.id.task_notify_time_layout);
 			showDialog(R.id.task_notify_time_layout);
 			break;
 		}
@@ -302,8 +304,8 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
             switch (fragment.action) {
                 case ACTION_SAVE_AS_TEMPLATE: {
                     TaskInfo info = createInfo();
-                    info.setTemplating(true);
-                    info.saveFromUI(this);
+                    if (!info.saveEditor(this, ActionKind.TEMPLATE))
+                        android.widget.Toast.makeText(this, R.string.error, android.widget.Toast.LENGTH_SHORT).show();
                     break;
                 }
                 case R.id.task_notify_date_layout: {
@@ -332,7 +334,6 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 		info.setTemplating(actionKind == ActionKind.TEMPLATE);
 
 		info.setId(taskId);
-		info.setStateId(Constraints.STATE_ACTIVE);
 		info.setName(nameEdit.getText());
 
 		// Notify
@@ -350,15 +351,11 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 
 	}
 
-	private TaskInfo createInfoForTest() {
-		TaskInfo info = createInfo();
-		info.setTesting(true);
-		return info;
-	}
-
 	@Override
 	protected boolean save() {
-		return createInfo().saveFromUI(this);
+		if (createInfo().saveEditor(this, actionKind)) return true;
+		android.widget.Toast.makeText(this, R.string.error, android.widget.Toast.LENGTH_SHORT).show();
+		return false;
 	}
 
 	/*

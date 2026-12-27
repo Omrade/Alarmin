@@ -41,15 +41,20 @@ private val TaskRepeatSaver = listSaver<RepeatOptions, Int>(
 )
 
 private data class TaskRow(val id: Long, val title: String, val done: Boolean, val locked: Boolean,
-                           val reminder: Boolean, val next: Long, val repeat: Int)
+                           val reminder: Boolean, val next: Long, val repeat: Int, val blocked: Boolean)
 
 private fun loadTasks(context: Context): List<TaskRow> = buildList {
+    val channels = mutableMapOf<Pair<Boolean, Boolean>, Boolean>()
     context.contentResolver.query(TaskUri, null, "_id>0", null,
         "state_id desc, notify_flag, notify_next_millis, _id")?.use { cursor ->
         while (cursor.moveToNext()) {
             val task = TaskInfo(cursor)
-            add(TaskRow(task.id, task.getDisplayName(context).toString(), task.stateId == 0,
-                task.lockFlag, task.notifyFlag, task.notifyNextMillis, task.repeatData.repeatId))
+            val blocked = task.notifyFlag && task.stateId != 0 &&
+                !channels.getOrPut(task.isNotifySoundFlag to task.isNotifyVibrateFlag) {
+                    TaskReceiver.canPost(context, task.isNotifySoundFlag, task.isNotifyVibrateFlag)
+                }
+            add(TaskRow(task.id, task.name?.takeIf { it.isNotBlank() } ?: TaskInfo.getDefaultName(context, task.id),
+                task.stateId == 0, task.lockFlag, task.notifyFlag, task.notifyNextMillis, task.repeatData.repeatId, blocked))
         }
     }
 }
@@ -108,7 +113,10 @@ fun TasksScreen(modifier: Modifier = Modifier) {
         }
         items(rows, key = { it.id }) { row ->
             TaskCard(row, density, onOpen = { open(ActionKind.EDIT, row.id) }, onDone = {
-                change { TaskInfo.createById(context, row.id)?.let { it.toggleState(); it.save(context) } == true }
+                change { TaskInfo.createById(context, row.id)?.takeUnless { it.lockFlag }?.let {
+                    it.toggleState()
+                    it.saveFromUI(context)
+                } == true }
             }, onClone = { open(ActionKind.CLONE, row.id) }, onLock = {
                 change { TaskInfo.createById(context, row.id)?.let {
                     it.lockFlag = !it.lockFlag
@@ -134,6 +142,7 @@ private fun TaskCard(row: TaskRow, density: InterfaceDensity, onOpen: () -> Unit
     var menu by remember { mutableStateOf(false) }
     val status = when {
         row.done -> featureLabel("Completed", "Выполнено")
+        row.blocked -> context.getString(R.string.task_reminder_blocked)
         row.reminder && row.next > 0L -> {
             val due = Instant.ofEpochMilli(row.next).atZone(ZoneId.systemDefault())
             val time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(row.next))
@@ -153,7 +162,7 @@ private fun TaskCard(row: TaskRow, density: InterfaceDensity, onOpen: () -> Unit
                 verticalArrangement = Arrangement.spacedBy(spacing.taskGap)) {
                 Text(row.title, style = MaterialTheme.typography.titleMedium,
                     textDecoration = if (row.done) TextDecoration.LineThrough else null)
-                val repetition = if (row.repeat != RepeatOptions.ONCE && !row.done) repeatLabel(row.repeat) else null
+                val repetition = if (row.reminder && row.repeat != RepeatOptions.ONCE && !row.done) repeatLabel(row.repeat) else null
                 val lock = if (row.locked) featureLabel("Locked", "Заблокирована") else null
                 if (density == InterfaceDensity.STANDARD) {
                     Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -230,7 +239,7 @@ private fun TaskEditor(kind: ActionKind, id: Long, modifier: Modifier, close: ()
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FeatureHeading(if (kind == ActionKind.TEMPLATE) featureLabel("Task template", "Шаблон задачи")
                 else featureLabel("Task details", "Параметры задачи"))
-            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(),
+            if (kind != ActionKind.TEMPLATE) OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(),
                 label = { Text(featureLabel("Name", "Название")) }, singleLine = true, enabled = editable)
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -257,17 +266,18 @@ private fun TaskEditor(kind: ActionKind, id: Long, modifier: Modifier, close: ()
                 color = MaterialTheme.colorScheme.error)
         }
         FeatureEditorActions(close, save = if (!editable) null else ({
-            error = !runCatching { draft().saveFromUI(context) }.getOrDefault(false)
+            error = !runCatching { draft().saveEditor(context, kind) }.getOrDefault(false)
             if (!error) close()
         }))
     }
     when (dialog) {
         "date" -> FeatureDateDialog(date, { dialog = "" }) { day = it.toEpochDay(); dialog = "" }
         "time" -> FeatureTimeDialog(time, { dialog = "" }) { minute = it.hour * 60 + it.minute; dialog = "" }
-        "template" -> FeatureConfirm(featureLabel("Replace task template?", "Заменить шаблон задачи?"), title,
+        "template" -> FeatureConfirm(featureLabel("Replace task template?", "Заменить шаблон задачи?"),
+            featureLabel("New tasks will use these reminder settings and repeats.", "Новые задачи получат эти настройки напоминания и повтора."),
             featureLabel("Save", "Сохранить"), { dialog = "" }) {
             dialog = ""
-            error = !runCatching { draft(true).saveFromUI(context) }.getOrDefault(false)
+            error = !runCatching { draft(true).saveEditor(context, ActionKind.TEMPLATE) }.getOrDefault(false)
         }
     }
 }

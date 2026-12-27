@@ -1,0 +1,5 @@
+<resources>
+    <string name="task_reminder_blocked">Уведомления отключены</string>
+    <string name="task_notifications_blocked">Напоминание ожидает разрешения. Включите уведомления задач в настройках Android и вернитесь в Alarmin.</string>
+    <string name="task_preview_failed">Не удалось показать пример напоминания.</string>
+</resources>

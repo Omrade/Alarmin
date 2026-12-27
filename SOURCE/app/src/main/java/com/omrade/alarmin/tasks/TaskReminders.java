@@ -33,10 +33,34 @@ final class TaskReminders {
     private TaskReminders() {}
 
     static synchronized void schedule(Context context) {
+        schedule(context, 0L);
+    }
+
+    private static void schedule(Context context, long retryBatch) {
         Intent intent = new Intent(ACTION).setClass(context, TaskReceiver.class);
-        try (Cursor cursor = context.getContentResolver().query(RAW_TASKS, new String[]{ID, TIME},
-                ACTIVE, null, ORDER)) {
-            if (cursor == null || !cursor.moveToFirst()) {
+        try (Cursor cursor = context.getContentResolver().query(RAW_TASKS,
+                new String[]{ID, TIME, "notify_sound_flag", "notify_vibrate_flag"}, ACTIVE, null, ORDER)) {
+            if (cursor == null) return;
+            // A disabled channel must neither consume its tasks nor block later allowed ones.
+            Boolean[] allowed = new Boolean[4];
+            long id = 0, time = 0, trigger = Long.MAX_VALUE;
+            long retryAt = System.currentTimeMillis() + 300_000L;
+            while (cursor.moveToNext()) {
+                long due = cursor.getLong(1);
+                if (due >= trigger) break;
+                boolean sound = cursor.getInt(2) != 0, vibrate = cursor.getInt(3) != 0;
+                int channel = (sound ? 2 : 0) + (vibrate ? 1 : 0);
+                if (allowed[channel] == null) allowed[channel] = TaskReceiver.canPost(context, sound, vibrate);
+                if (!allowed[channel]) continue;
+                long at = due <= retryBatch ? retryAt : due;
+                if (at < trigger) {
+                    id = cursor.getLong(0);
+                    time = due;
+                    trigger = at;
+                }
+                if (due > retryBatch) break;
+            }
+            if (id == 0) {
                 PendingIntent previous = PendingIntent.getBroadcast(context, 0, intent,
                         PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
                 if (previous != null) {
@@ -45,14 +69,11 @@ final class TaskReminders {
                 }
                 return;
             }
-            long id = cursor.getLong(0);
-            long time = cursor.getLong(1);
-
             intent.putExtra(ID, id).putExtra(TIME, time).putExtra("generation", PlatformAlarm.generation(context));
             // Replace the token rather than filling an existing token with a newer occurrence.
             PendingIntent delivery = PendingIntent.getBroadcast(context, 0, intent,
                     PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            Misc.setTimer(context, time, delivery, TaskReceiver.class, "task #" + id + " at " + time);
+            Misc.setTimer(context, trigger, delivery, TaskReceiver.class, "task #" + id + " at " + trigger);
         }
     }
 
@@ -66,26 +87,30 @@ final class TaskReminders {
         ContentResolver resolver = context.getContentResolver();
         long now = System.currentTimeMillis();
         boolean changed = false;
+        boolean retry = false;
         try {
             if (id <= 0 || time <= 0 || time > now) {
                 return;
             }
             List<TaskInfo> due = dueTasks(resolver, now, id, time);
             for (TaskInfo task : due) {
-                if (advance(resolver, task, now)) {
-                    changed = true;
-                    try {
-                        TaskReceiver.publishReminder(context, task);
-                    } catch (RuntimeException error) {
-                        Log.w(LOG, "Could not publish task " + task.getId(), error);
-                    }
+                try {
+                    // Delivery is serialized. Keep the original deadline, including for
+                    // disposable tasks, when Android denies this app or channel.
+                    if (TaskReceiver.publishReminder(context, task)) {
+                        if (advance(resolver, task, now)) changed = true;
+                        else retry = true;
+                    } else retry = true;
+                } catch (RuntimeException error) {
+                    retry = true;
+                    Log.w(LOG, "Could not publish task " + task.getId(), error);
                 }
             }
         } finally {
             if (changed) {
                 resolver.notifyChange(TASKS, null, false);
             }
-            schedule(context);
+            schedule(context, retry ? now : 0L);
         }
     }
 
@@ -117,12 +142,11 @@ final class TaskReminders {
         if (repeatId == 0) {
             next.put(STATE, 0);
         } else {
-            long nextTime = recurrence.calcNextMillis(task.getNotifyStartMillis(),
-                    Misc.startMinuteMillis(now) + 60_000L);
+            long nextTime = task.nextReminder(now);
             next.put(TIME, nextTime > now ? nextTime : 0L);
             next.put(STATE, nextTime > now ? 1 : 0);
         }
-        // Only the handler that actually consumed this occurrence may post its notification.
+        // Never advance another occurrence if this one changed during publication.
         return resolver.update(RAW_TASKS, next, OCCURRENCE, expected) == 1;
     }
 }

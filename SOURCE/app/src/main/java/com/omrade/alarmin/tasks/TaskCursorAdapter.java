@@ -42,6 +42,20 @@ public class TaskCursorAdapter extends ResourceCursorAdapter implements OnClickL
     WeakReference<ListFragment> fragmentRef;
 
     private final HashMap<Long, CacheInfo> cacheList = new HashMap<Long, CacheInfo>();
+    private final Boolean[] channelAccess = new Boolean[4];
+
+    void refreshChannels() {
+        java.util.Arrays.fill(channelAccess, null);
+        notifyDataSetChanged();
+    }
+
+    private boolean channelEnabled(Context context, Cursor cursor) {
+        boolean sound = cursor.getInt(ColumnEnum.NOTIFY_SOUND_FLAG.columnIndex) != 0;
+        boolean vibrate = cursor.getInt(ColumnEnum.NOTIFY_VIBRATE_FLAG.columnIndex) != 0;
+        int key = (sound ? 2 : 0) + (vibrate ? 1 : 0);
+        if (channelAccess[key] == null) channelAccess[key] = TaskReceiver.canPost(context, sound, vibrate);
+        return channelAccess[key];
+    }
 
     static class CacheInfo {
         final int stateId;
@@ -161,8 +175,11 @@ public class TaskCursorAdapter extends ResourceCursorAdapter implements OnClickL
                     if (!stateParam.isActive() || !notifyFlag)
                         textView.setVisibility(View.GONE);
                     else {
-                        textView.setText(Misc.getFriendlyDateAtTimeText(context, notifyNextMillis,
-                                currentDateMillis));
+                        if (channelEnabled(context, cursor)) {
+                            textView.setText(Misc.getFriendlyDateAtTimeText(context, notifyNextMillis, currentDateMillis));
+                        } else {
+                            textView.setText(R.string.task_reminder_blocked);
+                        }
                         // textView.setTextColor(color);
                         textView.setVisibility(View.VISIBLE);
                     }
@@ -230,7 +247,7 @@ public class TaskCursorAdapter extends ResourceCursorAdapter implements OnClickL
                 ListView listView = fragment.getListView();
                 if (listView != null) {
                     listView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                    info.saveEx(context, true, true);
+                    if (!info.saveEx(context, true, true)) return;
                     cacheList.put(id, new CacheInfo(info));
                     listView.invalidateViews();
                     return;

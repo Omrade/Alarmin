@@ -34,6 +34,12 @@ public class TaskListFragment extends ListFragment implements PageFragment,
 	private TaskCursorAdapter mAdapter;
 
 	@Override
+	public void onResume() {
+		super.onResume();
+		if (mAdapter != null) mAdapter.refreshChannels();
+	}
+
+	@Override
 	public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
 
 		View rootView = inflater.inflate(R.layout.task_list, container, false);

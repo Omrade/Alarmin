@@ -1,0 +1,5 @@
+<resources>
+    <string name="task_reminder_blocked">Notifications off</string>
+    <string name="task_notifications_blocked">This reminder is on hold. Enable task notifications in Android settings and return to Alarmin.</string>
+    <string name="task_preview_failed">Could not show the reminder preview.</string>
+</resources>

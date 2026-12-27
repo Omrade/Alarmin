@@ -68,7 +68,7 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 
 	@Override
 	public void readFromCursor(Cursor cursor) {
-		for (int i = 0; i < cursor.getColumnCount() - 1; i++) {
+		for (int i = 0; i < cursor.getColumnCount(); i++) {
 			String column = cursor.getColumnName(i);
 			// @formatter:off
 			if (column.equals(Columns.ID)) 					setId(cursor.getLong(i));
@@ -128,7 +128,12 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 		boolean isTemplateExist = readFromTemplate(context, CONTENT_URI);
 
 		stateId = Constraints.STATE_DEFAULT;
-		notifyStartMillis = Misc.startMinuteMillis(System.currentTimeMillis());
+		// A template supplies the anchor for cyclic repeats as well as the local time.
+		if (!isTemplateExist || notifyStartMillis <= 0)
+			notifyStartMillis = Misc.startMinuteMillis(System.currentTimeMillis());
+		name = null;
+		lockFlag = false;
+		notifyNextMillis = 0;
 
 		if (isTemplateExist)
 			return;
@@ -170,13 +175,26 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 		// Repeat
 		repeatData.putContentValues(values);
 
-		if (getStateId() == Constraints.STATE_ACTIVE && getNotifyFlag()) {
-			notifyNextMillis = repeatData.calcNextMillis(getNotifyStartMillis(), currentTimeMillis);
+		if (isTemplating()) {
+			values.put(Columns.STATE_ID, Constraints.STATE_DONE);
+			values.put(Columns.NOTIFY_NEXT_MILLIS, 0L);
+		} else if (getStateId() == Constraints.STATE_ACTIVE && getNotifyFlag()
+				&& (getId() <= 0 || isFieldChanged(ColumnEnum.STATE_ID) || isFieldChanged(ColumnEnum.NOTIFY_FLAG)
+				|| isFieldChanged(ColumnEnum.NOTIFY_START_MILLIS) || repeatData.hasChanges())) {
+			notifyNextMillis = nextReminder(currentTimeMillis);
 			values.put(Columns.NOTIFY_NEXT_MILLIS, notifyNextMillis);
 			if (notifyNextMillis == 0)
 				values.put(Columns.STATE_ID, Constraints.STATE_DONE);
+		} else if ((!getNotifyFlag() || getStateId() == Constraints.STATE_DONE)
+				&& (isFieldChanged(ColumnEnum.STATE_ID) || isFieldChanged(ColumnEnum.NOTIFY_FLAG))) {
+			notifyNextMillis = 0;
+			values.put(Columns.NOTIFY_NEXT_MILLIS, 0L);
 		}
 
+	}
+
+	long nextReminder(long afterMillis) {
+		return repeatData.calcNextMillis(getNotifyStartMillis(), afterMillis);
 	}
 
 	public static TaskInfo createByDefault(Context context) {
@@ -206,11 +224,32 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 		return saveEx(context, true);
 	}
 
+	/** Both forms save a detached draft. Completing a task while it is open must win. */
+	public boolean saveEditor(Context context, ActionKind action) {
+		setTemplating(action == ActionKind.TEMPLATE);
+		TaskInfo current = null;
+		if (action == ActionKind.EDIT) {
+			if (getId() <= 0) return false;
+			current = createById(context, getId());
+			if (current == null || current.lockFlag) return false;
+			stateId = current.stateId;
+			notifyNextMillis = current.notifyNextMillis;
+		} else if (!isTemplating()) {
+			setId(Constraints.VALUE_INSERT_ID);
+			setStateId(Constraints.STATE_ACTIVE);
+		}
+		return saveEx(context, true, false, current);
+	}
+
 	public boolean saveEx(Context context, boolean informUser) {
 		return saveEx(context, informUser, false);
 	}
 
 	public boolean saveEx(Context context, boolean informUser, boolean notifyChangeUri) {
+		return saveEx(context, informUser, notifyChangeUri, null);
+	}
+
+	private boolean saveEx(Context context, boolean informUser, boolean notifyChangeUri, TaskInfo current) {
 
 		assert context != null;
 
@@ -218,6 +257,13 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 		long currentTimeMillis = System.currentTimeMillis();
 
 		getContentValues(values, currentTimeMillis);
+		if (current != null && current.notifyFlag == notifyFlag && current.notifyStartMillis == notifyStartMillis
+				&& current.repeatData.sameSchedule(repeatData) && (!notifyFlag || current.notifyNextMillis > 0)) {
+			// A rename or channel change must not consume an overdue, blocked reminder.
+			notifyNextMillis = current.notifyNextMillis;
+			values.remove(Columns.STATE_ID);
+			values.remove(Columns.NOTIFY_NEXT_MILLIS);
+		}
 
 		if (values.size() == 0) {
 			UserLog.showError(context, context.getString(R.string.nothing_save));
@@ -256,6 +302,10 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 				setId(ContentUris.parseId(uri));
 			} else {
 				String where = Columns.ID + "=" + getId();
+				if (current != null) {
+					where += " AND lock_flag=0 AND state_id=" + current.stateId
+							+ " AND notify_next_millis=" + current.notifyNextMillis;
+				}
 				if (resolver.update(uri, values, where, null) == 0) {
 					UserLog.showError(context,
 							context.getString(R.string.cannot_update_record_fmt, getId()));
@@ -270,7 +320,12 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 		}
 
 		if (!isTemplating() && informUser && getStateId() == Constraints.STATE_ACTIVE && getNotifyFlag()) {
+			if (!TaskReceiver.canPost(context, notifySoundFlag, notifyVibrateFlag)) {
+				QuickToast.show(context, context.getString(R.string.task_notifications_blocked));
+				return true;
+			}
 			long millis = notifyNextMillis - currentTimeMillis;
+			if (millis <= 0) return true;
 			String millisText =
 					Misc.distanceMillisToText(context, millis, millis > DateUtils.MINUTE_IN_MILLIS
 							? Misc.Period.MINUTE : Misc.Period.SECOND);
@@ -286,7 +341,7 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 	}
 
 	public boolean deleteFromUI(Context context) {
-		return deleteEx(context, true, CONTENT_URI);
+		return !lockFlag && deleteEx(context, true, CONTENT_URI);
 	}
 
 	private void includeChangeField(ColumnEnum column) {
