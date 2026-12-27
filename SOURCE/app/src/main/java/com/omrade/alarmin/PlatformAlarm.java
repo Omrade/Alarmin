@@ -647,8 +647,25 @@ public final class PlatformAlarm {
             else window.getWindow().clearFlags(turnOn);
         }
         window.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (wake && Build.VERSION.SDK_INT <= 28) wakeLegacyDisplay(window);
         Log.i(LOG, "Alarm window wake=" + wake + " locked="
                 + window.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked());
+    }
+
+    // On some older devices the alarm window gets focus while the panel stays OFF.
+    // Bridge only the first draw. KEEP_SCREEN_ON then follows the window lifecycle.
+    @SuppressWarnings("deprecation")
+    private static void wakeLegacyDisplay(Activity window) {
+        PowerManager power = window.getSystemService(PowerManager.class);
+        if (power == null || power.isInteractive()) return;
+        try {
+            PowerManager.WakeLock screen = power.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                    "Alarmin:alarmDisplay");
+            screen.acquire(2_000L);
+        } catch (RuntimeException error) {
+            Log.w(LOG, "Display wake unavailable", error);
+        }
     }
 
     public static void publishAlert(Service service, Intent alert, String name, boolean preview) {
@@ -695,7 +712,10 @@ public final class PlatformAlarm {
 
         var process = new ActivityManager.RunningAppProcessInfo();
         ActivityManager.getMyMemoryState(process);
-        if (preview || (wake && process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND)) {
+        // On Android 8–9 a heads-up notification can replace the full-screen intent
+        // even while the alarm app is visible. Newer systems arbitrate background launches.
+        if (preview || (wake && (Build.VERSION.SDK_INT <= 28
+                || process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND))) {
             try {
                 service.startActivity(alert);
             } catch (SecurityException exception) {

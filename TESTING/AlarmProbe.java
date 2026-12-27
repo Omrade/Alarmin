@@ -247,6 +247,12 @@ public final class AlarmProbe {
             options.edit().putBoolean("alarm_auto_new",false).putBoolean("alarm_auto_edit",step==2).commit();
             Object kind = action.getField(step==0?"ADD":"EDIT").get(null);
             Object value = make.invoke(null,target,kind,id);
+            if (step == 0) {
+                CharSequence pattern = (CharSequence) info.getMethod("getDefaultVoiceText",Context.class).invoke(value,target);
+                info.getMethod("setVoiceText",Context.class,CharSequence.class)
+                    .invoke(value,target,new android.text.SpannableStringBuilder(pattern));
+                check(info.getMethod("getVoiceText").invoke(value)==null, "Unchanged voice editor altered the draft");
+            }
             info.getMethod("setName",CharSequence.class).invoke(value,label);
             info.getMethod("setTimeMinutes",int.class).invoke(value, (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)*60 + 35
                 + Calendar.getInstance().get(Calendar.MINUTE) + step)%1440);

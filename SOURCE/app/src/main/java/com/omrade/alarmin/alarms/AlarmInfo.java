@@ -677,7 +677,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 	
 	public void setVoiceText(Context context, CharSequence value) {
 		includeChangeField(ColumnEnum.VOICE_TEXT);
-		if (getDefaultVoiceText(context).equals(value))
+		if (TextUtils.equals(getDefaultVoiceText(context), value))
 			value = null;
 		this.voiceText = Misc.adjustString(value);
 	}
