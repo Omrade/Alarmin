@@ -38,10 +38,13 @@ public class MainReceiver extends CustomReceiver {
         });
     }
 
-	@Override
-	public void receive(Context context, Intent intent) {
-		AlarmReceiver.updateAll(context, "MainReceiver.receive()");
-		TaskReceiver.updateAll(context);
-		BirthdayReceiver.updateAll(context);
-	}
+    @Override
+    public void receive(Context context, Intent intent) {
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
+            NotificationAppearance.refreshPosted(context);
+        }
+        AlarmReceiver.updateAll(context, "MainReceiver.receive()");
+        TaskReceiver.updateAll(context);
+        BirthdayReceiver.updateAll(context);
+    }
 }

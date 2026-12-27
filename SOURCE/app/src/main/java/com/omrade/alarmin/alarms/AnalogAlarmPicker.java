@@ -2,6 +2,7 @@ package com.omrade.alarmin.alarms;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -37,6 +38,7 @@ public final class AnalogAlarmPicker extends LinearLayout {
     private int time;
     private boolean minuteMode;
     private IntConsumer listener;
+    private java.util.function.Consumer<Boolean> selectionListener;
 
     public AnalogAlarmPicker(Context context) {
         this(context,android.text.format.DateFormat.is24HourFormat(context),UiSettings.dialStyle(context));
@@ -70,7 +72,8 @@ public final class AnalogAlarmPicker extends LinearLayout {
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER);
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
-        setPadding(0,dp(4),0,dp(6));
+        setBaselineAligned(false);
+        setPadding(0,dp(2),0,dp(4));
         header=new LinearLayout(context);
         header.setOrientation(HORIZONTAL);
         header.setGravity(Gravity.CENTER);
@@ -79,40 +82,45 @@ public final class AnalogAlarmPicker extends LinearLayout {
         minutes=new Field(false);
         period=new Button(context);
         period.setId(R.id.analog_period);
-        format(period,15);
+        format(period,14);
         period.setOnClickListener(v -> change((time+720)%1440));
         colon=new TextView(context);
         colon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         colon.setText(R.string.analog_colon);
         colon.setGravity(Gravity.CENTER);
-        colon.setTextSize(24);
+        colon.setTextSize(20);
         colon.setTextColor(normal);
-        header.addView(hours,new LayoutParams(dp(64),dp(52)));
-        header.addView(colon,new LayoutParams(dp(17),dp(52)));
-        header.addView(minutes,new LayoutParams(dp(64),dp(52)));
-        LayoutParams periodParams=new LayoutParams(dp(78),dp(52));
-        periodParams.setMarginStart(dp(10));
+        // Keep the entire cell touchable even when the digits use a compact type size.
+        header.addView(hours,new LayoutParams(dp(50),dp(48)));
+        header.addView(colon,new LayoutParams(dp(12),dp(48)));
+        header.addView(minutes,new LayoutParams(dp(50),dp(48)));
+        LayoutParams periodParams=new LayoutParams(dp(72),dp(48));
+        periodParams.leftMargin=dp(10);
         header.addView(period,periodParams);
-        addView(header,new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT));
         face=new Face(context,new ClockFaceArt(locale,style==2,modern,paper,ink,metal,accent));
         addView(face,new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));
+        LayoutParams controls=new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT);
+        controls.topMargin=dp(8);
+        addView(header,controls);
         selectMinutes(false);
     }
 
     // Classic can resize the same Activity without reconstructing the picker.
     // Use the available content width, not the configuration at construction time.
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        boolean next=MeasureSpec.getMode(widthSpec)!=MeasureSpec.UNSPECIFIED
-                && MeasureSpec.getSize(widthSpec)>=dp(416);
+        boolean next=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE
+                && (MeasureSpec.getMode(widthSpec)==MeasureSpec.UNSPECIFIED || MeasureSpec.getSize(widthSpec)>=dp(264));
         if (wide!=next) {
             wide=next;
             setOrientation(wide?HORIZONTAL:VERTICAL);
             header.setOrientation(wide?VERTICAL:HORIZONTAL);
-            header.getLayoutParams().width=wide?dp(110):LayoutParams.MATCH_PARENT;
+            LayoutParams controls=(LayoutParams)header.getLayoutParams();
+            controls.topMargin=wide?0:dp(8);
+            controls.leftMargin=wide?dp(16):0;
             colon.setVisibility(wide?GONE:VISIBLE);
             ((LayoutParams)minutes.getLayoutParams()).topMargin=wide?dp(6):0;
             LayoutParams params=(LayoutParams)period.getLayoutParams();
-            params.setMarginStart(wide?0:dp(10));
+            params.leftMargin=wide?0:dp(10);
             params.topMargin=wide?dp(6):0;
         }
         super.onMeasure(widthSpec,heightSpec);
@@ -137,8 +145,17 @@ public final class AnalogAlarmPicker extends LinearLayout {
         field.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33888888),shape,null));
     }
 
+    void addKeyboardButton(View button) {
+        header.addView(button,0);
+    }
+
+    public void setOnSelectionChangedListener(java.util.function.Consumer<Boolean> listener) {
+        selectionListener=listener;
+    }
+
     public void selectMinutes(boolean next) {
         minuteMode=next;
+        if (selectionListener!=null) selectionListener.accept(next);
         tint(hours,!next);
         tint(minutes,next);
         tint(period,false);
@@ -181,7 +198,7 @@ public final class AnalogAlarmPicker extends LinearLayout {
             super(AnalogAlarmPicker.this.getContext());
             this.hour=hour;
             setId(hour?R.id.analog_hour:R.id.analog_minute);
-            format(this,30);
+            format(this,22);
             setOnClickListener(v -> selectMinutes(!hour));
         }
         @Override public boolean onKeyDown(int keyCode,KeyEvent event) {
@@ -234,7 +251,13 @@ public final class AnalogAlarmPicker extends LinearLayout {
             setClickable(true);
         }
         @Override protected void onMeasure(int widthSpec,int heightSpec) {
-            int side=Math.min(resolveSize(dp(wide?214:284),widthSpec),resolveSize(dp(wide?214:284),heightSpec));
+            // The face is measured first. Reserve the full touch targets for the trailing controls.
+            int side=dp(wide?244:312);
+            if (MeasureSpec.getMode(widthSpec)!=MeasureSpec.UNSPECIFIED)
+                side=Math.min(side,MeasureSpec.getSize(widthSpec)-(wide?dp(72)+dp(16):0));
+            if (MeasureSpec.getMode(heightSpec)!=MeasureSpec.UNSPECIFIED)
+                side=Math.min(side,MeasureSpec.getSize(heightSpec)-(wide?0:dp(48)+dp(8)));
+            side=Math.max(0,side);
             setMeasuredDimension(side,side);
         }
         @Override protected void onDraw(Canvas canvas) { art.draw(canvas,getWidth(),time,minuteMode); }

@@ -139,6 +139,29 @@ final class ClockFaceArt {
         }
     }
 
+    private void selectedHour(Canvas c, float angle, boolean active) {
+        c.save();
+        c.rotate(angle);
+        // Keep the numeral upright. A sector leaves room for the wider Roman lettering.
+        int outline = active ? accent : mix(paper,ink,.55f);
+        float stroke = active ? 2.4f : 1.6f;
+        solid(ColorUtils.setAlphaComponent(outline, active ? (modern ? 46 : 36) : 26));
+        if (roman) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(38);
+            c.drawArc(-106,-106,106,106,-104,28,false,p);
+            solid(outline);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(stroke);
+            c.drawArc(-124,-124,124,124,-103,26,false,p);
+        } else {
+            c.translate(0,-105);
+            c.drawCircle(0,0,20,p);
+            ring(c,20,outline,stroke);
+        }
+        c.restore();
+    }
+
     private void needle(Canvas c,float angle,float length,boolean active,boolean hour) {
         c.save();
         c.rotate(angle);
@@ -182,12 +205,14 @@ final class ClockFaceArt {
         canvas.scale(size/300f,size/300f);
         canvas.translate(150,150);
         float h=(time/60%12)*30+(time%60)*.5f, m=time%60*6;
+        float selected=(time/60%12)*30;
+        selectedHour(canvas,selected,!minutes);
         canvas.save();
-        canvas.rotate(minutes?m:(time/60%12)*30);
+        canvas.rotate(minutes?m:selected);
         solid(paper);
-        canvas.drawCircle(0,-132,5,p);
+        canvas.drawCircle(0,-132,6.6f,p);
         solid(accent);
-        canvas.drawCircle(0,-132,4.2f,p);
+        canvas.drawCircle(0,-132,5.3f,p);
         canvas.restore();
         if(minutes) {
             needle(canvas,h,83,false,true);

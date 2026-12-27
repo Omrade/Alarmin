@@ -39,6 +39,7 @@ public final class AlarmTimeWheels extends LinearLayout {
     private final Button period;
     private final String[] periods;
     private IntConsumer listener;
+    private int keyboardWidth;
 
     public AlarmTimeWheels(Context context) {
         this(context, android.text.format.DateFormat.is24HourFormat(context));
@@ -128,8 +129,14 @@ public final class AlarmTimeWheels extends LinearLayout {
 
     private int dp(int size) { return UiSettings.dp(getContext(), size); }
 
+    void addKeyboardButton(View button) {
+        keyboardWidth = button.getLayoutParams().width;
+        addView(button, 0);
+    }
+
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int wanted = dp((mechanical ? 292 : 244) + (full ? 0 : 66));
+        wanted += keyboardWidth;
         super.onMeasure(MeasureSpec.makeMeasureSpec(resolveSize(wanted, widthSpec),
                 MeasureSpec.EXACTLY), heightSpec);
     }

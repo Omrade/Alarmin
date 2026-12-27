@@ -6,4 +6,8 @@
     <string name="analog_colon" translatable="false">:</string>
     <string name="analog_hours">Clock face, hours</string>
     <string name="analog_minutes">Clock face, minutes</string>
+    <item type="id" name="manual_hour"/>
+    <item type="id" name="manual_minute"/>
+    <item type="id" name="manual_period"/>
+    <string name="alarm_type_time">Type a time</string>
 </resources>

@@ -12,6 +12,37 @@ public final class AlarmTimePicker extends TimePicker {
         super(context, attrs);
     }
 
+    private android.view.View face;
+    private int portraitHeight, portraitMargin;
+
+    void fitDial(android.view.View dial) {
+        if (dial.getLayoutParams() instanceof MarginLayoutParams lp && lp.height > 0) {
+            face = dial;
+            portraitHeight = lp.height;
+            portraitMargin = lp.topMargin;
+        }
+    }
+
+    @Override protected void onMeasure(int width, int height) {
+        if (face != null) {
+            var lp = (MarginLayoutParams)face.getLayoutParams();
+            var config = getResources().getConfiguration();
+            boolean wide = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+            // The platform uses fixed text insets. Below 200dp the inner 24h ring crowds its labels.
+            int room = Math.max(200, config.screenHeightDp - 130);
+            int dialHeight = wide ? Math.min(portraitHeight,
+                    com.omrade.alarmin.UiSettings.dp(getContext(), room)) : portraitHeight;
+            int margin = wide ? 0 : portraitMargin;
+            if (lp.height != dialHeight || lp.topMargin != margin) {
+                lp.height = dialHeight;
+                lp.topMargin = margin;
+                face.forceLayout();
+                ((android.view.View) face.getParent()).forceLayout();
+            }
+        }
+        super.onMeasure(width, height);
+    }
+
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         // The radial face is a descendant. A listener on TimePicker itself misses
         // its DOWN. Let Android choose the target, then protect the very first MOVE.

@@ -7,7 +7,7 @@ import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.util.Log;
 
-/** SystemUI tints the small glyph. The large icon retains the selected launcher's colours. */
+/** SystemUI owns the header. Supply only the required monochrome shell glyph. */
 public final class NotificationAppearance {
     private NotificationAppearance() {}
 
@@ -15,7 +15,6 @@ public final class NotificationAppearance {
         int accent = !UiSettings.expressive(context) ? 0xff478941 :
                 Build.VERSION.SDK_INT >= 31 ? context.getColor(android.R.color.system_accent1_600) : 0xff6750a4;
         return builder.setSmallIcon(UiSettings.smallIcon(context))
-                .setLargeIcon(Icon.createWithResource(context, UiSettings.launcherIcon(context)))
                 .setColor(accent);
     }
 
@@ -26,16 +25,24 @@ public final class NotificationAppearance {
             if (!manager.areNotificationsEnabled()) return;
             for (var entry : manager.getActiveNotifications()) {
                 Notification previous = entry.getNotification();
-                if (previous.getSmallIcon() == null || previous.icon == UiSettings.smallIcon(context)
-                        || (previous.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+                if (previous.getSmallIcon() == null || (previous.flags & Notification.FLAG_GROUP_SUMMARY) != 0)
+                    continue;
+                if (previous.icon == UiSettings.smallIcon(context) && previous.getLargeIcon() == null
+                        && previous.largeIcon == null) continue;
                 // The service owns the active alert and its full-screen intent for its whole lifetime.
                 if (previous.fullScreenIntent != null || (previous.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0)
                     continue;
-                var builder = Notification.Builder.recoverBuilder(context, previous);
-                manager.notify(entry.getTag(), entry.getId(), apply(context, builder).setOnlyAlertOnce(true).build());
+                try {
+                    // recoverBuilder keeps the previous picture, even when the small icon is unchanged.
+                    previous.largeIcon = null;
+                    var builder = Notification.Builder.recoverBuilder(context, previous).setLargeIcon((Icon) null);
+                    manager.notify(entry.getTag(), entry.getId(), apply(context, builder).setOnlyAlertOnce(true).build());
+                } catch (RuntimeException unavailable) {
+                    Log.w("Alarmin", "Cannot refresh a posted notification", unavailable);
+                }
             }
         } catch (RuntimeException unavailable) {
-            Log.w("Alarmin", "System did not refresh a posted notification", unavailable);
+            Log.w("Alarmin", "Cannot read posted notifications", unavailable);
         }
     }
 }

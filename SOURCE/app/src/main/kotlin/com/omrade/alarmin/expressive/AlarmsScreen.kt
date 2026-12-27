@@ -803,7 +803,7 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
         cancel = { composingRhythm = false },
         save = { draft = draft.copy(rhythm = it); composingRhythm = false })
     if (pickTime) AdaptiveTimeDialog(draft.minute, tr("Alarm time", "Время будильника"),
-        tr("Set time", "Выбрать время"), wheel = UiSettings.isWheelTime(context),
+        tr("Set time", "Выбрать время"), alarmActions = true, wheel = UiSettings.isWheelTime(context),
         dialStyle = UiSettings.dialStyle(context), onDismiss = { pickTime = false }) {
         draft = draft.copy(minute = it)
         pickTime = false

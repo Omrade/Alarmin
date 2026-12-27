@@ -1,4 +1,5 @@
 <resources>
     <string name="analog_hours">Циферблат, часы</string>
     <string name="analog_minutes">Циферблат, минуты</string>
+    <string name="alarm_type_time">Ввести время</string>
 </resources>

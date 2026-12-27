@@ -43,6 +43,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
     private TimePicker timePicker;
     private AlarmTimeWheels wheels;
     private AnalogAlarmPicker analog;
+    private ClassicTimeInput manual;
     private long startDateMillisUTC;
     private LinearLayout startDateLayout;
     private TextView startDateTextView;
@@ -113,10 +114,14 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             params.gravity = android.view.Gravity.CENTER_HORIZONTAL;
-            parent.addView(useWheels ? wheels : analog, position, params);
+            LinearLayout graphic = useWheels ? wheels : analog;
+            manual = new ClassicTimeInput(this, graphic, Misc.is24Hour(this));
+            parent.addView(graphic, position, params);
+            parent.addView(manual, position + 1);
             timePicker = null;
         } else {
             timePicker.setIs24HourView(Misc.is24Hour(this));
+            CompactTimeHeader.attach(timePicker);
         }
 
         // startdate
@@ -271,6 +276,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
             if (savedInstanceState.containsKey("pickerMinutes"))
                 setPickerMinutes(savedInstanceState.getInt("pickerMinutes"));
             if (analog != null) analog.selectMinutes(savedInstanceState.getBoolean("selectingMinutes"));
+            if (manual != null && savedInstanceState.getBoolean("manual")) manual.showInput(false);
             Bundle exact = savedInstanceState.getBundle("exact");
             if (exact != null) for (String id : exact.keySet()) exactValues.put(Integer.parseInt(id), exact.getInt(id));
             actionKind =
@@ -445,6 +451,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         for (int i = 0; i < exactValues.size(); i++) exact.putInt(String.valueOf(exactValues.keyAt(i)), exactValues.valueAt(i));
         outState.putBundle("exact", exact);
         outState.putInt("pickerMinutes", pickerMinutes());
+        if (manual != null) outState.putBoolean("manual", manual.getVisibility() == View.VISIBLE);
         if (analog != null) outState.putBoolean("selectingMinutes", analog.selectingMinutes());
         outState.putSerializable(AlarmInfo.ACTION_KIND, actionKind);
         outState.putLong(Columns.ID, alarmId);
@@ -776,6 +783,8 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
 
     @Override
     protected boolean save() {
+        if (manual != null && !manual.applyInput()) return false;
+        if (timePicker != null && !timePicker.validateInput()) return false;
         return validRhythm() && createInfo().saveEditor(this, actionKind, strength, ramp);
     }
 
