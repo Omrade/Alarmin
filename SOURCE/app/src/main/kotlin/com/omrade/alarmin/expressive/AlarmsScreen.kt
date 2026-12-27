@@ -58,6 +58,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LongState
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -136,7 +137,7 @@ private fun occurrenceLabel(context: Context, epoch: Long): String {
         DateFormat.getTimeFormat(context).format(instant)
 }
 
-private data class EditorRoute(val action: CustomInfo.ActionKind, val id: Long)
+internal data class EditorRoute(val action: CustomInfo.ActionKind, val id: Long)
 
 // The alarm may have rung, been snoozed, skipped or removed while the editor was open.
 private fun AlarmInfo.reloadForSave(context: Context, expectedId: Long): Boolean = runCatching {
@@ -163,20 +164,24 @@ private val alarmRouteSaver = Saver<EditorRoute?, Bundle>(
 )
 
 @Composable
+internal fun rememberAlarmRoute(external: AlarmInfo? = null) =
+    rememberSaveable(stateSaver = alarmRouteSaver) {
+        mutableStateOf(external?.let { EditorRoute(CustomInfo.ActionKind.ADD, 0) })
+    }
+
+@Composable
 internal fun AlarmsScreen(
     modifier: Modifier = Modifier,
     external: AlarmInfo? = null,
     completeCommand: () -> Unit = {},
+    editor: MutableState<EditorRoute?> = rememberAlarmRoute(external),
 ) {
     val context = LocalContext.current
-    var route by rememberSaveable(stateSaver = alarmRouteSaver) {
-        mutableStateOf(external?.let { EditorRoute(CustomInfo.ActionKind.ADD, 0) })
-    }
+    var route by editor
     fun closeEditor() {
         if (external != null) completeCommand() else route = null
     }
     val listState = rememberLazyListState()
-    var menu by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf<AlarmRow?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val messages = remember(context) { if (NotificationOptions.showMessage(context)) SnackbarHostState() else null }
@@ -309,42 +314,13 @@ internal fun AlarmsScreen(
             modifier = Modifier.fillMaxSize(),
             state = if (loadedRows == null) remember { LazyListState() } else listState,
             contentPadding = PaddingValues(start = density.listInset, end = density.listInset,
-                top = density.listTop, bottom = if (standard) 92.dp else density.listInset),
+                top = density.listTop, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(density.listGap),
         ) {
             if (showNearest && loadedRows != null) item(key = "next") {
                 NextAlarm(nearest, density, besideTime) {
                     if (nearest == null) add()
                     else route = EditorRoute(CustomInfo.ActionKind.EDIT, nearest.id)
-                }
-            }
-            item(key = "heading") {
-                Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 2.dp, top = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Alarms", "Будильники"), Modifier.weight(1f), style = if (standard || wide)
-                        MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
-                    if (!standard) {
-                        val action = tr("Add alarm", "Добавить будильник")
-                        ExtendedFloatingActionButton(onClick = add, expanded = besideTime,
-                            modifier = Modifier.semantics { contentDescription = action },
-                            icon = { Icon(painterResource(R.drawable.ex_symbol_add), null) },
-                            text = { Text(if (wide) action else tr("Add", "Добавить")) })
-                    }
-                    Box {
-                        IconButton(onClick = { menu = true }) {
-                            Icon(painterResource(R.drawable.ex_symbol_more), tr("Alarm actions", "Действия с будильниками"))
-                        }
-                        DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(tr("Edit alarm template", "Изменить шаблон")) }, onClick = {
-                                menu = false
-                                route = EditorRoute(CustomInfo.ActionKind.TEMPLATE, 0)
-                            })
-                            DropdownMenuItem(text = { Text(tr("Test an alarm", "Проверить сигнал")) }, onClick = {
-                                menu = false
-                                route = EditorRoute(CustomInfo.ActionKind.ADD, 0)
-                            })
-                        }
-                    }
                 }
             }
             if (rows.isEmpty()) item(key = "empty") {
@@ -366,10 +342,12 @@ internal fun AlarmsScreen(
                     onDelete = { delete = row })
             }
         }
-        if (standard) ExtendedFloatingActionButton(onClick = add,
+        val action = tr("Add alarm", "Добавить будильник")
+        val expanded = standard || besideTime
+        ExtendedFloatingActionButton(onClick = add, expanded = expanded,
             modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
-            icon = { Icon(painterResource(R.drawable.ex_symbol_add), null) },
-            text = { Text(tr("Add alarm", "Добавить будильник")) })
+            icon = { Icon(painterResource(R.drawable.ex_symbol_add), if (expanded) null else action) },
+            text = { Text(action) })
         if (messages != null) {
             LifecycleStartEffect(messages) {
                 onStopOrDispose { messageJob?.cancel() }
@@ -780,6 +758,24 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
                 }
             }
             item {
+                FilledTonalButton(onClick = {
+                    if (draft.vibration && draft.rhythm != original.rhythm) {
+                        draft.rhythm.problem()?.let { error = it; return@FilledTonalButton }
+                    }
+                    val preview = AlarmInfo.createFor(context, CustomInfo.ActionKind.ADD, 0)
+                    if (preview != null) {
+                        draft.write(preview)
+                        preview.setTesting(true)
+                        AlarmVibrationPattern.testOptions(draft.rhythm.strength, draft.rhythm.ramp)
+                        if (!AlarmAlertService.tryStartAlertExternal(context, preview))
+                            error = tr("Could not start the preview.", "Не удалось запустить пробный сигнал.")
+                    }
+                }) {
+                    Icon(painterResource(R.drawable.ex_symbol_play), null)
+                    Text(tr("Test alarm", "Проверить сигнал"), Modifier.padding(start = 8.dp))
+                }
+            }
+            item {
                 AlarmSection(tr("Vibration", "Вибрация")) {
                     AlarmSwitch(tr("Vibrate", "Вибрировать"), draft.vibration, readable) { draft = draft.copy(vibration = it) }
                     if (draft.vibration) {
@@ -806,25 +802,7 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
                     if (problem != null) error = problem else saveTemplate = true
                 }) { Text(tr("Save as template", "Сохранить как шаблон")) }
             }
-            item {
-                FilledTonalButton(onClick = {
-                    if (draft.vibration && draft.rhythm != original.rhythm) {
-                        draft.rhythm.problem()?.let { error = it; return@FilledTonalButton }
-                    }
-                    val preview = AlarmInfo.createFor(context, CustomInfo.ActionKind.ADD, 0)
-                    if (preview != null) {
-                        draft.write(preview)
-                        preview.setTesting(true)
-                        AlarmVibrationPattern.testOptions(draft.rhythm.strength, draft.rhythm.ramp)
-                        if (!AlarmAlertService.tryStartAlertExternal(context, preview))
-                            error = tr("Could not start the preview.", "Не удалось запустить пробный сигнал.")
-                    }
-                }) {
-                    Icon(painterResource(R.drawable.ex_symbol_play), null)
-                    Text(tr("Preview signal", "Пробный сигнал"), Modifier.padding(start = 8.dp))
-                }
-                Spacer(Modifier.height(20.dp))
-            }
+            item { Spacer(Modifier.height(20.dp)) }
         }
     }
     if (composingRhythm && readable) RhythmEditor(draft.rhythm,

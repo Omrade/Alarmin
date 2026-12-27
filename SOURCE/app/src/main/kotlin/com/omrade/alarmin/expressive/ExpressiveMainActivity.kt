@@ -4,6 +4,7 @@ import com.omrade.alarmin.R
 import com.omrade.alarmin.RouterActivity
 import com.omrade.alarmin.UiSettings
 import com.omrade.alarmin.alarms.AlarmInfo
+import com.omrade.alarmin.CustomInfo
 
 import android.Manifest
 import android.content.Intent
@@ -229,6 +230,7 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
     val workingDatabase = remember(activity, page) {
         activity?.let(DatabaseSnapshots::activeName).orEmpty()
     }
+    val alarmEditor = key(workingDatabase) { rememberAlarmRoute() }
     var menu by remember { mutableStateOf(false) }
     LaunchedEffect(requested, visibleTabs) {
         if (requested != null) {
@@ -260,6 +262,16 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
                                             onClick = { tab = option; menu = false },
                                         )
                                     }
+                                }
+                                if (tab == HomeTab.Alarms && alarmEditor.value == null) {
+                                    DropdownMenuItem(
+                                        text = { Text(tr("Edit alarm template", "Изменить шаблон")) },
+                                        leadingIcon = { Icon(painterResource(R.drawable.ex_symbol_alarm), null) },
+                                        onClick = {
+                                            menu = false
+                                            alarmEditor.value = EditorRoute(CustomInfo.ActionKind.TEMPLATE, 0)
+                                        },
+                                    )
                                 }
                                 Page.entries.forEach { option ->
                                     DropdownMenuItem(
@@ -311,7 +323,7 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
                                     // The same record ID can refer to a different item in another database.
                                     tabState.SaveableStateProvider("${tab.name}:$workingDatabase") {
                                         when (tab) {
-                                            HomeTab.Alarms -> AlarmsScreen(Modifier.weight(1f))
+                                            HomeTab.Alarms -> AlarmsScreen(Modifier.weight(1f), editor = alarmEditor)
                                             HomeTab.Tasks -> TasksScreen(Modifier.weight(1f))
                                             HomeTab.Events -> EventsScreen(Modifier.weight(1f))
                                         }
