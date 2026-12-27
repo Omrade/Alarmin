@@ -1,0 +1,402 @@
+package com.omrade.alarmin.qa;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.app.UiAutomation;
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Rect;
+import android.net.Uri;
+import android.os.Build;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.View;
+import android.view.WindowInsetsController;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/** Exercise the three actual Compose lists. Never grant permissions or click external windows. */
+public final class FabProbe {
+    private static final String APP = "com.omrade.alarmin";
+    private static final String ACTIVITY = APP + ".expressive.ExpressiveMainActivity";
+    private static final String LOG = "AlarminProbe";
+    private static final String[] SECTION = {"alarm", "task", "event"};
+    private static final String[] TAB = {"Будильники", "Задачи", "События"};
+    private static final String[] ADD = {"Добавить будильник", "Добавить задачу", "Добавить событие"};
+    private static final String[] EDITOR = {"Будильник", "Параметры задачи", "Новое событие"};
+    private static final String[] EMPTY = {"Добавьте первый будильник.", "Задач пока нет", "Событий пока нет"};
+    private static final String[][] TITLES = {
+            {"Подъём", "Завтрак", "Прогулка", "Поездка", "Перерыв", "Тренировка", "Чтение", "Отдых"},
+            {"Полить цветы", "Купить фрукты", "Разобрать книги", "Забрать заказ", "Позвонить в сервис",
+                    "Сдать книги", "Составить список", "Проверить почту"},
+            {"Экскурсия", "Выставка", "Концерт", "Спектакль", "Соревнования", "Урок музыки", "Поход", "Фестиваль"}
+    };
+    private final ProbeRunner runner;
+    private final Context app;
+    private final boolean full;
+    private final UiAutomation ui;
+    private final SharedPreferences appearance, theme, options;
+    private final List<String[]> inserted = new ArrayList<>();
+    private Rect work;
+    private float scale;
+
+    private FabProbe(Instrumentation runner, Context app, boolean full) throws Exception {
+        this.runner = (ProbeRunner) runner;
+        this.app = app;
+        this.full = full;
+        ui = runner.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        appearance = app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", Context.MODE_PRIVATE);
+        theme = app.getSharedPreferences("alarmin_expressive", Context.MODE_PRIVATE);
+        options = (SharedPreferences) Class.forName(APP + ".database.DatabaseSnapshots", true, app.getClassLoader())
+                .getMethod("notificationPreferences", Context.class).invoke(null, app);
+    }
+
+    private static void check(boolean ok, String msg) {
+        if (!ok) throw new AssertionError(msg);
+    }
+
+    private static Uri table(int page) {
+        return Uri.parse("content://" + APP + ".DatabaseProvider/"
+                + new String[]{"alarms", "tasks", "custom/events"}[page]);
+    }
+
+    private void empty() {
+        for (int page = 0; page < 3; page++) {
+            try (var c = app.getContentResolver().query(table(page), new String[]{"_id"}, "_id>0", null, null)) {
+                check(c != null && !c.moveToFirst(), "Expected an empty " + SECTION[page] + " list");
+            }
+        }
+    }
+
+    private void populate() {
+        for (int page = 0; page < 3; page++) for (int i = 0; i < TITLES[page].length; i++) {
+            String title = TITLES[page][i];
+            String stamp = "QA-Fab-" + UUID.randomUUID();
+            ContentValues row = new ContentValues();
+            if (page == 2) {
+                LocalDate date = LocalDate.now().plusDays(2 + 5L * i);
+                row.put("title", title);
+                row.put("event_key", stamp);
+                row.put("day", date.getDayOfMonth());
+                row.put("month", date.getMonthValue());
+                row.put("year", date.getYear());
+                row.put("yearly", 0);
+                row.put("reminder", 0);
+            } else {
+                row.put("name", title);
+                row.put("insert_datetime", stamp);
+                row.put("state_id", page == 0 ? 0 : 1);
+                if (page == 0) row.put("time_minutes", 435 + i * 95);
+                else row.put("notify_flag", 0);
+            }
+            long id = ContentUris.parseId(app.getContentResolver().insert(table(page), row));
+            inserted.add(new String[]{String.valueOf(page), String.valueOf(id), stamp, title});
+        }
+    }
+
+    private void cleanup() {
+        int deleted = 0;
+        for (String[] row : inserted) {
+            int page = Integer.parseInt(row[0]);
+            deleted += app.getContentResolver().delete(table(page),
+                    page == 2 ? "_id=? AND event_key=? AND title=? AND calendar_id=0"
+                            : "_id=? AND insert_datetime=? AND name=?", new String[]{row[1], row[2], row[3]});
+        }
+        check(deleted == inserted.size(), "Synthetic records missing or changed");
+        empty();
+    }
+
+    private static Runnable restore(SharedPreferences prefs, String... keys) {
+        var before = prefs.getAll();
+        return () -> {
+            var edit = prefs.edit();
+            for (String key : keys) {
+                Object value = before.get(key);
+                if (value == null) edit.remove(key);
+                else if (value instanceof Boolean b) edit.putBoolean(key, b);
+                else if (value instanceof Integer i) edit.putInt(key, i);
+                else edit.putString(key, (String) value);
+            }
+            check(edit.commit(), "Cannot restore preferences");
+        };
+    }
+
+    private static boolean ours(AccessibilityNodeInfo node) {
+        return node != null && APP.equals(String.valueOf(node.getPackageName()));
+    }
+
+    private static Rect bounds(AccessibilityNodeInfo node) {
+        Rect r = new Rect();
+        node.getBoundsInScreen(r);
+        return r;
+    }
+
+    private static void collect(AccessibilityNodeInfo node, List<AccessibilityNodeInfo> result, int depth) {
+        if (!ours(node) || depth > 36 || result.size() >= 400) return;
+        if (node.isVisibleToUser() && !bounds(node).isEmpty()) result.add(node);
+        for (int i = 0; i < node.getChildCount(); ++i) collect(node.getChild(i), result, depth + 1);
+    }
+
+    private List<AccessibilityNodeInfo> nodes() {
+        if (Build.VERSION.SDK_INT >= 34) ui.clearCache();
+        var root = ui.getRootInActiveWindow();
+        if (ours(root) && Build.VERSION.SDK_INT < 34) root.refresh();
+        List<AccessibilityNodeInfo> result = new ArrayList<>();
+        collect(root, result, 0);
+        return result;
+    }
+
+    private List<AccessibilityNodeInfo> await(String name, Predicate<List<AccessibilityNodeInfo>> match) {
+        long end = SystemClock.elapsedRealtime() + 7000;
+        do {
+            var all = nodes();
+            if (match.test(all)) return all;
+            SystemClock.sleep(115);
+        } while (SystemClock.elapsedRealtime() < end);
+        StringBuilder state = new StringBuilder();
+        for (var n : nodes()) {
+            if (n.getText() != null || n.getContentDescription() != null)
+                state.append(" [").append(n.getText()).append("/").append(n.getContentDescription())
+                        .append(" click=").append(n.isClickable()).append(" selected=").append(n.isSelected()).append("]");
+        }
+        throw new AssertionError("Missing or stale " + name + " " + state);
+    }
+
+    private static boolean label(AccessibilityNodeInfo n, String value) {
+        return value.equals(String.valueOf(n.getText())) || value.equals(String.valueOf(n.getContentDescription()));
+    }
+
+    private static boolean has(List<AccessibilityNodeInfo> nodes, String value) {
+        for (var n : nodes) if (label(n, value)) return true;
+        return false;
+    }
+
+    private static AccessibilityNodeInfo button(AccessibilityNodeInfo node) {
+        for (int i = 0; i < 7 && ours(node); ++i, node = node.getParent()) {
+            if (node.isVisibleToUser() && node.isEnabled() && (node.isClickable()
+                    || node.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK))) return node;
+        }
+        return null;
+    }
+
+    private static AccessibilityNodeInfo control(List<AccessibilityNodeInfo> nodes, String title) {
+        for (var n : nodes) if (label(n, title)) {
+            var b = button(n);
+            if (b != null) return b;
+        }
+        return null;
+    }
+
+    private static AccessibilityNodeInfo tab(List<AccessibilityNodeInfo> all, String title) {
+        for (var n : all) if (label(n, title)) {
+            for (int i = 0; i < 6 && ours(n); i++, n = n.getParent())
+                if (n.isVisibleToUser() && (n.isSelected() || n.isClickable())) return n;
+        }
+        return null;
+    }
+
+    private void act(AccessibilityNodeInfo node, int command) {
+        var root = ui.getRootInActiveWindow();
+        check(ours(root) && ours(node) && root.getWindowId() == node.getWindowId()
+                && node.isVisibleToUser() && node.isEnabled() && !node.isEditable() && node.performAction(command),
+                "App action failed " + command);
+    }
+
+    private void click(String title) {
+        var all = await(title, a -> control(a, title) != null);
+        act(control(all, title), AccessibilityNodeInfo.ACTION_CLICK);
+    }
+
+    private static String cards(List<AccessibilityNodeInfo> nodes, int page) {
+        StringBuilder found = new StringBuilder();
+        for (var n : nodes) for (String s : TITLES[page]) {
+            if (String.valueOf(n.getText()).contains(s) || String.valueOf(n.getContentDescription()).contains(s))
+                found.append(s).append(bounds(n).top);
+        }
+        return found.toString();
+    }
+
+    private Rect verify(List<AccessibilityNodeInfo> all, int page, boolean icon, boolean landscape) {
+        var actions = new HashSet<AccessibilityNodeInfo>();
+        boolean description = false;
+        for (var node : all) for (int i = 0; i < ADD.length; i++) if (label(node, ADD[i])) {
+            check(i == page, "Inactive FAB visible");
+            description |= ADD[i].equals(String.valueOf(node.getContentDescription()));
+            actions.add(button(node));
+        }
+        check(actions.size() == 1 && !actions.contains(null) && description, "Expected one labelled FAB");
+        var fab = actions.iterator().next();
+        Rect r = bounds(fab);
+        check(r.height() >= 46 * scale && (icon ? Math.abs(r.width() - r.height()) <= 3 * scale
+                : r.width() > r.height() * 1.6f), "Wrong FAB shape " + r);
+        Rect first = bounds(tab(all, TAB[0]));
+        Rect last = bounds(tab(all, TAB[2]));
+        boolean rail = Math.abs(first.centerY() - last.centerY()) > Math.abs(first.centerX() - last.centerX());
+        check(rail == landscape, "Unexpected navigation orientation");
+        int right = work.right - r.right;
+        int bottom = (rail ? work.bottom : first.top) - r.bottom;
+        check(work.contains(r) && right >= 0 && right <= 36 * scale && bottom >= 0 && bottom <= 42 * scale
+                && (!rail || r.left > first.right), "FAB outside lower right corner " + r
+                + " safe=" + work + " nav=" + first);
+        for (var n : all) {
+            if (n.equals(fab) || !n.isClickable() && !n.isScrollable()) continue;
+            Rect other = bounds(n);
+            // Compose reports a minimum 48dp target even for a card clipped at the
+            // scroll boundary. Scroll containers clip both drawing and hit testing.
+            // Their own complete rectangles are independently checked in this loop.
+            for (var parent = n.getParent(); ours(parent); parent = parent.getParent()) {
+                if (parent.isScrollable() && !other.intersect(bounds(parent))) {
+                    other.setEmpty();
+                    break;
+                }
+            }
+            if (Rect.intersects(r, other)) {
+                Log.i(LOG,"SHOW fab-bounds");
+                SystemClock.sleep(4200);
+                throw new AssertionError("FAB overlap " + SECTION[page] + " " + r + " with " + other
+                        + " class " + n.getClassName() + " label " + n.getText() + " parent=" + bounds(n.getParent()));
+            }
+        }
+        return r;
+    }
+
+    private void page(int index, int pass) {
+        boolean landscape = pass >= 2;
+        boolean icon = pass % 2 == 1;
+        if (index != 0) click(TAB[index]);
+        var all = await(ADD[index], a -> control(a, ADD[index]) != null && tab(a, TAB[0]) != null
+                && tab(a, TAB[2]) != null && (full ? !cards(a, index).isEmpty()
+                        || index == 2 && has(a, "Поиск события") : has(a, EMPTY[index])));
+        Rect position = verify(all, index, icon, landscape);
+        boolean capture = (full ? new int[]{3, 0, 1} : new int[]{0, 3, 2})[index] == pass;
+        if (capture) {
+            String style = icon ? "icon" : "label";
+            String orientation = landscape ? "landscape" : "portrait";
+            Log.i(LOG, "SHOW fab-" + SECTION[index] + "-" + style + "-" + orientation);
+            SystemClock.sleep(4500);
+        }
+        if (full) {
+            String before = cards(all, index);
+            var list = all.stream().filter(n -> n.isScrollable() && !n.isEditable()
+                    && n.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD))
+                    .max(java.util.Comparator.comparingInt(n -> bounds(n).height())).orElseThrow(
+                            () -> new AssertionError("Expected scrollable list " + SECTION[index]));
+            act(list, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            SystemClock.sleep(460);
+            var moved = await("scroll " + SECTION[index], a -> !cards(a, index).isEmpty()
+                    && !cards(a, index).equals(before) && control(a, ADD[index]) != null);
+            check(position.equals(verify(moved, index, icon, landscape)), "FAB moved with list");
+        }
+        if (capture) {
+            click(ADD[index]);
+            await(EDITOR[index], a -> has(a, EDITOR[index]) && has(a, "Сохранить") && !has(a, ADD[index]));
+            click(index == 0 ? "Назад" : "Отмена");
+            await("return to list", a -> control(a, ADD[index]) != null);
+        }
+        Log.i(LOG, "PASS fab " + SECTION[index] + " pass=" + pass + " rect=" + position);
+    }
+
+    private void window(Activity a, boolean dark) {
+        View decor = a.getWindow().getDecorView();
+        var bars = decor.getRootWindowInsets();
+        int[] xy = new int[2];
+        decor.getLocationOnScreen(xy);
+        work = new Rect(xy[0] + bars.getSystemWindowInsetLeft(), xy[1] + bars.getSystemWindowInsetTop(),
+                xy[0] + decor.getWidth() - bars.getSystemWindowInsetRight(),
+                xy[1] + decor.getHeight() - bars.getSystemWindowInsetBottom());
+        scale = a.getResources().getDisplayMetrics().density;
+        boolean lightBars = Build.VERSION.SDK_INT >= 30
+                ? (a.getWindow().getInsetsController().getSystemBarsAppearance()
+                        & WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS) != 0
+                : (decor.getSystemUiVisibility() & View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) != 0;
+        check(lightBars != dark, "Incorrect theme status bar");
+    }
+
+    private void pass(int pass) {
+        boolean landscape = pass >= 2;
+        boolean icon = pass % 2 == 1;
+        boolean dark = icon != full;
+        int density = (pass + (full ? 1 : 0)) % 3;
+        check(appearance.edit().putBoolean("add_icon_only", icon).commit()
+                && options.edit().putInt("interface_density", density).commit()
+                && theme.edit().putString("appearance_mode", dark ? "dark" : "light")
+                .putBoolean("wallpaper_colors", false).commit(), "Cannot prepare FAB preferences");
+        Log.i(LOG, "FAB pass=" + pass + " populated=" + full + " dark=" + dark
+                + " density=" + density + " icon=" + icon + " landscape=" + landscape);
+        int expected = landscape ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
+        runner.setQaOrientation(landscape ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        var monitor = runner.addMonitor(ACTIVITY, null, false);
+        try {
+            runner.startActivitySync(new Intent().setClassName(APP, ACTIVITY)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("tab", 0));
+            long end = SystemClock.elapsedRealtime() + 10000;
+            do {
+                Activity a = monitor.getLastActivity();
+                if (a != null && !a.isFinishing() && !a.isDestroyed() && a.hasWindowFocus()
+                        && a.getResources().getConfiguration().orientation == expected) {
+                    runner.waitForIdleSync();
+                    SystemClock.sleep(450);
+                    if (a != monitor.getLastActivity() || !a.hasWindowFocus()) continue;
+                    var checkWindow = new java.util.concurrent.FutureTask<Void>(() -> { window(a, dark); return null; });
+                    runner.runOnMainSync(checkWindow);
+                    try { checkWindow.get(); } catch (Exception e) { throw new AssertionError(e); }
+                    for (int i = 0; i < 3; i++) page(i, pass);
+                    return;
+                }
+                SystemClock.sleep(120);
+            } while (SystemClock.elapsedRealtime() < end);
+            throw new AssertionError("Orientation unavailable");
+        } finally {
+            var last = monitor.getLastActivity();
+            if (last != null && !last.isDestroyed()) runner.runOnMainSync(last::finish);
+            runner.removeMonitor(monitor);
+            runner.waitForIdleSync();
+        }
+    }
+
+    private String exercise() {
+        check(appearance.getBoolean("expressive", false), "Select Expressive");
+        for (String permission : new String[]{Manifest.permission.READ_CONTACTS,
+                Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR})
+            check(app.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED,
+                    "Use a local-only test installation");
+        empty();
+        Runnable layout = restore(appearance, "tasks", "events", "nearest", "add_icon_only");
+        Runnable colors = restore(theme, "appearance_mode", "wallpaper_colors");
+        Runnable spacing = restore(options, "interface_density");
+        try {
+            check(appearance.edit().putBoolean("tasks", true).putBoolean("events", true)
+                    .putBoolean("nearest", false).commit(), "Cannot enable sections");
+            if (full) populate();
+            for (int pass = 0; pass < 4; ++pass) pass(pass);
+        } finally {
+            runner.setQaOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            try { cleanup(); }
+            finally {
+                try { layout.run(); }
+                finally { try { colors.run(); } finally { spacing.run(); } }
+            }
+        }
+        return "PASS 12 FAB layouts populated=" + full + ", both styles/orientations/themes, three densities,"
+                + " three editors, accessibility labels, fixed geometry, cleanup";
+    }
+
+    public static String run(Instrumentation runner, Context app, boolean populated) throws Exception {
+        check(APP.equals(app.getPackageName()), "Expected Alarmin target context");
+        return new FabProbe(runner, app, populated).exercise();
+    }
+}

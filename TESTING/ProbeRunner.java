@@ -65,7 +65,7 @@ public final class ProbeRunner extends Instrumentation {
         if (current == modern) return;
         var ui = Class.forName(APP + ".UiSettings", true, app.getClassLoader());
         ActivityMonitor monitor = addMonitor(APP + (modern ? ".expressive.ExpressiveMainActivity" : ".MainActivity"), null, false);
-        if (!current) {
+        if (!current && !prefs().getBoolean("settings_advanced", false)) {
             a = screen("settings.SettingsActivity");
             tap(a,"choose_shell");
         }
@@ -196,8 +196,31 @@ public final class ProbeRunner extends Instrumentation {
     // The phone stays on the bench. Reapply the requested test orientation to
     // the replacement Activity after onStart reloads the user's sensor preference.
     private volatile int qaOrientation = -1;
+    private volatile Activity qaForeground;
+    @Override public void callActivityOnResume(Activity a) {
+        super.callActivityOnResume(a);
+        if (APP.equals(a.getPackageName())) qaForeground = a;
+    }
+    // Some API 28 accessibility sessions keep the closed selection dialog as
+    // the active window. Re-announce only our own focused host in the QA process.
+    void announceHost(android.app.UiAutomation ui) {
+        if (android.os.Build.VERSION.SDK_INT >= 34) return;
+        ui.setServiceInfo(ui.getServiceInfo());
+        runOnMainSync(() -> {
+            Activity a = qaForeground;
+            if (a != null && !a.isDestroyed() && a.hasWindowFocus())
+                a.getWindow().getDecorView().sendAccessibilityEvent(
+                    android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+        });
+    }
+    void setQaOrientation(int value) { qaOrientation = value; }
     @Override public void callActivityOnStart(Activity a) {
         super.callActivityOnStart(a);
+        String action = args.getString("test","");
+        if (APP.equals(a.getPackageName()) && (action.equals("modes") || action.startsWith("simple")
+                || action.startsWith("fab") || action.equals("dial"))) {
+            a.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         if(qaOrientation>=0 && APP.equals(a.getPackageName())) a.setRequestedOrientation(qaOrientation);
     }
 
@@ -527,6 +550,19 @@ public final class ProbeRunner extends Instrumentation {
         try {
             check(APP.equals(app.getPackageName()), "Target mismatch");
             switch (test) {
+            case "fabFull": case "fabEmpty":
+                result.putString("details", FabProbe.run(this, app, test.equals("fabFull"))); break;
+            case "isolate": case "restore": case "verifyRestore": case "saveModes": case "checkModes": case "resetModes":
+                result.putString("details", UpgradeProbe.session(app, test)); break;
+            case "persisted": case "persistedShots":
+                result.putString("details", ModeProbe.persisted(this, app, test.equals("persistedShots"))); break;
+            case "modes": result.putString("details", ModeProbe.run(this, app)); break;
+            case "simpleClassic": case "simpleModern":
+                result.putString("details", SimpleProbe.run(this, app, test.equals("simpleModern"))); break;
+            case "counts": result.putString("details", UpgradeProbe.counts(app)); break;
+            case "dial": result.putString("details", DialProbe.run(this, app)); break;
+            case "beforeUpgrade": case "afterUpgrade":
+                result.putString("details", UpgradeProbe.run(app, test.equals("beforeUpgrade"))); break;
             case "empty": case "populated": layouts(test.equals("populated")); break;
             case "aboutClassic": case "aboutModern":
                 result.putString("details", AboutProbe.run(this, app, test.equals("aboutModern"), value -> qaOrientation = value));

@@ -355,6 +355,16 @@ public final class AlarmProbe {
         } else {
             waitFor("One-shot not disabled by auto-stop", 9000, () -> state(last)[0] == 0);
             Log.i(TAG, "PASS sequential one-shot and auto-stop");
+            waitFor("Snoozed signal did not ring again", 68000, () -> main(() -> live(one, true) != null));
+            check(System.currentTimeMillis() >= snoozed[1] - 1000, "Early repeat");
+            main(() -> {
+                Object current = live(one, true);
+                check(current != null && (Boolean)ring.getMethod("dismiss", Context.class, item)
+                        .invoke(null, target, current), "Dismiss after snooze failed");
+                return null;
+            });
+            waitFor("Snoozed one-shot still active", 3000, () -> state(one)[0] == 0);
+            Log.i(TAG, "PASS second live signal after one-minute snooze and final dismiss");
         }
     }
 

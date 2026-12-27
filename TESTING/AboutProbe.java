@@ -19,7 +19,8 @@ public final class AboutProbe {
     private static final String APP = "com.omrade.alarmin";
     private static final String[][] ROWS = {
         {"Разработчик форка", "Område", "https://github.com/Omrade"},
-        {"Разработчик оригинального приложения", "Андрей (Sikambr)", "https://github.com/Sikambr"}
+        {"Разработчик оригинального приложения Alarmius", "Андрей (Sikambr)", "https://github.com/Sikambr"},
+        {"4PDA", "Профиль Område", "https://4pda.to/forum/index.php?showuser=8353053"}
     };
     private final Instrumentation runner;
     private final UiAutomation ui;
@@ -172,9 +173,19 @@ public final class AboutProbe {
             runner.runOnMainSync(() -> first.setRequestedOrientation(0));
             oriented(monitor, 2);
             for (String[] row : ROWS) probe.await(row[0], row[1]);
+            // A partially visible final row is actionable. For the landscape capture
+            // also show its supporting text and the end of the scrollable page.
+            var nodes = new ArrayList<AccessibilityNodeInfo>();
+            walk(probe.ui.getRootInActiveWindow(), nodes, 0);
+            for (var n : nodes) {
+                if (n.isScrollable() && probe.act(n, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+                    SystemClock.sleep(650);
+                    break;
+                }
+            }
             Log.i("AlarminProbe", "SHOW " + shell + " landscape");
             SystemClock.sleep(4000);
-            return "PASS " + shell + " About, both title/name pairs, two exact blocked HTTPS VIEW intents, rotation";
+            return "PASS " + shell + " About, three title/name pairs, three exact blocked HTTPS VIEW intents, rotation";
         } finally {
             orientation.accept(-1);
             Activity active = monitor.getLastActivity();
