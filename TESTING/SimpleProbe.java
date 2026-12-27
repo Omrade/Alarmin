@@ -69,9 +69,9 @@ public final class SimpleProbe {
         File folder = new File(path).getCanonicalFile();
         File db = new File(folder, "alarmin.db");
         require(config.getBoolean("custom_enabled", false)
-                && path.equals(app.getSharedPreferences("qa_alpha_2_update_work", 0).getString("path", null))
+                && path.equals(app.getSharedPreferences("qa_alpha_3_update_work", 0).getString("path", null))
                 && app.getFilesDir().getCanonicalFile().equals(folder.getParentFile())
-                && folder.getName().matches("alarmin-qa2-[A-Za-z0-9-]+")
+                && folder.getName().matches("alarmin-qa3-[A-Za-z0-9-]+")
                 && db.isFile() && db.getCanonicalFile().equals(db), "Isolated QA database required");
         if (home != null) {
             String actual = (String) snapshots.getMethod("activeName", Activity.class).invoke(null, home);
@@ -259,9 +259,14 @@ public final class SimpleProbe {
                 click("Дополнительно");
                 click("Настройки");
             } else settings = start("settings.SettingsActivity");
-            find("Простой", false, false);
             find(ROWS[0], true, true);
             find(ROWS[1], true, true);
+            boolean wheel = appearance.getBoolean("wheel_time", false);
+            click("Способ выбора времени");
+            click(wheel ? "Циферблат" : "Колесо");
+            await(() -> appearance.getBoolean("wheel_time", false) != wheel, "Time picker not persisted");
+            SystemClock.sleep(650);
+            require(expected.equals(row()), "Time picker changed alarm template");
             selectTone();
             expected.put("sound_flag", "1");
             expected.put("sound_source_id", "1");
@@ -282,7 +287,7 @@ public final class SimpleProbe {
             require(expected.equals(row()), "Unexpected template change");
             checkDraft();
             return "PASS simple " + (modern ? "Expressive" : "Classic")
-                    + " 8 rows, blocked tone, vibration, snooze, notification, tasks, events, "
+                    + " 9 rows, time picker, blocked tone, vibration, snooze, notification, tasks, events, "
                     + "template columns and ADD draft, scrolls=" + scrolls + ", restored";
         } finally {
             runner.runOnMainSync(() -> {
@@ -298,7 +303,7 @@ public final class SimpleProbe {
                     noAlarms();
                 }
             } finally {
-                try { restore(appearance, beforeUi, "tasks", "events"); }
+                try { restore(appearance, beforeUi, "tasks", "events", "wheel_time"); }
                 finally { restore(notifications, beforeNotices, NOTICE); }
             }
         }

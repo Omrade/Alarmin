@@ -234,7 +234,10 @@ public final class SectionsProbe {
             for (var item : current) {
                 if (item.isVisibleToUser() && item.isEnabled() && predicate.test(item)) return item;
             }
-            if (scroll && ++scans % 4 == 0) {
+            ++scans;
+            if (Build.VERSION.SDK_INT < 34 && scans % 5 == 0 && runner instanceof ProbeRunner probe)
+                probe.announceHost(ui);
+            if (scroll && scans % 4 == 0) {
                 for (var item : current) {
                     if (item.isScrollable() && !item.isEditable()
                             && act(item, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)) {
@@ -319,7 +322,10 @@ public final class SectionsProbe {
                     ? ".expressive.ExpressiveMainActivity" : ".MainActivity"))
                     .putExtra("tab", events ? 2 : 1).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             check(home != null && APP.equals(home.getPackageName()), "Wrong test activity");
-            if (modern) ui = runner.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+            if (modern) {
+                ui = runner.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+                runner.waitForIdleSync();
+            }
             if (modern) modernSave(null, first); else classicSave(null, first);
             String key = verify(first);
             Log.i(LOG, "PASS create local " + section + " without reminder");

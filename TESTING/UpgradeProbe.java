@@ -1,6 +1,5 @@
 package com.omrade.alarmin.qa;
 
-import android.content.ContentValues;
 import android.content.Context;
 import android.net.Uri;
 import java.nio.charset.StandardCharsets;
@@ -8,16 +7,20 @@ import java.security.MessageDigest;
 import java.util.TreeMap;
 import java.util.UUID;
 
-/** Compare in place. Only digests and the synthetic record ID cross the APK update. */
+/** Compare in place. Only the digest and first install time cross the APK update. */
 final class UpgradeProbe {
     private static final String APP = "com.omrade.alarmin";
     private static final String PREFIX = "content://" + APP + ".DatabaseProvider/";
-    private static final String STORE = "qa_alpha_2_update";
+    private static final String STORE = "qa_alpha_3_update";
     private static final Uri ALARMS = Uri.parse(PREFIX + "alarms");
 
     private static void require(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
 
     private static String snapshot(Context app) throws Exception {
+        return snapshot(app,false);
+    }
+
+    private static String snapshot(Context app, boolean includeNonce) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         for (String path : new String[]{"settings","alarms","tasks","custom/events"}) {
             try (var rows = app.getContentResolver().query(Uri.parse(PREFIX + path), null, null, null, "_id")) {
@@ -34,8 +37,12 @@ final class UpgradeProbe {
         var ui = app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", 0);
         var options = (android.content.SharedPreferences)Class.forName(APP + ".database.DatabaseSnapshots", true,
                 app.getClassLoader()).getMethod("notificationPreferences", Context.class).invoke(null, app);
-        for (var prefs : new android.content.SharedPreferences[]{ui, options})
-            digest.update(new TreeMap<>(prefs.getAll()).toString().getBytes(StandardCharsets.UTF_8));
+        for (var prefs : new android.content.SharedPreferences[]{ui, options}) {
+            var values = new TreeMap<>(prefs.getAll());
+            // showUpcoming issues a fresh one-use dismissal key on every publication.
+            if (prefs==options && !includeNonce) values.remove("upcoming_key");
+            digest.update(values.toString().getBytes(StandardCharsets.UTF_8));
+        }
         return android.util.Base64.encodeToString(digest.digest(), android.util.Base64.NO_WRAP);
     }
 
@@ -52,65 +59,79 @@ final class UpgradeProbe {
             s.append("active=").append(active.getCount());
         }
         var ui = app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", 0);
-        for (String key : new String[]{"expressive","tasks","events","nearest","settings_advanced","add_icon_only"})
+        for (String key : new String[]{"expressive","tasks","events","nearest","settings_advanced","add_icon_only","wheel_time"})
             s.append(" ").append(key).append("=").append(ui.getBoolean(key,false));
         return s.toString();
     }
 
     // Exercise the product's separate working-database support. Never replace or truncate a database.
-    // Requires a new instrumentation process for each transition and no pending user alarms.
+    // Requires a new instrumentation process for each transition and a clear test window.
     static String session(Context app, String test) throws Exception {
         var config = app.getSharedPreferences("database", 0);
         var ui = app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", 0);
         String session = STORE + "_work";
         var saved = app.getSharedPreferences(session, 0);
-        String[] keys = {"tasks","events","nearest","settings_advanced","add_icon_only"};
+        String[] keys = {"tasks","events","nearest","settings_advanced","add_icon_only","wheel_time"};
+        String[] styles = {"classic_dial_style","classic_wheel_style","expressive_dial_style","expressive_wheel_style"};
         String path = saved.getString("path", "");
         if (test.equals("isolate")) {
             require(path.isEmpty() && !config.getBoolean("custom_enabled",false), "Existing work area");
             require(ui.getBoolean("expressive",false), "Expected initial Expressive");
-            try (var cursor = app.getContentResolver().query(ALARMS,new String[]{"_id"},
-                    "_id>0 AND state_id>0",null,null)) {
-                require(cursor != null && !cursor.moveToFirst(), "Active alarms");
+            checkWindow(app,ALARMS,"next_millis","_id>0 AND state_id>0");
+            checkWindow(app,Uri.parse(PREFIX+"tasks"),"notify_next_millis",
+                    "_id>0 AND state_id>0 AND notify_flag=1 AND notify_next_millis>0");
+            for (var row : app.getSystemService(android.app.NotificationManager.class).getActiveNotifications()) {
+                require(row.getId()==10 && "alarmin_alarm_status".equals(row.getNotification().getChannelId()),
+                        "User notifications already visible");
             }
-            var directory = java.nio.file.Files.createTempDirectory(app.getFilesDir().toPath(),"alarmin-qa2-");
+            var directory = java.nio.file.Files.createTempDirectory(app.getFilesDir().toPath(),"alarmin-qa3-");
             path = directory.toString();
             java.nio.file.Files.createFile(directory.resolve("alarmin.db"));
             var store = saved.edit().putString("path", path).putString("digest", snapshot(app));
             for (String key : keys) if (ui.contains(key)) store.putBoolean(key,ui.getBoolean(key,false));
+            for (String key : styles) if (ui.contains(key)) store.putInt(key,ui.getInt(key,0));
             if (config.contains("custom_enabled")) store.putBoolean("custom_enabled",false);
             if (config.contains("custom_folder")) store.putString("custom_folder",config.getString("custom_folder", ""));
             require(store.commit(), "Cannot save state");
             var edit = ui.edit();
             for (String key : keys) edit.remove(key);
+            for (String key : styles) edit.remove(key);
             require(edit.commit() && config.edit().putString("custom_folder",path).putBoolean("custom_enabled",true)
                     .commit(), "Select QA work area");
             return "PASS prepared independent working database for next process";
         }
         var dir = new java.io.File(path);
         require(!path.isEmpty() && dir.getParentFile().getCanonicalFile().equals(app.getFilesDir().getCanonicalFile())
-                && dir.getName().matches("alarmin-qa2-[A-Za-z0-9-]+"), "QA path");
+                && dir.getName().matches("alarmin-qa3-[A-Za-z0-9-]+"), "QA path");
         if (test.equals("verifyRestore")) {
-            require(!config.getBoolean("custom_enabled",false) && snapshot(app).equals(saved.getString("digest","")),
+            require(!config.getBoolean("custom_enabled",false), "Original database required");
+            restoreRegistration(app);
+            require(snapshot(app).equals(saved.getString("digest","")),
                     "Original database/settings mismatch");
             var db = new java.io.File(dir, "alarmin.db");
             require(android.database.sqlite.SQLiteDatabase.deleteDatabase(db) && dir.delete(),"Remove QA database");
             app.deleteSharedPreferences("alarm_notifications_" + UUID.nameUUIDFromBytes(path.getBytes(StandardCharsets.UTF_8)));
             require(app.deleteSharedPreferences(session),"Remove QA marker");
-            return "PASS original records and preferences unchanged, QA work area removed";
+            return "PASS registration verified, original records and preferences unchanged, QA work area removed";
         }
         require(config.getBoolean("custom_enabled",false) && path.equals(config.getString("custom_folder","")), "Wrong DB");
         if (test.equals("saveModes") || test.equals("resetModes")) {
             boolean on = test.equals("saveModes");
-            require(ui.edit().putBoolean("settings_advanced", on).putBoolean("add_icon_only",on).commit(),"Save modes");
+            require(ui.edit().putInt(styles[0],on?2:0).putInt(styles[1],on?1:0)
+                    .putInt(styles[2],on?1:0).putInt(styles[3],0)
+                    .putBoolean("settings_advanced", on).putBoolean("add_icon_only",on).putBoolean("wheel_time",on).commit(),"Save modes");
             var options = (android.content.SharedPreferences)Class.forName(APP + ".database.DatabaseSnapshots", true,
                     app.getClassLoader()).getMethod("notificationPreferences", Context.class).invoke(null, app);
-            require(options.edit().putBoolean("alarm_auto_new",on).putBoolean("alarm_auto_edit",on).commit(),"Save activation");
+            require(options.edit().putBoolean("alarm_time_message",on).putInt("alarm_notice_lead",0)
+                    .putInt("alarm_notice_after",-1).putBoolean("alarm_auto_new",on).putBoolean("alarm_auto_edit",on).commit(),"Save activation");
             return "PASS test settings set " + on;
         }
         if (test.equals("checkModes")) {
-            require(ui.getBoolean("settings_advanced",false) && ui.getBoolean("add_icon_only",false), "Modes lost");
-            return "PASS advanced + compact FAB persisted, shell=" + (ui.getBoolean("expressive",false)?"Expressive":"Classic");
+            require(ui.getBoolean("settings_advanced",false) && ui.getBoolean("add_icon_only",false)
+                    && ui.getBoolean("wheel_time",false), "Modes lost");
+            require(ui.getInt(styles[0],-1)==2 && ui.getInt(styles[1],-1)==1 &&
+                    ui.getInt(styles[2],-1)==1 && ui.getInt(styles[3],-1)==0, "Styles lost");
+            return "PASS advanced + both style pairs + wheel + compact FAB persisted, shell=" + (ui.getBoolean("expressive",false)?"Expressive":"Classic");
         }
         require(test.equals("restore") && ui.getBoolean("expressive",false), "Return to Expressive before restoring");
         for (String table : new String[]{"alarms","tasks","custom/events"}) {
@@ -122,6 +143,10 @@ final class UpgradeProbe {
             if (saved.contains(key)) edit.putBoolean(key,saved.getBoolean(key,false));
             else edit.remove(key);
         }
+        for (String key : styles) {
+            if (saved.contains(key)) edit.putInt(key,saved.getInt(key,0));
+            else edit.remove(key);
+        }
         var restore = config.edit().remove("custom_enabled").remove("custom_folder");
         if (saved.contains("custom_enabled")) restore.putBoolean("custom_enabled",false);
         if (saved.contains("custom_folder")) restore.putString("custom_folder",saved.getString("custom_folder",""));
@@ -129,38 +154,65 @@ final class UpgradeProbe {
         return "PASS selected original working database for next process";
     }
 
+    // If an older probe captured the per-publication identifier, retain its result separately.
+    // Reproduce the change on the same APK before running an independent install comparison.
+    static String comparePublication(Context app) throws Exception {
+        var info = app.getPackageManager().getPackageInfo(APP, 0);
+        var state=app.getSharedPreferences(STORE,0);
+        require(info.versionName.equals("1.0.0-alpha.3") &&
+                info.firstInstallTime==state.getLong("installed",0),"Install identity");
+        String raw=snapshot(app,true), stable=snapshot(app);
+        boolean hasKey=!raw.equals(stable);
+        boolean originalMatched=raw.equals(state.getString("before",""));
+        require(!app.getSharedPreferences("database",0).getBoolean("custom_enabled",false),"Original DB");
+        restoreRegistration(app);
+        boolean changed=!raw.equals(snapshot(app,true));
+        require(stable.equals(snapshot(app)),"Stable data changed during refresh");
+        require(state.edit().putString("repeat", stable).commit(),"Repeat marker");
+        return "install identity preserved, previous raw digest matched="+originalMatched
+                +", has notification nonce="+hasKey+", raw changed on refresh="+changed
+                +", identical rows and preferences excluding nonce before/after refresh";
+    }
+
     static String run(Context app, boolean before) throws Exception {
         var info = app.getPackageManager().getPackageInfo(APP, 0);
-        require(info.versionName.equals("1.0.0-alpha." + (before ? 1 : 2)), "Version");
-        var state = app.getSharedPreferences(STORE, 0);
-        var cr = app.getContentResolver();
-        String marker = state.getString("marker", "");
+        require(info.versionName.equals("1.0.0-alpha." + (before ? 2 : 3)), "Version");
+        var state=app.getSharedPreferences(STORE,0);
         if (before) {
-            require(marker.isEmpty(), "Snapshot already present");
-            String original = snapshot(app);
-            marker = "AlarminUpgrade-" + UUID.randomUUID();
-            ContentValues v = new ContentValues();
-            v.put("name", marker);
-            v.put("state_id", 0);
-            v.put("snooze_minutes", 15);
-            v.put("volume_percent", 43);
-            long id = android.content.ContentUris.parseId(cr.insert(ALARMS, v));
-            try {
-                require(id > 0 && state.edit().putString("marker",marker).putLong("id",id)
-                        .putLong("installed",info.firstInstallTime).putString("before",original)
-                        .putString("withRow",snapshot(app)).commit(),"Snapshot");
-            } catch (Throwable ex) {
-                cr.delete(ALARMS, "_id=? AND name=?", new String[]{Long.toString(id),marker});
-                throw ex;
-            }
-            return "PASS alpha.1 snapshot and isolated disabled QA alarm";
+            require(state.getAll().isEmpty(), "Snapshot already present");
+            require(state.edit().putLong("installed",info.firstInstallTime)
+                    .putString("before",snapshot(app)).commit(),"Snapshot");
+            return "PASS alpha.2 digest without inserting data";
         }
-        require(marker.startsWith("AlarminUpgrade-") && state.getLong("installed",0) == info.firstInstallTime, "Install identity");
-        require(snapshot(app).equals(state.getString("withRow","")), "Data changed after update");
-        require(cr.delete(ALARMS, "_id=? AND name=? AND state_id=0",
-                new String[]{Long.toString(state.getLong("id",-1)), marker}) == 1, "QA cleanup");
-        require(snapshot(app).equals(state.getString("before","")), "Original data mismatch");
+        require(state.getLong("installed",0)==info.firstInstallTime, "Install identity");
+        boolean repeat=state.contains("repeat");
+        require(snapshot(app).equals(state.getString(repeat?"repeat":"before","")), "Data mismatch");
         require(app.deleteSharedPreferences(STORE), "Snapshot cleanup");
-        return "PASS in-place alpha.1 -> alpha.2, install time, prefs, settings, alarms, tasks, events, removed QA only";
+        return "PASS " + (repeat?"alpha.3 repeat install":"in-place alpha.2 -> alpha.3") + ", install time, prefs, settings, alarms, tasks, events";
+    }
+
+    private static void checkWindow(Context app, Uri uri, String field, String where) {
+        try (var c=app.getContentResolver().query(uri,new String[]{field},where,null,null)) {
+            require(c!=null,"Missing deadline check");
+            while(c.moveToNext()) require(c.getLong(0)>System.currentTimeMillis()+8*3600000L,
+                    "Refuse to select a temporary database near a user deadline");
+        }
+    }
+
+    private static void restoreRegistration(Context app) throws Exception {
+        Class.forName(APP+".alarms.AlarmReceiver",true,app.getClassLoader())
+                .getMethod("updateAll",Context.class,String.class).invoke(null,app,"Return to original database");
+        Class.forName(APP+".tasks.TaskReceiver",true,app.getClassLoader())
+                .getMethod("updateAll",Context.class).invoke(null,app);
+        try (var c=app.getContentResolver().query(ALARMS,new String[]{"next_millis"},
+                "_id>0 AND state_id>0",null,"next_millis")) {
+            require(c!=null,"Pending rows missing");
+            if (c.moveToFirst()) {
+                var clock=app.getSystemService(android.app.AlarmManager.class).getNextAlarmClock();
+                require(clock!=null && clock.getTriggerTime()==c.getLong(0)
+                        && clock.getShowIntent()!=null && APP.equals(clock.getShowIntent().getCreatorPackage()),
+                        "Confirm original registration in AlarmManager");
+            }
+        }
     }
 }

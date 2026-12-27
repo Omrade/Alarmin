@@ -19,8 +19,9 @@ public final class AboutProbe {
     private static final String APP = "com.omrade.alarmin";
     private static final String[][] ROWS = {
         {"Разработчик форка", "Område", "https://github.com/Omrade"},
-        {"Разработчик оригинального приложения Alarmius", "Андрей (Sikambr)", "https://github.com/Sikambr"},
-        {"4PDA", "Профиль Område", "https://4pda.to/forum/index.php?showuser=8353053"}
+        {null, "GitHub", "https://github.com/Omrade"},
+        {null, "4PDA", "https://4pda.to/forum/index.php?showuser=8353053"},
+        {"Разработчик оригинального приложения Alarmius", "Андрей (Sikambr)", "https://github.com/Sikambr"}
     };
     private final Instrumentation runner;
     private final UiAutomation ui;
@@ -79,9 +80,9 @@ public final class AboutProbe {
             if (Build.VERSION.SDK_INT >= 34) ui.clearCache();
             List<AccessibilityNodeInfo> nodes = new ArrayList<>();
             walk(ui.getRootInActiveWindow(), nodes, 0);
-            var heading = control(nodes, title);
-            var value = name == null ? heading : control(nodes, name);
-            if (heading != null && heading.equals(value)) return heading;
+            var value = control(nodes, name);
+            if (value != null && (title == null || nodes.stream().anyMatch(n -> exact(n.getText(), title))))
+                return value;
             if (++attempts % 4 == 0) {
                 for (var node : nodes) {
                     if (node.isScrollable() && act(node, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
@@ -92,7 +93,28 @@ public final class AboutProbe {
             }
             SystemClock.sleep(130);
         } while (SystemClock.elapsedRealtime() < end);
-        throw new AssertionError("Missing or non-shared clickable row " + title);
+        throw new AssertionError("Missing credit or link " + title + " / " + name);
+    }
+
+    private void verifyLayout(boolean modern) {
+        var nodes = new ArrayList<AccessibilityNodeInfo>();
+        walk(ui.getRootInActiveWindow(), nodes, 0);
+        for (var n : nodes) {
+            String text = String.valueOf(n.getText());
+            check(!text.contains("Профиль"), "Redundant profile label");
+            if (modern) check(!exact(text, "Назад"), "Unexpected textual Back");
+        }
+        var previous = new android.graphics.Rect();
+        for (String label : new String[]{"Område", "GitHub", "4PDA"}) {
+            var n = control(nodes, label);
+            check(n != null, "Missing " + label);
+            var rect = new android.graphics.Rect();
+            n.getBoundsInScreen(rect);
+            check(!rect.isEmpty() && (previous.isEmpty()
+                    || rect.left >= previous.right && Math.abs(rect.centerY() - previous.centerY()) <= 3),
+                    "Expected three independent inline links " + label + " " + rect);
+            previous = rect;
+        }
     }
 
     private void click(AccessibilityNodeInfo node) {
@@ -163,16 +185,19 @@ public final class AboutProbe {
             runner.startActivitySync(new Intent().setClassName(APP, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             Activity first = oriented(monitor, 1);
             if (modern) {
-                probe.click(probe.await("Дополнительно", null));
-                probe.click(probe.await("Об Alarmin", null));
+                probe.click(probe.await(null, "Дополнительно"));
+                probe.click(probe.await(null, "Об Alarmin"));
             }
+            probe.await(ROWS[0][0], ROWS[0][1]);
+            SystemClock.sleep(500);
+            probe.verifyLayout(modern);
             probe.verifyLinks();
-            Log.i("AlarminProbe", "SHOW " + shell + " portrait");
-            SystemClock.sleep(4000);
+            String prefix = modern ? "about-expressive-" : "about-classic-";
+            Shots.show(prefix + "portrait");
             orientation.accept(0);
             runner.runOnMainSync(() -> first.setRequestedOrientation(0));
             oriented(monitor, 2);
-            for (String[] row : ROWS) probe.await(row[0], row[1]);
+            for (String[] row : ROWS) probe.await(null, row[1]);
             // A partially visible final row is actionable. For the landscape capture
             // also show its supporting text and the end of the scrollable page.
             var nodes = new ArrayList<AccessibilityNodeInfo>();
@@ -183,9 +208,13 @@ public final class AboutProbe {
                     break;
                 }
             }
-            Log.i("AlarminProbe", "SHOW " + shell + " landscape");
-            SystemClock.sleep(4000);
-            return "PASS " + shell + " About, three title/name pairs, three exact blocked HTTPS VIEW intents, rotation";
+            Shots.show(prefix + "landscape");
+            if (modern) {
+                check(ours(probe.ui.getRootInActiveWindow()), "Expected About window");
+                runner.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+                probe.await(null, "Дополнительно");
+            }
+            return "PASS " + shell + " About, two role labels, inline links, four exact blocked HTTPS VIEW intents, rotation";
         } finally {
             orientation.accept(-1);
             Activity active = monitor.getLastActivity();

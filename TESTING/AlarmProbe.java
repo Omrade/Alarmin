@@ -1,5 +1,6 @@
 package com.omrade.alarmin;
 
+import com.omrade.alarmin.qa.Shots;
 import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationManager;
@@ -33,7 +34,7 @@ public final class AlarmProbe {
     private static final Uri ROWS = Uri.parse("content://" + APP + ".DatabaseProvider/alarms");
     private static final String[] OPTIONS = {"alarm_time_message", "alarm_skip_upcoming",
             "alarm_notice_lead", "alarm_notice_after", "notice_end_wall", "notice_end_tick", "notice_end_boot", "alarm_swipe_to_stop", "alarm_auto_new", "alarm_auto_edit"};
-    private final String label = "QA Alarmin " + UUID.randomUUID();
+    private final String label = "Alarmin · QA " + UUID.randomUUID().toString().substring(0,8);
     private final List<Long> ids = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Context target;
@@ -148,6 +149,7 @@ public final class AlarmProbe {
                 "Upcoming controls missing");
         check(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
                 && n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN), "Countdown missing");
+        Shots.icon(target, n, "upcoming");
         PendingIntent skip = n.actions[0].actionIntent;
         skip.send();
         waitFor("Skip did not disable one-shot", 4000, () -> state(first)[0] == 0);
@@ -220,7 +222,7 @@ public final class AlarmProbe {
         Object player = field(service.getClass(), service, "soundPlayer");
         var playing = player == null ? null : (android.media.MediaPlayer)field(player.getClass(), player, "playing");
         var motor = (android.os.Vibrator)field(service.getClass(), service, "vibrator");
-        Log.i(TAG, "System playback=" + (playing != null && playing.isPlaying())
+        Shots.report("System playback=" + (playing != null && playing.isPlaying())
             + ", vibratorRequested=" + (motor != null && motor.hasVibrator())
             + ", amplitudeControl=" + (motor != null && motor.hasAmplitudeControl())
             + ", interactive=" + target.getSystemService(android.os.PowerManager.class).isInteractive()
@@ -289,8 +291,8 @@ public final class AlarmProbe {
         skipFromNotification(first);
         options.edit().putBoolean("alarm_swipe_to_stop", false).commit();
         long due = System.currentTimeMillis() + 12_000L;
-        long following = due + 13_000L;
-        long one = create(due, false, true, 10);
+        long following = due + (byIntent ? 13_000L : 22_000L);
+        long one = create(due, false, true, byIntent ? 10 : 20);
         if (!byIntent) {
             var change = new ContentValues();
             change.put("snooze_minutes",1);
@@ -303,17 +305,18 @@ public final class AlarmProbe {
         waitFor("No system registration", 3500, () -> manager.getNextAlarmClock() != null
                 && manager.getNextAlarmClock().getTriggerTime() <= due);
         boolean exact = manager.getNextAlarmClock().getTriggerTime() == due;
-        Log.i(TAG, "System next matches synthetic deadline=" + exact);
+        Shots.report("System next matches synthetic deadline=" + exact);
         waitFor("Pair not delivered to queue", 24000, () ->
                 main(() -> live(one, true) != null && live(daily, false) != null));
-        Log.i(TAG, "PASS same-time queue, observed delayMs=" + (System.currentTimeMillis() - due)
+        Shots.report("PASS same-time queue, observed delayMs=" + (System.currentTimeMillis() - due)
                 + ", requested sound=10%, vibration=40ms, foregroundNotification=" + (notice(11, 0) != null));
         waitFor("Ringing notice missing", 3500, () -> notice(11,0) != null);
-        int icon = (Integer)load("UiSettings").getMethod("smallIcon",Context.class).invoke(null,target);
-        check(notice(11,0).getSmallIcon()!=null && notice(11,0).icon==icon, "Wrong notification icon");
-        Log.i(TAG, "PASS foreground notification and current shell icon");
+        Notification active = notice(11,0);
+        Shots.icon(target, active, "ring");
+        check(active.fullScreenIntent != null && active.actions != null && active.actions.length > 0, "Ring commands");
         SystemClock.sleep(1300);
         main(() -> { media(); return null; });
+        if (!byIntent) Shots.ringing(target, label);
         long[] times;
         if (byIntent) {
             long start = System.currentTimeMillis();
@@ -342,7 +345,7 @@ public final class AlarmProbe {
         long[] repeated = state(daily);
         check(repeated[0] == 1 && repeated[1] > due && repeated[3] == 50, "Daily alarm failed to advance");
         check(state(one)[1] == snoozed[1], "Neighbor affected snooze");
-        Log.i(TAG, "PASS snooze deltaMs=" + (snoozed[1] - times[0]) + ", daily recurrence, independent stop");
+        Shots.report("PASS snooze deltaMs=" + (snoozed[1] - times[0]) + ", daily recurrence, independent stop");
         if (byIntent) options.edit().putBoolean("alarm_swipe_to_stop",true).commit();
         waitFor("Countdown did not advance to following alarm",5000, () -> notice(10,following)!=null);
         Log.i(TAG,"PASS countdown for following alarm");
@@ -357,6 +360,8 @@ public final class AlarmProbe {
             Log.i(TAG, "PASS sequential one-shot and auto-stop");
             waitFor("Snoozed signal did not ring again", 68000, () -> main(() -> live(one, true) != null));
             check(System.currentTimeMillis() >= snoozed[1] - 1000, "Early repeat");
+            waitFor("Snoozed notification missing",3500,() -> notice(11,0)!=null);
+            Shots.icon(target, notice(11,0), "snoozed");
             main(() -> {
                 Object current = live(one, true);
                 check(current != null && (Boolean)ring.getMethod("dismiss", Context.class, item)
@@ -364,7 +369,7 @@ public final class AlarmProbe {
                 return null;
             });
             waitFor("Snoozed one-shot still active", 3000, () -> state(one)[0] == 0);
-            Log.i(TAG, "PASS second live signal after one-minute snooze and final dismiss");
+            Shots.report("PASS second live signal after one-minute snooze and final dismiss");
         }
     }
 
@@ -406,6 +411,31 @@ public final class AlarmProbe {
             }
             Log.i(TAG, "PASS cleaned only synthetic alarms and restored timing options");
         }
+    }
+
+    /** Short silent signal with a unique title for capturing only our own SystemUI card. */
+    public static void sample(Context context) throws Exception {
+        check(context.getSharedPreferences("database",0).getString("custom_folder","").contains("/alarmin-qa3-"),
+                "Requires isolated QA profile");
+        var p = new AlarmProbe(context);
+        try {
+            check(p.options.edit().putBoolean("alarm_time_message",true).putBoolean("alarm_skip_upcoming",true)
+                    .putInt("alarm_notice_lead",0).putInt("alarm_notice_after",-1).commit(),"Countdown options");
+            long due = System.currentTimeMillis() + 12000L;
+            long id = p.create(due,false,false,18);
+            p.refresh();
+            p.waitFor("Expected countdown",3500,() -> p.notice(10,due)!=null);
+            Shots.icon(context,p.notice(10,due),"sample upcoming");
+            SystemClock.sleep(900);
+            Shots.shade(context,p.label);
+            p.waitFor("Expected ringing",17500,() -> p.notice(11,0)!=null);
+            Shots.icon(context,p.notice(11,0),"sample ring");
+            SystemClock.sleep(8500);
+            String shell=context.createDeviceProtectedStorageContext().getSharedPreferences("appearance",0)
+                    .getBoolean("expressive",false) ? "expressive" : "classic";
+            Shots.alarmWindow(shell+"-full");
+            p.waitFor("Auto-stop",15000,() -> p.state(id)[0]==0);
+        } finally { p.cleanup(); }
     }
 
     public static void run(Context context, boolean byIntent, Callable<Boolean> click) throws Exception {

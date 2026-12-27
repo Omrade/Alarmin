@@ -14,14 +14,17 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.ListView;
 import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.TimePicker;
 
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
-/** On-device input test. No alarm is saved and no system or app preference is changed. */
+/** On-device input test. Save only an inactive marked record in the isolated QA work area. */
 public final class DialProbe {
     private static final String APP = "com.omrade.alarmin";
     private static final String LOG = "AlarminProbe";
@@ -61,7 +64,7 @@ public final class DialProbe {
         }
     }
 
-    // Only the test needs to locate the platform controls. No hidden Java APIs.
+    // Locate framework views using public APIs.
     private static View part(View v, String name) {
         if ((v.getId() >>> 24) == 1 && name.equals(v.getResources().getResourceEntryName(v.getId()))) return v;
         if (v instanceof ViewGroup group) {
@@ -102,6 +105,7 @@ public final class DialProbe {
             minutes = part(clock, "minutes");
             require(dial != null && dial.isShown() && hours != null && minutes != null,
                     "Expected the standard Android clock face and hour/minute header");
+            require(hours.isActivated() || hours.isSelected(), "Expected hour selection on open");
             for (var p = clock.getParent(); p != null; p = p.getParent()) {
                 if (p instanceof ScrollView) {
                     scroll = (ScrollView) p;
@@ -143,6 +147,11 @@ public final class DialProbe {
             radius = Math.min(dial.getWidth(), dial.getHeight()) / 2;
             Rect visible = new Rect();
             int edge = Math.round(radius * 0.88f);
+            int[] digits = new int[2];
+            hours.getLocationOnScreen(digits);
+            require(digits[1] >= p[1] + dial.getHeight()
+                    && ((TextView) hours).getTextSize() <= 34 * app.getResources().getDisplayMetrics().scaledDensity,
+                    "Expected compact time labels below dial");
             require(radius > 0 && dial.getGlobalVisibleRect(visible)
                     && visible.width() >= 2 * edge && visible.height() >= 2 * edge,
                     "Use portrait with the entire dial visible");
@@ -246,6 +255,99 @@ public final class DialProbe {
                 + ", durationMs=" + (SystemClock.uptimeMillis() - start));
     }
 
+    private int id(String name) { return app.getResources().getIdentifier(name, "id", APP); }
+
+    private long save(Uri table, String label, int expected) {
+        require(runner.invokeMenuActionSync(editor, id("action_positive"), 0), "Classic check mark");
+        runner.waitForIdleSync();
+        SystemClock.sleep(900);
+        try (var c = app.getContentResolver().query(table, new String[]{"_id","time_minutes","state_id"},
+                "_id>0 AND name=?", new String[]{label}, null)) {
+            require(c != null && c.moveToFirst() && c.getCount() == 1, "Saved QA alarm missing");
+            require(c.getInt(1) == expected && c.getInt(2) == 0, "Incorrect saved time/state " + c.getInt(1));
+            return c.getLong(0);
+        }
+    }
+
+    private void saveAndEdit() throws Exception {
+        var config = app.getSharedPreferences("database", 0);
+        String work = app.getSharedPreferences("qa_alpha_3_update_work", 0).getString("path", "");
+        require(config.getBoolean("custom_enabled", false) && work.equals(config.getString("custom_folder", ""))
+                && work.startsWith(app.getFilesDir().getAbsolutePath() + "/alarmin-qa3-"), "Expected QA area");
+        var options = (android.content.SharedPreferences)Class.forName(
+                APP + ".database.DatabaseSnapshots", true, app.getClassLoader())
+                .getMethod("notificationPreferences", Context.class).invoke(null, app);
+        require(!options.getBoolean("alarm_auto_new",false) && !options.getBoolean("alarm_auto_edit",false)
+                && countAlarms() == 0, "Requires empty QA list and automatic activation off");
+        Uri table = Uri.parse("content://" + APP + ".DatabaseProvider/alarms");
+        String label = "QA-dial-" + java.util.UUID.randomUUID();
+        var monitor = runner.addMonitor(APP + ".alarms.AlarmInfoActivity", null, false);
+        try {
+            main(() -> {
+                EditText name = editor.findViewById(id("alarm_name_edit"));
+                name.setText(label);
+                return null;
+            });
+            long original = save(table, label, 8 * 60 + 20);
+            main(() -> {
+                var page = home.getFragmentManager().findFragmentByTag("classic:ALARMS");
+                ListView list = page.getView().findViewById(android.R.id.list);
+                require(list != null && list.getCount() == 1 && list.getChildCount() == 1, "QA list missing");
+                require(list.performItemClick(list.getChildAt(0), 0, list.getItemIdAtPosition(0)), "Classic edit");
+                return null;
+            });
+            editor = runner.waitForMonitorWithTimeout(monitor, 9000);
+            require(editor != null, "Reopen QA alarm");
+            runner.waitForIdleSync();
+            SystemClock.sleep(460);
+            main(() -> {
+                clock = editor.findViewById(id("alarm_time_picker"));
+                require(clock.getHour() == 8 && clock.getMinute() == 20, "Reopened alarm time");
+                clock.setIs24HourView(true);
+                View toggle = part(clock, "toggle_mode");
+                require(toggle != null && toggle.isShown() && toggle.performClick(), "Open manual entry");
+                EditText h = (EditText) part(clock, "input_hour");
+                EditText m = (EditText) part(clock, "input_minute");
+                require(h.isShown() && m.isShown(), "Manual fields");
+                h.setText("09");
+                m.setText("41");
+                require(clock.validateInput(), "Valid time");
+                return null;
+            });
+            Shots.show("classic-manual");
+            main(() -> {
+                require(part(clock, "toggle_mode").performClick() && part(clock, "radial_picker").isShown()
+                        && clock.getHour() == 9 && clock.getMinute() == 41, "Keep manual time on return");
+                return null;
+            });
+            for (int direction : new int[]{0, 1}) {
+                ((ProbeRunner)runner).setQaOrientation(direction);
+                runner.runOnMainSync(() -> editor.setRequestedOrientation(direction));
+                int layout = direction == 0 ? 2 : 1;
+                long end = SystemClock.elapsedRealtime() + 7500L;
+                while (editor.getResources().getConfiguration().orientation != layout
+                        && SystemClock.elapsedRealtime() < end) SystemClock.sleep(120);
+                runner.waitForIdleSync();
+                SystemClock.sleep(850);
+                require(editor.getResources().getConfiguration().orientation == layout, "Classic orientation");
+                Activity current = monitor.getLastActivity();
+                if (current != null) editor = current;
+                main(() -> {
+                    clock = editor.findViewById(id("alarm_time_picker"));
+                    require(clock.isShown() && clock.getHour() == 9 && clock.getMinute() == 41,
+                        "Manual time lost on rotation");
+                    return null;
+                });
+                if (direction == 0) Shots.show("classic-dial-landscape");
+            }
+            require(save(table, label, 9 * 60 + 41) == original, "Wrong edited row");
+        } finally {
+            ((ProbeRunner)runner).setQaOrientation(-1);
+            runner.removeMonitor(monitor);
+            app.getContentResolver().delete(table, "_id>0 AND name=?", new String[]{label});
+        }
+    }
+
     private String exercise() throws Exception {
         phase = "24 h";
         format(true, 7);
@@ -283,11 +385,11 @@ public final class DialProbe {
         touch(240, 8, 37, false);
         touch(120, 8, 20, false);
         require(downs == ups && cancels == 0, "Unbalanced dial gestures");
-        Log.i(LOG, "SHOW dial");
-        SystemClock.sleep(5000);
+        Shots.show("classic-dial");
         expect(8, 20);
+        saveAndEdit();
         return "PASS dial 8+ turns, both directions/speeds, hours, minutes, 59/00/01, 12/24 h, "
-                + "tap, hold, down/up=" + downs + ", move=" + moves + ", cancel=" + cancels + ", no insert";
+                + "tap, hold, down/up=" + downs + ", move=" + moves + ", cancel=" + cancels + ", compact footer, save 08:20, reopen, type 09:41, return to dial, edit, cleanup";
     }
 
     public static String run(Instrumentation runner, Context app) throws Exception {

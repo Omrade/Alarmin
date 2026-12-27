@@ -187,6 +187,11 @@ public final class ProbeRunner extends Instrumentation {
                 if (a == null || a.isDestroyed() || a.isFinishing()) return false;
                 var button = a.findViewById(a.getResources().getIdentifier("alarm_alert_snooze_textview","id",APP));
                 if (button == null || !button.isShown()) return false;
+                var name = (android.widget.TextView) a.findViewById(a.getResources().getIdentifier("alarm_alert_name","id",APP));
+                check(name.getCompoundDrawablesRelative()[0] instanceof android.graphics.drawable.AdaptiveIconDrawable,
+                        "Full-screen alarm icon");
+                check((a.findViewById(a.getResources().getIdentifier("ex_ring_instructions","id",APP)) != null) == modern,
+                        "Wrong alert layout");
                 return button.isLongClickable() ? button.performLongClick() : button.performClick();
             });
             log("Observed ring windows=" + pop.getHits() + ", modern=" + modern);
@@ -197,6 +202,10 @@ public final class ProbeRunner extends Instrumentation {
     // the replacement Activity after onStart reloads the user's sensor preference.
     private volatile int qaOrientation = -1;
     private volatile Activity qaForeground;
+    Activity alarmWindow() {
+        Activity a = qaForeground;
+        return a != null && a.getClass().getName().equals(APP + ".alarms.AlarmAlertActivity") ? a : null;
+    }
     @Override public void callActivityOnResume(Activity a) {
         super.callActivityOnResume(a);
         if (APP.equals(a.getPackageName())) qaForeground = a;
@@ -218,7 +227,8 @@ public final class ProbeRunner extends Instrumentation {
         super.callActivityOnStart(a);
         String action = args.getString("test","");
         if (APP.equals(a.getPackageName()) && (action.equals("modes") || action.startsWith("simple")
-                || action.startsWith("fab") || action.equals("dial"))) {
+                || action.startsWith("fab") || action.equals("dial") || action.startsWith("wheel") || action.startsWith("drum") || action.startsWith("dials") || action.startsWith("about")
+                || action.startsWith("persisted") || action.startsWith("alarm") || action.startsWith("icons"))) {
             a.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
         if(qaOrientation>=0 && APP.equals(a.getPackageName())) a.setRequestedOrientation(qaOrientation);
@@ -409,6 +419,7 @@ public final class ProbeRunner extends Instrumentation {
                 SystemClock.sleep(300);
                 for(var entry:notifications.getActiveNotifications()){
                     if(tag.contentEquals(entry.getNotification().extras.getCharSequence(android.app.Notification.EXTRA_TITLE,""))){
+                        Shots.icon(app, entry.getNotification(), "task");
                         log("PASS hidden task delivery and date parser");
                         return;
                     }
@@ -454,7 +465,7 @@ public final class ProbeRunner extends Instrumentation {
         long deadline = due.toInstant().toEpochMilli();
         var history = app.getSharedPreferences("event_reminders",Context.MODE_PRIVATE);
         String key = tag+"/"+due.toLocalDate();
-        check(history.getAll().isEmpty(), "Use a clean test installation");
+        check(!history.contains(key), "Synthetic event already present");
         var config = new android.content.ContentValues();
         for (String column : columns) config.put(column,0);
         config.put(columns[0],1);
@@ -477,6 +488,7 @@ public final class ProbeRunner extends Instrumentation {
                     if (!tag.equals(n.getTag())) continue;
                     check(id.contentEquals(n.getNotification().extras.getCharSequence(android.app.Notification.EXTRA_TITLE,""))
                             && n.getPostTime()>=deadline && n.getNotification().contentIntent!=null, "Wrong event");
+                    Shots.icon(app, n.getNotification(), "event");
                     check(history.getLong(key,-1)==due.toLocalDate().toEpochDay(), "Delivery not recorded");
                     manager.cancel(tag,n.getId());
                     SystemClock.sleep(450);
@@ -549,7 +561,13 @@ public final class ProbeRunner extends Instrumentation {
         String test = args.getString("test","db");
         try {
             check(APP.equals(app.getPackageName()), "Target mismatch");
+            Shots.start(this, app, "yes".equals(args.getString("capture")));
             switch (test) {
+            case "dialsClassic": case "dialsModern":
+                result.putString("details", WheelProbe.dials(this, app, test.endsWith("Modern"), value -> qaOrientation = value)); break;
+            case "wheelClassic": case "wheelModern": case "drumClassic": case "drumModern":
+                result.putString("details", WheelProbe.run(this, app, test.endsWith("Modern"), test.startsWith("drum"), value -> qaOrientation = value)); break;
+            case "fabNav": result.putString("details", FabProbe.runNavigation(this, app)); break;
             case "fabFull": case "fabEmpty":
                 result.putString("details", FabProbe.run(this, app, test.equals("fabFull"))); break;
             case "isolate": case "restore": case "verifyRestore": case "saveModes": case "checkModes": case "resetModes":
@@ -561,6 +579,7 @@ public final class ProbeRunner extends Instrumentation {
                 result.putString("details", SimpleProbe.run(this, app, test.equals("simpleModern"))); break;
             case "counts": result.putString("details", UpgradeProbe.counts(app)); break;
             case "dial": result.putString("details", DialProbe.run(this, app)); break;
+            case "comparePublication": result.putString("details", UpgradeProbe.comparePublication(app)); break;
             case "beforeUpgrade": case "afterUpgrade":
                 result.putString("details", UpgradeProbe.run(app, test.equals("beforeUpgrade"))); break;
             case "empty": case "populated": layouts(test.equals("populated")); break;
@@ -584,8 +603,15 @@ public final class ProbeRunner extends Instrumentation {
             case "commands": systemCommands(); break;
             case "records": records(); break;
             case "db": result.putString("details", DatabaseProbe.run(app)); break;
+            case "checkUpcoming": Shots.verifyUpcoming(app); break;
             case "prepareWake": case "prepareBoot": case "checkBoot": case "cleanBoot":
                 result.putString("details", BootProbe.run(app, test)); break;
+            case "prepareIcons": case "stageLegacy": case "checkIcons": case "replayIcons": case "cleanIcons":
+                result.putString("details",Shots.migration(app,test)); break;
+            case "sample":
+                screen(prefs().getBoolean("expressive",false) ? "expressive.ExpressiveMainActivity" : "MainActivity");
+                AlarmProbe.sample(app);
+                break;
             case "alarms": case "alarmIntent": timed(test.equals("alarmIntent")); break;
             case "sections": sections(); break;
             case "classic": classic(); break;

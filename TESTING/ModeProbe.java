@@ -5,6 +5,7 @@ import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
@@ -16,11 +17,20 @@ import java.util.List;
 final class ModeProbe {
     private static final String APP = "com.omrade.alarmin";
     private static final String[] CATEGORIES = {"Оформление", "Будильники", "Остановка и откладывание",
-            "Уведомления", "Задачи и события", "Виджеты и голос", "Данные и журнал"};
+            "Уведомления", "Задачи и события", "Виджеты", "Данные и журнал"};
+    private static final String STYLE_DIAL = "Стиль циферблата", STYLE_WHEEL = "Стиль колеса";
+    private static final String MODERN = "Современный", HANDS = "Классические часы", ROMAN = "Римские цифры";
+    private static final String MECHANICAL = "Механический";
+    private static final String[] STYLES = {"classic_dial_style", "classic_wheel_style",
+            "expressive_dial_style", "expressive_wheel_style"};
+    private static final String METHOD = "Способ выбора времени";
+    private static final String WHEEL = "Колесо", DIAL = "Циферблат";
+    private static final String SIMPLE = "Простой режим", ADVANCED = "Расширенный режим";
     private final Instrumentation runner;
     private final Context app;
     private final UiAutomation ui;
     private final SharedPreferences appearance, options;
+    private Boolean voiceAvailable;
 
     private ModeProbe(Instrumentation runner, Context app) throws Exception {
         this.app = app;
@@ -49,7 +59,7 @@ final class ModeProbe {
     private static boolean matches(CharSequence actual, String label) {
         if (actual == null) return false;
         for (String line : actual.toString().split("[\\r\\n]+")) {
-            if (line.trim().equals(label) || line.startsWith(label + ", ")) return true;
+            if (line.trim().equalsIgnoreCase(label) || line.startsWith(label + ", ") || line.endsWith(", " + label)) return true;
         }
         return false;
     }
@@ -100,10 +110,101 @@ final class ModeProbe {
         runner.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         SystemClock.sleep(700);
     }
-    private void snap(String name) {
-        Log.i("AlarminProbe", "SHOW " + name);
-        SystemClock.sleep(4500);
+    private void openClassicOverflow() {
+        // The framework, not the app locale, supplies this button's accessible name.
+        Rect title = new Rect(), candidate = new Rect();
+        long end = SystemClock.elapsedRealtime() + 5000;
+        while (SystemClock.elapsedRealtime() < end) {
+            var all = nodes();
+            var heading = find(all, "Настройки");
+            if (heading != null) {
+                heading.getBoundsInScreen(title);
+                for (var n : all) {
+                    if (!n.isEnabled() || !n.isClickable() || n.getContentDescription() == null) continue;
+                    n.getBoundsInScreen(candidate);
+                    if (candidate.centerX() > title.centerX() && candidate.top <= title.centerY()
+                            && candidate.bottom >= title.centerY()
+                            && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        SystemClock.sleep(650);
+                        return;
+                    }
+                }
+            }
+            if (all.isEmpty()) ((ProbeRunner)runner).announceHost(ui);
+            SystemClock.sleep(150);
+        }
+        throw new AssertionError("Native overflow not available");
     }
+    private void switchLevel(boolean modern, boolean advanced, String shot) {
+        await("Настройки",true,false);
+        var all = nodes();
+        for (String obsolete : new String[]{"Простой", "Расширенный", "Режим настроек", SIMPLE, ADVANCED}) {
+            check(find(all, obsolete) == null, "Mode control outside menu " + obsolete);
+        }
+        if (modern) press("Дополнительно");
+        else openClassicOverflow();
+        String action = advanced ? ADVANCED : SIMPLE;
+        await(action,false,true);
+        check(find(nodes(), advanced ? SIMPLE : ADVANCED) == null, "Two menu entries");
+        if (shot != null) Shots.show(shot);
+        press(action);
+        await(advanced ? "Оформление" : "Интерфейс",true,true);
+        check(appearance.getBoolean("settings_advanced",false) == advanced, "Mode not persisted");
+    }
+
+    private void checkPicker(boolean wheel) {
+        await(METHOD,true,true);
+        await(wheel ? WHEEL : DIAL,true,false);
+        check(appearance.getBoolean("wheel_time",false) == wheel, "Shared picker not persisted");
+        if (!appearance.getBoolean("settings_advanced",false)) {
+            var all = nodes();
+            check(find(all,STYLE_DIAL) == null && find(all,STYLE_WHEEL) == null, "Extra styles in simple mode");
+        }
+    }
+
+    private void styleValues(boolean modern, int dial, int wheel) {
+        String prefix = modern ? "expressive_" : "classic_";
+        check(appearance.getInt(prefix+"dial_style",0) == dial
+                && appearance.getInt(prefix+"wheel_style",0) == wheel, "Unexpected " + prefix + "styles");
+    }
+
+    private void selectedStyles(boolean modern) {
+        await("Выбор времени",true,false);
+        await(STYLE_DIAL,false,true);
+        await(modern ? HANDS : ROMAN,false,false);
+        await(STYLE_WHEEL,false,true);
+        await(modern ? MODERN : MECHANICAL,false,false);
+        styleValues(modern, modern ? 1 : 2, modern ? 0 : 1);
+    }
+
+    private void chooseStyles(boolean modern) {
+        String prefix = modern ? "expressive" : "classic";
+        styleValues(modern,0,0);
+        await("Выбор времени",true,false);
+        press(STYLE_DIAL);
+        await(MODERN,false,false);
+        await(HANDS,false,true);
+        await(ROMAN,false,true);
+        Shots.show(prefix + "-dial-style");
+        press(modern ? HANDS : ROMAN);
+        styleValues(modern,modern ? 1 : 2,0);
+        press(STYLE_WHEEL);
+        await(MODERN,false,false);
+        await(MECHANICAL,false,true);
+        Shots.show(prefix + "-wheel-style");
+        press(MECHANICAL);
+        styleValues(modern,modern ? 1 : 2,1);
+        await(MECHANICAL,false,false);
+        Shots.show(prefix + "-time-styles");
+        if (modern) {
+            press(STYLE_WHEEL);
+            press(MODERN);
+            styleValues(false,2,1);
+        } else styleValues(true,0,0);
+        selectedStyles(modern);
+        checkPicker(!modern);
+    }
+
     private void open(boolean modern) {
         check(appearance.getBoolean("expressive",false) == modern, "Shell");
         if (!modern) {
@@ -112,7 +213,8 @@ final class ModeProbe {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         }
         if (modern) { press("Дополнительно"); press("Настройки"); }
-        await("Простой",true,false);
+        await("Интерфейс",true,true);
+        checkPicker(modern);
         await("Мелодия",false,true);
         check(!appearance.getBoolean("settings_advanced",false) && find(nodes(),"На уровень выше") == null,
                 "Simple settings or root navigation");
@@ -132,7 +234,7 @@ final class ModeProbe {
     private void categories(boolean modern) {
         String[] anchors = {"Интерфейс","Мелодия","Остановка звонящего будильника смахиванием",
                 "Уведомление о ближайшем будильнике", "Показывать раздел Задачи",
-                modern ? "Виджеты" : "Прозрачность", modern ? "Резервное копирование" : "Копии и хранилище"};
+                modern ? "Прозрачность виджета" : "Прозрачность", modern ? "Резервное копирование" : "Копии и хранилище"};
         for (int i = 0; i < CATEGORIES.length; ++i) {
             Log.i("AlarminProbe", "Checking " + CATEGORIES[i] + " modern=" + modern);
             press(CATEGORIES[i]);
@@ -144,45 +246,90 @@ final class ModeProbe {
                 check(!appearance.getBoolean("add_icon_only",false), "Label setting");
                 await("Кнопка добавления",true,true);
             }
-            if (i == 1) automatic(modern,modern,true);
+            if (i == 1) {
+                checkPicker(modern);
+                press(METHOD, true);
+                await(WHEEL,false,false);
+                await(DIAL,false,false);
+                Shots.show((modern ? "expressive" : "classic") + "-time-method");
+                press(modern ? DIAL : WHEEL);
+                checkPicker(!modern);
+                chooseStyles(modern);
+                automatic(modern,modern,true);
+            }
+            if (i == 5) {
+                check(find(nodes(),"Синтезатор речи") == null, "Unexpected speech engine in widgets");
+                Shots.show((modern ? "expressive" : "classic") + "-widgets");
+            }
             back();
-            await("Расширенный",true,false);
+            await("Настройки",true,false);
+            if (i == 5) {
+                await("Данные и журнал",false,true);
+                boolean voice = find(nodes(),"Голосовые функции") != null;
+                if (voiceAvailable != null) check(voiceAvailable == voice, "Different speech engine availability");
+                voiceAvailable = voice;
+                Log.i("AlarminProbe", "Optional speech engine category=" + voice + " modern=" + modern);
+                if (voice) {
+                    press("Голосовые функции");
+                    await("Синтезатор речи",false,true);
+                    back();
+                    await("Настройки",true,false);
+                }
+            }
         }
     }
     private String exercise() {
-        check(app.getSharedPreferences("database",0).getString("custom_folder","").contains("/alarmin-qa2-"),
+        check(app.getSharedPreferences("database",0).getString("custom_folder","").contains("/alarmin-qa3-"),
                 "Requires isolated QA profile");
         check(!appearance.getBoolean("expressive",false), "Start in Classic");
+        var before = appearance.getAll();
+        var clear = appearance.edit();
+        for (String key : STYLES) clear.remove(key);
+        check(clear.commit(), "Isolated style defaults");
+        try {
+            return roundTrip();
+        } finally {
+            var restore = appearance.edit();
+            for (String key : STYLES) {
+                if (before.containsKey(key)) restore.putInt(key,(Integer)before.get(key));
+                else restore.remove(key);
+            }
+            check(restore.commit(), "Restore style options");
+        }
+    }
+
+    private String roundTrip() {
         // Prepare the isolated test case, including a retry after an interrupted UI assertion.
         options.edit().putBoolean("alarm_auto_new",false).putBoolean("alarm_auto_edit",false).commit();
-        appearance.edit().putBoolean("settings_advanced",false).putBoolean("add_icon_only",false).commit();
+        appearance.edit().putBoolean("settings_advanced",false).putBoolean("add_icon_only",false).remove("wheel_time").commit();
         for (int pass = 0; pass <= 2; pass++) {
             boolean modern = pass == 1;
             String name = modern ? "expressive" : "classic";
             Log.i("AlarminProbe", "Settings pass " + pass);
             open(modern);
-            if (pass < 2) snap(name + "-simple");
-            press("Расширенный",true);
+            if (pass < 2) Shots.show(name + "-simple");
+            switchLevel(modern,true,pass < 2 ? name + "-mode-menu" : null);
             await("Будильники",false,true);
-            check(appearance.getBoolean("settings_advanced",false), "Advanced");
             if (pass < 2) {
-                snap(name + "-advanced");
+                Shots.show(name + "-advanced");
                 categories(modern);
             } else {
                 press("Будильники");
+                selectedStyles(false);
+                styleValues(true,1,0);
                 automatic(false,false,false);
                 back();
             }
-            press("Простой",true);
-            await("Интерфейс",true,true);
-            check(!appearance.getBoolean("settings_advanced",false), "Simple");
+            switchLevel(modern,false,null);
+            checkPicker(pass == 0);
             if (pass < 2) {
                 press("Интерфейс");
                 press(modern ? "Classic · Alarmius" : "Material 3 Expressive");
                 SystemClock.sleep(1600);
             } else back();
         }
-        return "PASS Classic -> Expressive -> Classic, 7+7 categories, 2 shared switches, icon/label, Back";
+        return "PASS Classic -> Expressive -> Classic, 7+7 categories, voiceCategory=" + voiceAvailable
+                + ", both mode menus, wheel and dial, independent shell styles, 2 shared switches, icon/label, Back";
     }
     private void bottom(String label, String name) {
         await(label,false,true);
@@ -193,12 +340,12 @@ final class ModeProbe {
             }
         }
         check(find(nodes(),label) != null,"End of " + name);
-        snap(name);
+        Shots.show(name);
     }
 
     static String persisted(Instrumentation runner, Context app, boolean capture) throws Exception {
         var test = new ModeProbe(runner,app);
-        check(app.getSharedPreferences("database",0).getString("custom_folder","").contains("/alarmin-qa2-"),
+        check(app.getSharedPreferences("database",0).getString("custom_folder","").contains("/alarmin-qa3-"),
                 "Requires isolated QA profile");
         boolean modern = test.appearance.getBoolean("expressive",false);
         if (modern) {
@@ -208,23 +355,26 @@ final class ModeProbe {
             test.press("Настройки");
         } else app.startActivity(new Intent().setClassName(APP,APP+".settings.SettingsActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-        test.await("Расширенный",true,false);
+        test.await("Настройки",true,false);
         test.press("Будильники");
+        test.checkPicker(true);
+        test.selectedStyles(modern);
         test.automatic(modern,true,false);
         test.back();
-        test.await("Расширенный",true,false);
+        test.await("Настройки",true,false);
         if (capture) {
             String name = modern ? "expressive" : "classic";
             test.bottom("Данные и журнал",name + "-advanced-end");
-            test.press("Простой",true);
+            test.switchLevel(modern,false,null);
+            test.checkPicker(true);
             test.bottom("Показывать раздел События", name + "-simple-end");
-            test.press("Расширенный",true);
+            test.switchLevel(modern,true,null);
             test.await("Будильники",false,true);
             check(test.appearance.getBoolean("settings_advanced",false),"Mode restored");
         }
         test.back();
         if (modern) test.await("Добавить будильник",false,true);
-        return "PASS reopened advanced settings, both activation flags, system Back, modern=" + modern;
+        return "PASS reopened advanced settings, wheel picker, both shell-specific styles, both activation flags, system Back, modern=" + modern;
     }
 
     static String run(Instrumentation runner, Context app) throws Exception {

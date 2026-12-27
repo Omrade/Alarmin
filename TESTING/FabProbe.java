@@ -33,6 +33,10 @@ public final class FabProbe {
     private static final String APP = "com.omrade.alarmin";
     private static final String ACTIVITY = APP + ".expressive.ExpressiveMainActivity";
     private static final String LOG = "AlarminProbe";
+    private static final String TEMPLATE = "Настройки шаблона задачи";
+    private static final String SEARCH = "Поиск события";
+    private static final String MENU = "Дополнительно";
+    private static final String CALENDAR = "Календарь событий";
     private static final String[] SECTION = {"alarm", "task", "event"};
     private static final String[] TAB = {"Будильники", "Задачи", "События"};
     private static final String[] ADD = {"Добавить будильник", "Добавить задачу", "Добавить событие"};
@@ -41,7 +45,8 @@ public final class FabProbe {
     private static final String[][] TITLES = {
             {"Подъём", "Завтрак", "Прогулка", "Поездка", "Перерыв", "Тренировка", "Чтение", "Отдых"},
             {"Полить цветы", "Купить фрукты", "Разобрать книги", "Забрать заказ", "Позвонить в сервис",
-                    "Сдать книги", "Составить список", "Проверить почту"},
+                    "Сдать книги", "Составить список", "Проверить почту", "Заказать билеты",
+                    "Сдать отчёт", "Настроить часы", "Записаться в бассейн"},
             {"Экскурсия", "Выставка", "Концерт", "Спектакль", "Соревнования", "Урок музыки", "Поход", "Фестиваль"}
     };
     private final ProbeRunner runner;
@@ -161,9 +166,12 @@ public final class FabProbe {
 
     private List<AccessibilityNodeInfo> await(String name, Predicate<List<AccessibilityNodeInfo>> match) {
         long end = SystemClock.elapsedRealtime() + 7000;
+        int attempts = 0;
         do {
             var all = nodes();
             if (match.test(all)) return all;
+            // Android 9 can cache an editor or dismissed popup after the list is visible.
+            if (Build.VERSION.SDK_INT < 34 && ++attempts % 5 == 0) runner.announceHost(ui);
             SystemClock.sleep(115);
         } while (SystemClock.elapsedRealtime() < end);
         StringBuilder state = new StringBuilder();
@@ -264,8 +272,7 @@ public final class FabProbe {
                 }
             }
             if (Rect.intersects(r, other)) {
-                Log.i(LOG,"SHOW fab-bounds");
-                SystemClock.sleep(4200);
+                Shots.show("fab-bounds");
                 throw new AssertionError("FAB overlap " + SECTION[page] + " " + r + " with " + other
                         + " class " + n.getClassName() + " label " + n.getText() + " parent=" + bounds(n.getParent()));
             }
@@ -273,20 +280,128 @@ public final class FabProbe {
         return r;
     }
 
+    private void checkTopBar(List<AccessibilityNodeInfo> all, int index) {
+        var menu = control(all, MENU);
+        check(menu != null && has(all, "Alarmin"), "Missing global top bar");
+        check((control(all, TEMPLATE) != null) == (index == 1), "Template on wrong tab");
+        check((control(all, SEARCH) != null) == (index == 2), "Search on wrong tab");
+        check(!has(all, "Шаблон задачи") && !has(all, CALENDAR) && !has(all, "Показать даты контактов")
+                && all.stream().noneMatch(AccessibilityNodeInfo::isEditable), "Redundant header or search field");
+        var tabBounds = bounds(tab(all, TAB[index]));
+        for (var n : all) if (label(n, TAB[index]))
+            check(Rect.intersects(tabBounds, bounds(n)), "Duplicate section heading " + TAB[index]);
+        if (index != 0) {
+            var action = bounds(control(all, index == 1 ? TEMPLATE : SEARCH));
+            var more = bounds(menu);
+            check(action.centerX() < more.centerX() && Math.abs(action.centerY() - more.centerY()) < 4 * scale,
+                    "Context action must precede overflow");
+        }
+    }
+
+    private void back() {
+        check(ours(ui.getRootInActiveWindow()), "Expected Alarmin before Back");
+        runner.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        SystemClock.sleep(460);
+        runner.announceHost(ui);
+    }
+
+    private List<AccessibilityNodeInfo> list(int page) {
+        // Scaffold composes its toolbar and content independently. After closing an
+        // editor a traversal can see the new FAB while still seeing the old toolbar.
+        // Require the list and the matching actions in the same accessibility tree.
+        var all = await("list and app bar " + TAB[page], a ->
+                control(a, ADD[page]) != null && tab(a, TAB[0]) != null && tab(a, TAB[1]) != null
+                && tab(a, TAB[2]) != null && (full ? !cards(a, page).isEmpty() : has(a, EMPTY[page]))
+                && has(a, "Alarmin") && control(a, MENU) != null
+                && (control(a, TEMPLATE) != null) == (page == 1)
+                && (control(a, SEARCH) != null) == (page == 2)
+                && !has(a, "Шаблон задачи") && !has(a, "Закрыть поиск")
+                && a.stream().noneMatch(AccessibilityNodeInfo::isEditable));
+        checkTopBar(all, page);
+        return all;
+    }
+
+    private void setQuery(String query) {
+        var all = await("event search", a -> control(a, "Закрыть поиск") != null
+                && a.stream().anyMatch(AccessibilityNodeInfo::isEditable));
+        var input = all.stream().filter(AccessibilityNodeInfo::isEditable).findFirst().orElseThrow(AssertionError::new);
+        var root = ui.getRootInActiveWindow();
+        var args = new android.os.Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, query);
+        check(ours(root) && root.getWindowId() == input.getWindowId()
+                && input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args), "Update search text");
+    }
+
+    private void navigation(Activity host) {
+        list(0);
+        click(MENU);
+        var alarms = await("alarm menu", a -> has(a, "Изменить шаблон"));
+        check(!has(alarms, CALENDAR), "Calendar outside Events");
+        back();
+        click(TAB[1]);
+        list(1);
+        Shots.show("tasks");
+        click(MENU);
+        var tasks = await("task menu", a -> has(a, "Об Alarmin"));
+        check(!has(tasks, CALENDAR) && !has(tasks, "Изменить шаблон"), "Wrong task menu");
+        back();
+        click(TEMPLATE);
+        await("template editor", a -> has(a, "Шаблон задачи") && has(a, "Сохранить") && !has(a, TEMPLATE));
+        Shots.show("task-template");
+        click("Отмена");
+        list(1);
+
+        click(TAB[2]);
+        list(2);
+        Shots.show("events");
+        click(MENU);
+        await("event menu", a -> has(a, CALENDAR) && has(a, "Показать даты контактов") && has(a, "Об Alarmin"));
+        Shots.show("event-menu");
+        click(CALENDAR);
+        await("calendar picker", a -> has(a, "Выбрать календарь") && has(a, "Разрешить доступ к календарю"));
+        Shots.show("event-calendar");
+        click("Отмена");
+        SystemClock.sleep(440);
+        runner.announceHost(ui);
+        list(2);
+
+        click(SEARCH);
+        setQuery("КОНЦ");
+        // Do not include an external keyboard or suggestions in app screenshots.
+        SystemClock.sleep(480);
+        runner.runOnMainSync(() -> host.getSystemService(android.view.inputmethod.InputMethodManager.class)
+                .hideSoftInputFromWindow(host.getWindow().getDecorView().getWindowToken(), 0));
+        await("filtered list", a -> cards(a, 2).contains("Концерт") && !cards(a, 2).contains("Экскурсия")
+                && !cards(a, 2).contains("Выставка") && control(a, "Очистить поиск") != null);
+        Shots.show("event-search");
+        setQuery("Нет такого события");
+        await("empty search", a -> has(a, "Ничего не найдено") && cards(a, 2).isEmpty());
+        click("Очистить поиск");
+        await("cleared filter", a -> cards(a, 2).contains("Экскурсия") && !has(a, "Очистить поиск"));
+        click("Закрыть поиск");
+        list(2);
+        click(SEARCH);
+        await("search back", a -> has(a, "Закрыть поиск"));
+        SystemClock.sleep(420);
+        back();
+        if (has(nodes(), "Закрыть поиск")) back(); // IME may consume the first Back.
+        list(2);
+        click(TAB[0]);
+        list(0);
+        Log.i(LOG, "PASS context actions, task template, calendar picker, event filter, reset and Back");
+    }
+
     private void page(int index, int pass) {
         boolean landscape = pass >= 2;
         boolean icon = pass % 2 == 1;
         if (index != 0) click(TAB[index]);
-        var all = await(ADD[index], a -> control(a, ADD[index]) != null && tab(a, TAB[0]) != null
-                && tab(a, TAB[2]) != null && (full ? !cards(a, index).isEmpty()
-                        || index == 2 && has(a, "Поиск события") : has(a, EMPTY[index])));
+        var all = list(index);
         Rect position = verify(all, index, icon, landscape);
         boolean capture = (full ? new int[]{3, 0, 1} : new int[]{0, 3, 2})[index] == pass;
         if (capture) {
             String style = icon ? "icon" : "label";
             String orientation = landscape ? "landscape" : "portrait";
-            Log.i(LOG, "SHOW fab-" + SECTION[index] + "-" + style + "-" + orientation);
-            SystemClock.sleep(4500);
+            Shots.show("fab-" + SECTION[index] + "-" + style + "-" + orientation);
         }
         if (full) {
             String before = cards(all, index);
@@ -304,7 +419,7 @@ public final class FabProbe {
             click(ADD[index]);
             await(EDITOR[index], a -> has(a, EDITOR[index]) && has(a, "Сохранить") && !has(a, ADD[index]));
             click(index == 0 ? "Назад" : "Отмена");
-            await("return to list", a -> control(a, ADD[index]) != null);
+            list(index);
         }
         Log.i(LOG, "PASS fab " + SECTION[index] + " pass=" + pass + " rect=" + position);
     }
@@ -325,7 +440,7 @@ public final class FabProbe {
         check(lightBars != dark, "Incorrect theme status bar");
     }
 
-    private void pass(int pass) {
+    private void pass(int pass, boolean navigationOnly) {
         boolean landscape = pass >= 2;
         boolean icon = pass % 2 == 1;
         boolean dark = icon != full;
@@ -354,7 +469,8 @@ public final class FabProbe {
                     var checkWindow = new java.util.concurrent.FutureTask<Void>(() -> { window(a, dark); return null; });
                     runner.runOnMainSync(checkWindow);
                     try { checkWindow.get(); } catch (Exception e) { throw new AssertionError(e); }
-                    for (int i = 0; i < 3; i++) page(i, pass);
+                    if (full && pass == 0) navigation(a);
+                    if (!navigationOnly) for (int i = 0; i < 3; i++) page(i, pass);
                     return;
                 }
                 SystemClock.sleep(120);
@@ -368,7 +484,7 @@ public final class FabProbe {
         }
     }
 
-    private String exercise() {
+    private String exercise(boolean navigationOnly) {
         check(appearance.getBoolean("expressive", false), "Select Expressive");
         for (String permission : new String[]{Manifest.permission.READ_CONTACTS,
                 Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR})
@@ -382,7 +498,7 @@ public final class FabProbe {
             check(appearance.edit().putBoolean("tasks", true).putBoolean("events", true)
                     .putBoolean("nearest", false).commit(), "Cannot enable sections");
             if (full) populate();
-            for (int pass = 0; pass < 4; ++pass) pass(pass);
+            for (int pass = 0; pass < (navigationOnly ? 1 : 4); ++pass) pass(pass, navigationOnly);
         } finally {
             runner.setQaOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
             try { cleanup(); }
@@ -391,12 +507,18 @@ public final class FabProbe {
                 finally { try { colors.run(); } finally { spacing.run(); } }
             }
         }
+        if (navigationOnly) return "PASS context actions, template, calendar picker, event filter, clear and Back";
         return "PASS 12 FAB layouts populated=" + full + ", both styles/orientations/themes, three densities,"
                 + " three editors, accessibility labels, fixed geometry, cleanup";
     }
 
     public static String run(Instrumentation runner, Context app, boolean populated) throws Exception {
         check(APP.equals(app.getPackageName()), "Expected Alarmin target context");
-        return new FabProbe(runner, app, populated).exercise();
+        return new FabProbe(runner, app, populated).exercise(false);
+    }
+
+    public static String runNavigation(Instrumentation runner, Context app) throws Exception {
+        check(APP.equals(app.getPackageName()), "Expected Alarmin target context");
+        return new FabProbe(runner, app, true).exercise(true);
     }
 }
