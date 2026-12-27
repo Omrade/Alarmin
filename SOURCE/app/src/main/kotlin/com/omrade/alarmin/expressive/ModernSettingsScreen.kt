@@ -3,10 +3,13 @@ package com.omrade.alarmin.expressive
 import com.omrade.alarmin.R
 
 import android.Manifest
+import android.app.Activity
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +17,7 @@ import android.os.Environment
 import android.preference.PreferenceManager
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,20 +55,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.omrade.alarmin.AlarmDefaults
+import com.omrade.alarmin.AlarmVibrationPattern
+import com.omrade.alarmin.CustomInfo
 import com.omrade.alarmin.PlatformAlarm
 import com.omrade.alarmin.UiSettings
 import com.omrade.alarmin.UserLog
 import com.omrade.alarmin.language.LanguageUtils
 import com.omrade.alarmin.birthdays.BirthdayReceiver
+import com.omrade.alarmin.birthdays.ReminderNotifications
 import com.omrade.alarmin.events.EventCalendar
 import java.io.File
 import java.io.RandomAccessFile
@@ -87,14 +93,22 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val app = context.applicationContext
     var settings by remember { mutableStateOf<Bundle?>(null) }
-    val sections = rememberSaveable { mutableIntStateOf(0) }
+    var defaults by remember { mutableStateOf<AlarmDefaults?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+    var advanced by remember { mutableStateOf(UiSettings.advanced(app)) }
+    var iconOnly by remember { mutableStateOf(UiSettings.iconOnly(app)) }
+    var category by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    val sectionScroll = key(category) { rememberScrollState() }
     var panel by rememberSaveable { mutableStateOf("") }
-    val rootScroll = rememberScrollState()
+    val rootScroll = key(advanced) { rememberScrollState() }
     var dialog by rememberSaveable { mutableStateOf("") }
     var writeFailures by remember { mutableIntStateOf(0) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var logText by remember { mutableStateOf("") }
-    var calendarVersion by remember { mutableStateOf(0) }
+    var requested by rememberSaveable { mutableStateOf("") }
+    var accessVersion by remember { mutableIntStateOf(0) }
+    val vibrator = remember(app) { AlarmVibrationPattern.hasVibrator(app) }
+    val appUri = remember(app) { Uri.fromParts("package", app.packageName, null) }
     val failed = settingsCopy("The settings could not be saved.", "Не удалось сохранить настройки.")
     val missingFolder = settingsCopy(
         "Android does not allow access to this folder as a log file path. Choose app storage or an accessible path.",
@@ -106,15 +120,12 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     // Enter the queue on the click itself. A fast Back or rotation must not
     // cancel an already accepted value or open the alarm list with old flags.
-    fun patch(key: String, value: Any) {
+    fun save(write: suspend () -> Unit) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             withContext(NonCancellable) {
                 settingsMutex.withLock {
                     try {
-                        val before = settings ?: withContext(Dispatchers.IO) { readSettings(app) }
-                        val saved = withContext(Dispatchers.IO) { storeSetting(app, before, key, value) }
-                        settings = saved
-                        if (before !== saved) withContext(Dispatchers.IO) { applySetting(app, key) }
+                        write()
                     } catch (_: Exception) {
                         settings = withContext(Dispatchers.IO) { runCatching { readSettings(app) }.getOrNull() } ?: settings
                         writeFailures++
@@ -125,15 +136,78 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
-    fun goBack() {
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            settingsMutex.withLock { onBack() }
+    fun patch(key: String, value: Any) {
+        save {
+            val before = settings ?: withContext(Dispatchers.IO) { readSettings(app) }
+            val saved = withContext(Dispatchers.IO) { storeSetting(app, before, key, value) }
+            settings = saved
+            if (before !== saved) withContext(Dispatchers.IO) { applySetting(app, key) }
         }
     }
 
-    LaunchedEffect(Unit) {
+    fun editDefaults(update: () -> Boolean) {
+        save {
+            defaults = withContext(Dispatchers.IO) {
+                check(update())
+                AlarmDefaults.read(app)
+            }
+        }
+    }
+
+    val tonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) editDefaults { AlarmDefaults.saveTone(app, result.data) }
+    }
+    fun chooseTone() {
+        if (!runCatching { AlarmDefaults.hasPicker(context) }.getOrDefault(false)) {
+            dialog = "basic-sound"
+            return
+        }
+        scope.launch {
+            settingsMutex.withLock {
+                try {
+                    tonePicker.launch(withContext(Dispatchers.IO) { AlarmDefaults.ringtoneIntent(app) })
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: RuntimeException) {
+                    // The picker can disappear between resolveActivity and launch.
+                    dialog = "basic-sound"
+                }
+            }
+        }
+    }
+
+    fun afterWrites(action: () -> Unit) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            settingsMutex.withLock { action() }
+        }
+    }
+
+    fun goBack() {
+        val root = category == null
+        afterWrites {
+            message = null
+            if (root) onBack() else category = null
+        }
+    }
+
+    fun returnFromEditor() {
+        panel = ""
+        settings = null
+        defaults = null
+        message = null
+        reload++
+    }
+
+    LaunchedEffect(reload) {
         try {
-            settingsMutex.withLock { settings = withContext(Dispatchers.IO) { readSettings(app) } }
+            settingsMutex.withLock {
+                val snapshot = withContext(Dispatchers.IO) { readSettings(app) }
+                defaults = withContext(Dispatchers.IO) { runCatching { AlarmDefaults.read(app) }.getOrNull() }
+                advanced = UiSettings.advanced(app)
+                iconOnly = UiSettings.iconOnly(app)
+                if (!advanced) category = null
+                settings = snapshot
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -147,12 +221,8 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             if (result.isFailure) message = app.settingsCopy("Could not update the notification.", "Не удалось обновить уведомление.")
         }
     }
-    val notificationPicker = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        calendarVersion++
-        if (granted) refreshNotification()
-    }
     val androidSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        calendarVersion++
+        accessVersion++
         refreshNotification()
     }
     // Some OEM builds omit the dedicated exact alarm / full-screen settings activity.
@@ -171,14 +241,35 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         Toast.makeText(app, app.settingsCopy("Open the app permissions in Android settings.",
             "Откройте разрешения приложения в настройках Android."), Toast.LENGTH_LONG).show()
     }
+    fun notificationChannels() {
+        openSystemSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+    }
+    val notificationPicker = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        accessVersion++
+        if (granted) refreshNotification()
+    }
+    fun permissionsBlocked(permission: String) = requested == permission &&
+        context.findSettingsActivity()?.shouldShowRequestPermissionRationale(permission) != true
+    fun requestNotifications() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val permission = Manifest.permission.POST_NOTIFICATIONS
+            if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED && !permissionsBlocked(permission)) {
+                requested = permission
+                notificationPicker.launch(permission)
+                return
+            }
+        }
+        notificationChannels()
+    }
     val contactsPicker = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        calendarVersion++
+        accessVersion++
         if (granted) scope.launch(Dispatchers.IO) { BirthdayReceiver.updateAll(context.applicationContext) }
     }
     val calendarPicker = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             panel = "calendar"
-            calendarVersion++
+            message = null
+            accessVersion++
         } else message = calendarAccess
     }
     val logFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
@@ -187,8 +278,10 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             if (selected == null) message = missingFolder else patch("log_folder", selected)
         }
     }
-    val mayReadCalendar = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
-    LaunchedEffect(panel, calendarVersion) {
+    val mayReadCalendar = remember(accessVersion) {
+        context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+    }
+    LaunchedEffect(panel, accessVersion) {
         if (panel == "calendar" && mayReadCalendar) {
             selectedCalendar = EventCalendar.selectedId(app)
             val choices = withContext(Dispatchers.IO) {
@@ -202,7 +295,10 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             withContext(NonCancellable) {
                 settingsMutex.withLock {
                     try {
-                        if (id != EventCalendar.selectedId(app)) withContext(Dispatchers.IO) { EventCalendar.select(app, id) }
+                        if (id != EventCalendar.selectedId(app)) withContext(Dispatchers.IO) {
+                            EventCalendar.select(app, id)
+                            BirthdayReceiver.updateAll(app)
+                        }
                         selectedCalendar = EventCalendar.selectedId(app)
                         message = null
                     } catch (_: RuntimeException) {
@@ -215,6 +311,21 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val current = settings
     val density = InterfaceDensity.from(current?.getInt(InterfaceDensity.KEY) ?: InterfaceDensity.STANDARD.code)
     when (panel) {
+        "database" -> {
+            DatabaseScreen(::returnFromEditor, modifier)
+            return
+        }
+        "alarm-template" -> {
+            val route = remember { mutableStateOf<EditorRoute?>(EditorRoute(CustomInfo.ActionKind.TEMPLATE, 0L)) }
+            if (route.value == null) LaunchedEffect(Unit) { returnFromEditor() }
+            else AlarmsScreen(modifier, editor = route)
+            return
+        }
+        "task-template" -> {
+            val close = { panel = "" }
+            TaskEditor(CustomInfo.ActionKind.TEMPLATE, 0L, modifier.then(predictiveBackModifier(close)), close)
+            return
+        }
         "language" -> {
             LanguageSettingsPage({ panel = "" }, modifier, density)
             return
@@ -247,177 +358,217 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
+    val active = category
+    val notifications = context.getSystemService(NotificationManager::class.java)
+    val hasNotification = remember(accessVersion) { notifications.areNotificationsEnabled() }
+    val hasContacts = remember(accessVersion) {
+        context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+    }
+    val engines = remember(active, accessVersion) {
+        if (active == SettingsSection.Widgets) installedVoices(app) else emptyList()
+    }
+    val themeTitle = settingsCopy("Theme", "Тема")
+    val buttonTitle = settingsCopy("Add button", "Кнопка добавления")
     val densityTitle = settingsCopy("Interface density", "Плотность интерфейса")
+    val snoozeTitle = settingsCopy("Snooze duration", "Длительность откладывания")
+    val voiceTitle = settingsCopy("Text-to-speech engine", "Синтезатор речи")
+    val subtitle = active?.let { settingsCopy(it.en, it.ru) }
     SettingsPage(
-        stableLabel("settings", settingsCopy("Settings", "Настройки")),
+        subtitle ?: stableLabel("settings", settingsCopy("Settings", "Настройки")),
         ::goBack,
         modifier,
         settings = true,
+        root = active == null,
         density = density,
-        // Do not clamp a restored scroll position while the rows are loading.
-        scrollState = if (current == null) rememberScrollState() else rootScroll,
+        // Keep the index position even when a nested editor replaces the whole page.
+        scrollState = if (current == null) rememberScrollState() else if (active == null) rootScroll else sectionScroll,
     ) {
-        current?.let { values ->
-            SettingsCategory(SettingsSection.Appearance, sections, settingsCopy("Appearance", "Оформление")) {
-                SettingsLink(settingsCopy("Interface", "Интерфейс"), currentValue = "Material 3 Expressive") {
-                    scope.launch {
-                        settingsMutex.withLock { context.findSettingsActivity()?.let(UiSettings::choose) }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (current == null) {
+            if (message != null) TextButton(onClick = { message = null; reload++ }) {
+                Text(settingsCopy("Try again", "Повторить"))
+            }
+            return@SettingsPage
+        }
+        if (active == null) {
+            SettingsMode(advanced) {
+                UiSettings.setAdvanced(app, it)
+                advanced = UiSettings.advanced(app)
+            }
+            if (advanced) {
+                for (section in SettingsSection.entries) {
+                    SettingsCategory(section) { category = section }
+                }
+                return@SettingsPage
+            }
+        }
+
+        // Each simple row uses the same value and click handler on its advanced page.
+        if (active == null || active == SettingsSection.Appearance) {
+            SettingsGroup(if (active == null) settingsCopy("Appearance", "Оформление") else settingsCopy("Style", "Стиль")) {
+                SettingsLink(settingsCopy("Interface", "Интерфейс"), "Material 3 Expressive") {
+                    afterWrites { context.findSettingsActivity()?.let(UiSettings::choose) }
+                }
+                SettingsLink(themeTitle, themeLabel(current.getString(APPEARANCE_MODE))) { dialog = APPEARANCE_MODE }
+                if (active != null) {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        LegacyToggle(WALLPAPER_COLORS, settingsCopy("Wallpaper colors", "Цвета обоев"), current, ::patch)
                     }
+                    SettingsLink(buttonTitle, buttonLabel(iconOnly)) { dialog = "add-button" }
+                    SettingsLink(densityTitle, density.label()) { dialog = InterfaceDensity.KEY }
+                    SettingsLink(stableLabel("language", settingsCopy("Language", "Язык"))) { panel = "language" }
                 }
-                LegacyToggle(TASKS_VISIBLE, settingsCopy("Show Tasks", "Показывать раздел Задачи"), values, ::patch)
-                LegacyToggle(EVENTS_VISIBLE, settingsCopy("Show Events", "Показывать раздел События"), values, ::patch)
+            }
+            if (active != null) SettingsGroup(settingsCopy("Home screen", "Главный экран")) {
                 LegacyToggle(NEAREST_VISIBLE, settingsCopy("Show next alarm card",
-                    "Показывать карточку ближайшего будильника"), values, ::patch)
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                for ((value, title) in listOf(
-                    "system" to settingsCopy("System theme", "Системная тема"),
-                    "light" to settingsCopy("Light theme", "Светлая тема"),
-                    "dark" to settingsCopy("Dark theme", "Тёмная тема"),
-                )) {
-                    SettingsChoice(title, values.getString(APPEARANCE_MODE) == value) { patch(APPEARANCE_MODE, value) }
-                }
-                if (Build.VERSION.SDK_INT >= 31) SettingsSwitch(
-                    settingsCopy("Wallpaper colors", "Цвета обоев"), values.getInt(WALLPAPER_COLORS) != 0,
-                ) {
-                    patch(WALLPAPER_COLORS, if (it) 1 else 0)
-                }
-                SettingsLink(
-                    densityTitle,
-                    settingsCopy(
-                        "Adjust how closely items are spaced and how much information fits on the screen",
-                        "Настройте компактность элементов и количество информации, отображаемой на экране",
-                    ),
-                    currentValue = density.label(),
-                ) { dialog = InterfaceDensity.KEY }
-                SettingsLink(stableLabel("language", settingsCopy("Language", "Язык"))) { panel = "language" }
-                SettingsSwitch(stableLabel("show_tabs_panel", "Show tab panel"), values.getInt("show_tabs_panel") != 0,
+                    "Показывать карточку ближайшего будильника"), current, ::patch)
+                SettingsSwitch(stableLabel("show_tabs_panel", "Show tab panel"), current.getInt("show_tabs_panel") != 0,
                     settingsCopy("When hidden, switch sections in More options.",
                         "Если панель скрыта, переключать разделы можно в меню «Дополнительно».")) {
                     patch("show_tabs_panel", if (it) 1 else 0)
                 }
-                LegacyToggle("ignore_screen_rotation", stableLabel("ignore_screen_rotation", "Ignore screen rotation"), values, ::patch)
+                LegacyToggle("ignore_screen_rotation", stableLabel("ignore_screen_rotation", "Ignore screen rotation"), current, ::patch)
             }
-            SettingsCategory(SettingsSection.Alarms, sections, stableLabel("alarms", settingsCopy("Alarms", "Будильники"))) {
-                val wake = values.getInt(NotificationOptions.WAKE) != 0
-                SettingsSwitch(settingsCopy("Wake screen when the alarm rings", "Включать экран при срабатывании"), wake,
-                    settingsCopy("Show the alarm immediately, regardless of sound or vibration delays.",
-                        "Пробуждать экран и показывать окно будильника сразу, независимо от задержек звука и вибрации."),
-                ) { patch(NotificationOptions.WAKE, if (it) 1 else 0) }
-                if (wake && Build.VERSION.SDK_INT >= 34 &&
-                    !context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) {
-                    SettingsLink(settingsCopy("Allow full-screen alarms", "Разрешить полноэкранный сигнал"),
-                        settingsCopy("Android may only show a notification on the lock screen.",
-                            "На заблокированном экране Android может показать только уведомление.")) {
-                        val uri = Uri.fromParts("package", context.packageName, null)
-                        openSystemSettings(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, uri))
+        }
+        if (active == null || active == SettingsSection.Alarms) {
+            SettingsGroup(settingsCopy("New alarms", "Новые будильники")) {
+                val template = defaults
+                if (template == null) {
+                    SettingsLink(settingsCopy("Retry loading the template", "Загрузить шаблон ещё раз")) { reload++ }
+                } else {
+                    SettingsLink(settingsCopy("Ringtone", "Мелодия"), template.soundLabel, open = ::chooseTone)
+                    if (vibrator) SettingsSwitch(settingsCopy("Vibration", "Вибрация"), template.vibration) { on ->
+                        editDefaults { AlarmDefaults.setVibration(app, on) }
+                    }
+                    SettingsLink(snoozeTitle, snoozeLabel(template.snooze)) { dialog = "snooze" }
+                }
+                if (active != null) {
+                    SettingsLink(settingsCopy("Alarm template", "Шаблон будильника"),
+                        settingsCopy("Volume, patterns, delays, repeats and more.",
+                            "Громкость, рисунок вибрации, задержки, повторы и другие параметры.")) {
+                        afterWrites { panel = "alarm-template" }
                     }
                 }
-                LegacyToggle("use_device_sound_profiles", stableLabel("ignore_silent_mode", "Ignore silent mode"), values, ::patch, inverted = true)
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                Text(
-                    settingsCopy("When saving", "При сохранении"),
-                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp).semantics { heading() },
-                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-                )
-                SettingsSwitch(
-                    settingsCopy("Turn on new alarms automatically", "Автоматически включать новые будильники"),
-                    values.getInt(NotificationOptions.AUTO_NEW) != 0,
-                    settingsCopy("Turn on a new alarm as soon as you save it.",
-                        "Активировать новый будильник сразу после его сохранения."),
-                ) { patch(NotificationOptions.AUTO_NEW, if (it) 1 else 0) }
-                SettingsSwitch(
-                    settingsCopy("Turn on alarms after editing", "Автоматически включать будильники после редактирования"),
-                    values.getInt(NotificationOptions.AUTO_EDIT) != 0,
-                    settingsCopy("Turn on a disabled alarm when you save changes.",
-                        "Активировать отключённый будильник после сохранения изменений."),
-                ) { patch(NotificationOptions.AUTO_EDIT, if (it) 1 else 0) }
             }
-            SettingsCategory(SettingsSection.Notifications, sections, stringResource(R.string.ex_notification_options)) {
-                NotificationToggle(NotificationOptions.MESSAGE, R.string.ex_alarm_message,
-                    R.string.ex_alarm_message_summary, values, ::patch)
-                val upcoming = values.getInt(NotificationOptions.MESSAGE) != 0
-                SettingsLink(
-                    settingsCopy("Show notification before alarm", "Показывать уведомление до срабатывания"),
-                    noticeIntervalLabel(true, values.getInt(NotificationOptions.LEAD)),
-                    enabled = upcoming,
-                ) { dialog = NotificationOptions.LEAD }
-                val after = values.getInt(NotificationOptions.AFTER, -1)
-                val limit = if (after > 0) settingsCopy(
-                    "If the next alarm is close, the wait is shortened to leave up to 5 minutes to skip it within your notice period.",
-                    "Если следующий сигнал близко, задержка сократится. На пропуск останется до 5 минут в пределах выбранного интервала.",
-                ) else ""
-                SettingsLink(
-                    settingsCopy("Show next alarm", "Показывать следующий будильник"),
-                    noticeIntervalLabel(false, after) + if (limit.isEmpty()) "" else "\n$limit",
-                    enabled = upcoming,
-                ) { dialog = NotificationOptions.AFTER }
-                SettingsSwitch(settingsCopy("Swipe the notification to skip the next alarm",
-                    "Пропуск будильника смахиванием уведомления"), values.getInt(NotificationOptions.SKIP) != 0,
-                    if (upcoming) settingsCopy(
-                        "Swiping skips only the next occurrence. Later repeats stay scheduled. Clear all may also skip the next alarm, even when the stop button requires a long press.",
-                        "Смахивание отменяет только ближайший сигнал. Дальнейшее расписание сохранится. Команда «Очистить все уведомления» также может отменить ближайшее срабатывание будильника. Удерживать кнопку для этого не потребуется.",
-                    ) else settingsCopy("Enable the upcoming alarm notification first. Swipe to skip is currently inactive.",
-                        "Сначала включите «Уведомление о времени до будильника». Пока оно выключено, пропуск смахиванием не работает."),
-                    enabled = upcoming,
-                ) { patch(NotificationOptions.SKIP, if (it) 1 else 0) }
-                NotificationToggle(NotificationOptions.SWIPE, R.string.ex_alarm_swipe,
-                    R.string.ex_alarm_swipe_summary, values, ::patch)
+            if (active != null) AlarmSettings(current, accessVersion, ::patch) { action ->
+                openSystemSettings(Intent(action, appUri))
+            }
+        }
+        if (active == SettingsSection.Stop) StopSettings(current, ::patch)
+        if (active == null || active == SettingsSection.Notifications) {
+            SettingsGroup(if (active == null) settingsCopy("Notifications", "Уведомления")
+                else settingsCopy("Upcoming alarm", "Ближайший будильник")) {
+                SettingsSwitch(settingsCopy("Upcoming alarm notification", "Уведомление о ближайшем будильнике"),
+                    current.getInt(NotificationOptions.MESSAGE) != 0,
+                    when {
+                        !hasNotification -> stringResource(R.string.event_reminder_blocked)
+                        active != null -> stringResource(R.string.ex_alarm_message_summary)
+                        else -> null
+                    },
+                ) { on ->
+                    patch(NotificationOptions.MESSAGE, if (on) 1 else 0)
+                    if (on && !hasNotification) requestNotifications()
+                }
+                if (active != null && current.getInt(NotificationOptions.MESSAGE) != 0) {
+                    UpcomingSettings(current, ::patch) { dialog = it }
+                }
+            }
+            if (active != null) SettingsGroup(settingsCopy("Display", "Отображение")) {
                 NotificationToggle(NotificationOptions.COUNTDOWN, R.string.ex_alarm_countdown,
-                    R.string.ex_alarm_countdown_summary, values, ::patch)
+                    R.string.ex_alarm_countdown_summary, current, ::patch)
+                SettingsLink(settingsCopy("Notification channels", "Каналы уведомлений"),
+                    if (hasNotification) settingsCopy("Manage in Android", "Настроить в Android")
+                    else settingsCopy("Notifications are off in Android", "В Android отключены уведомления"),
+                    open = ::requestNotifications)
             }
-            SettingsCategory(SettingsSection.Stop, sections, settingsCopy("Stop and snooze", "Остановка и отсрочка")) {
-                LegacyToggle("alarm_shake_to_stop", stableLabel("settings_alarm_shake_to_stop_label", "Shake to stop"), values, ::patch)
-                LegacyToggle("alarm_flip_to_stop", stableLabel("settings_alarm_flip_to_stop_label", "Flip to stop"), values, ::patch)
-                LegacyToggle("alarm_long_click_to_stop", stableLabel("settings_alarm_long_click_to_stop_label", "Press and hold"), values, ::patch)
+        }
+        if (active == null || active == SettingsSection.Events) {
+            SettingsGroup(if (active == null) settingsCopy("Tasks and events", "Задачи и события")
+                else settingsCopy("Sections", "Разделы")) {
+                LegacyToggle(TASKS_VISIBLE, settingsCopy("Show Tasks", "Показывать раздел Задачи"), current, ::patch)
+                LegacyToggle(EVENTS_VISIBLE, settingsCopy("Show Events", "Показывать раздел События"), current, ::patch)
+                if (active != null) SettingsLink(settingsCopy("Task template", "Шаблон задачи"),
+                    settingsCopy("Reminders and repeat rules for new tasks.", "Напоминания и повторы для новых задач.")) {
+                    afterWrites { panel = "task-template" }
+                }
             }
-            SettingsCategory(SettingsSection.Widgets, sections, settingsCopy("Widgets and voice", "Виджеты и голос")) {
+            if (active != null) {
+                val sound = current.getInt("birthdays_notify_sound_flag") != 0
+                val vibrate = current.getInt("birthdays_notify_vibrate_flag") != 0
+                val channel = ReminderNotifications.channelId(false, sound, vibrate)
+                val blocked = remember(channel, accessVersion) {
+                    notifications.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE
+                }
+                EventSettings(current, vibrator, writeFailures, hasNotification && !blocked, ::patch, { dialog = "time" }) {
+                    when {
+                        !notifications.areNotificationsEnabled() -> requestNotifications()
+                        notifications.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE ->
+                            openSystemSettings(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                .putExtra(Settings.EXTRA_CHANNEL_ID, channel))
+                        else -> runCatching { BirthdayReceiver.example(context, sound, vibrate) }
+                            .onFailure { message = context.settingsCopy("Preview unavailable.", "Предпросмотр недоступен.") }
+                    }
+                }
+                SettingsGroup(settingsCopy("Contacts and calendar", "Контакты и календарь")) {
+                    SettingsLink(settingsCopy("Birthdays from contacts", "Дни рождения из контактов"),
+                        if (hasContacts) settingsCopy("Allowed", "Доступ разрешён") else settingsCopy("Access required", "Нужен доступ")) {
+                        if (hasContacts || permissionsBlocked(Manifest.permission.READ_CONTACTS)) {
+                            openSystemSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appUri))
+                        } else {
+                            requested = Manifest.permission.READ_CONTACTS
+                            contactsPicker.launch(Manifest.permission.READ_CONTACTS)
+                        }
+                    }
+                    SettingsLink(settingsCopy("Calendar", "Календарь"),
+                        settingsCopy("Select a calendar for Events.", "Выберите календарь для раздела «События».")) {
+                        when {
+                            mayReadCalendar -> panel = "calendar"
+                            permissionsBlocked(Manifest.permission.READ_CALENDAR) ->
+                                openSystemSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appUri))
+                            else -> {
+                                requested = Manifest.permission.READ_CALENDAR
+                                calendarPicker.launch(Manifest.permission.READ_CALENDAR)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (active == SettingsSection.Widgets) {
+            SettingsGroup(settingsCopy("Widgets", "Виджеты")) {
                 SettingsSlider(
-                    stableLabel("settings_widget_transparency", "Widget transparency"),
-                    values.getInt("widget_transp_percent").coerceIn(0, 100),
+                    settingsCopy("Widget transparency, %", "Прозрачность виджета, %"),
+                    current.getInt("widget_transp_percent").coerceIn(0, 100),
                     maximum = 100, reset = writeFailures, step = 10,
                 ) { patch("widget_transp_percent", it) }
-                SettingsLink(
-                    settingsCopy("Text-to-speech engine", "Синтезатор речи"),
-                    values.getString("voice_tts_engine").orEmpty().ifBlank { settingsCopy("System default", "Системный") },
-                ) { dialog = "voice_tts_engine" }
             }
-            SettingsCategory(SettingsSection.Events, sections, settingsCopy("Event and birthday reminders", "Напоминания о событиях и днях рождения")) {
-                LegacyToggle("birthdays_notify_enabled", stableLabel("settings_birthdays_notify_enabled", "Remind"), values, ::patch)
-                if (values.getInt("birthdays_notify_enabled") != 0) {
-                    val minute = values.getInt("birthdays_notify_time_minutes").coerceIn(0, 1439)
-                    val time = LocalTime.of(minute / 60, minute % 60).format(
-                        DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"),
-                    )
-                    SettingsLink(stableLabel("settings_birthdays_notify_time", "Time"), time) { dialog = "time" }
-                    LegacyToggle("birthdays_notify_sound_flag", stableLabel("sound", "Sound"), values, ::patch)
-                    LegacyToggle("birthdays_notify_vibrate_flag", stableLabel("vibration", "Vibration"), values, ::patch)
-                    SettingsSlider(stableLabel("settings_birthdays_notify_before_days", "Days in advance"),
-                        values.getInt("birthdays_notify_before_days").coerceIn(0, 7), 7, reset = writeFailures,
-                    ) { patch("birthdays_notify_before_days", it) }
-                    if (values.getInt("birthdays_notify_before_days") > 0) {
-                        LegacyToggle("birthdays_notify_before_days_everyday", stableLabel("settings_birthdays_notify_before_days_everyday", "Every day"), values, ::patch)
-                    }
-                    SettingsLink(stableLabel("preview", "Preview")) {
-                        BirthdayReceiver.example(context, values.getInt("birthdays_notify_sound_flag") != 0,
-                            values.getInt("birthdays_notify_vibrate_flag") != 0)
-                    }
-                }
-                SettingsLink(settingsCopy("Calendar", "Календарь")) {
-                    if (mayReadCalendar) panel = "calendar" else calendarPicker.launch(Manifest.permission.READ_CALENDAR)
+            val engine = current.getString("voice_tts_engine").orEmpty()
+            if (engines.isNotEmpty() || engine.isNotBlank()) SettingsGroup(settingsCopy("Voice", "Голос")) {
+                SettingsLink(voiceTitle, engines.firstOrNull { it.first == engine }?.second
+                    ?: engine.ifBlank { settingsCopy("System default", "Системный") }) { dialog = "voice" }
+            }
+        }
+        if (active == SettingsSection.Data) {
+            SettingsGroup(settingsCopy("Data", "Данные")) {
+                SettingsLink(settingsCopy("Backup and restore", "Резервное копирование"),
+                    settingsCopy("Save, import or switch the working database.",
+                        "Сохранить копию, импортировать или сменить рабочую базу.")) {
+                    afterWrites { panel = "database" }
                 }
             }
-            SettingsCategory(SettingsSection.Log, sections, stableLabel("log_title", settingsCopy("Diagnostic log", "Диагностический журнал"))) {
-                LegacyToggle("log_enabled", stableLabel("log_enabled_label", "Enable logging"), values, ::patch)
-                SettingsLink(stableLabel("folder", "Folder"), values.getString("log_folder").orEmpty().ifBlank {
+            SettingsGroup(settingsCopy("Diagnostic log", "Диагностический журнал")) {
+                LegacyToggle("log_enabled", stableLabel("log_enabled_label", "Enable logging"), current, ::patch)
+                SettingsLink(stableLabel("folder", "Folder"), current.getString("log_folder").takeUnless { it == app.filesDir.path }.orEmpty().ifBlank {
                     settingsCopy("App storage", "Папка приложения")
                 }) { dialog = "log-folder" }
-                SettingsLink(stableLabel("file", "File"), values.getString("log_filename").orEmpty().ifBlank { LOG_NAME }) {
+                SettingsLink(stableLabel("file", "File"), current.getString("log_filename").orEmpty().ifBlank { LOG_NAME }) {
                     dialog = "log_filename"
                 }
-                if (values.getInt("log_enabled") != 0) {
+                if (current.getInt("log_enabled") != 0) {
                     SettingsLink(stableLabel("log_open", "Open log")) {
                         scope.launch {
-                            logText = withContext(Dispatchers.IO) { readLog(values) }
+                            logText = withContext(Dispatchers.IO) { readLog(current) }
                             panel = "log"
                         }
                     }
@@ -425,46 +576,65 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
         }
-        SettingsCategory(SettingsSection.Permissions, sections, settingsCopy("Android permissions", "Разрешения Android")) {
-            val notifications = context.getSystemService(NotificationManager::class.java)
-            val permissionRefresh = calendarVersion
-            val hasNotification = remember(permissionRefresh) { notifications.areNotificationsEnabled() }
-            val hasContacts = remember(permissionRefresh) {
-                context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-            }
-            val uri = Uri.parse("package:${context.packageName}")
-            SettingsLink(
-                settingsCopy("Notifications", "Уведомления"),
-                if (hasNotification) settingsCopy("Allowed", "Разрешены") else settingsCopy("Access required", "Нужен доступ"),
-            ) {
-                if (Build.VERSION.SDK_INT >= 33 && !hasNotification && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) notificationPicker.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else openSystemSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-            }
-            SettingsLink(settingsCopy("Contacts", "Контакты"),
-                if (hasContacts) settingsCopy("Allowed", "Разрешены") else settingsCopy("Access required", "Нужен доступ"),
-            ) {
-                if (hasContacts) openSystemSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
-                else contactsPicker.launch(Manifest.permission.READ_CONTACTS)
-            }
-            if (Build.VERSION.SDK_INT >= 34) {
-                SettingsLink(settingsCopy("Full-screen alarm", "Полноэкранный сигнал"),
-                    if (notifications.canUseFullScreenIntent()) settingsCopy("Allowed", "Разрешён") else settingsCopy("Access required", "Нужен доступ"),
-                ) { openSystemSettings(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, uri)) }
-            }
-            if (Build.VERSION.SDK_INT >= 31) {
-                val exact = PlatformAlarm.exactAllowed(context)
-                SettingsLink(settingsCopy("Exact alarms", "Точные будильники"),
-                    if (exact) settingsCopy("Allowed", "Разрешены") else settingsCopy("Access required", "Нужен доступ"),
-                ) {
-                    openSystemSettings(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, uri))
+    }
+
+    val closeDialog = { dialog = "" }
+    when (dialog) {
+        APPEARANCE_MODE -> if (current != null) {
+            SettingsDialog(themeTitle, closeDialog) {
+                for (value in listOf("system", "light", "dark")) {
+                    SettingsChoice(themeLabel(value), current.getString(APPEARANCE_MODE) == value) {
+                        patch(APPEARANCE_MODE, value)
+                        closeDialog()
+                    }
                 }
             }
         }
-        message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    }
-
-    when (dialog) {
+        "add-button" -> SettingsDialog(buttonTitle, closeDialog) {
+            for (only in listOf(false, true)) {
+                SettingsChoice(buttonLabel(only), iconOnly == only) {
+                    UiSettings.setIconOnly(app, only)
+                    iconOnly = UiSettings.iconOnly(app)
+                    closeDialog()
+                }
+            }
+        }
+        "basic-sound" -> SettingsDialog(settingsCopy("Ringtone", "Мелодия"), closeDialog) {
+            for (enabled in listOf(true, false)) {
+                SettingsLink(if (enabled) settingsCopy("Default ringtone", "По умолчанию")
+                    else settingsCopy("Silent", "Без звука")) {
+                    editDefaults { AlarmDefaults.setSound(app, enabled) }
+                    closeDialog()
+                }
+            }
+        }
+        "snooze" -> defaults?.let { template ->
+            SettingsDialog(snoozeTitle, closeDialog) {
+                val options = remember(template) { (AlarmDefaults.snoozeChoices().toList() + template.snooze).distinct().sorted() }
+                for (minutes in options) {
+                    SettingsChoice(snoozeLabel(minutes), minutes == template.snooze) {
+                        if (minutes != template.snooze) editDefaults { AlarmDefaults.setSnooze(app, minutes) }
+                        closeDialog()
+                    }
+                }
+            }
+        }
+        "voice" -> if (current != null) {
+            SettingsDialog(voiceTitle, closeDialog) {
+                val selected = current.getString("voice_tts_engine").orEmpty()
+                SettingsChoice(settingsCopy("System default", "Системный"), selected.isBlank()) {
+                    patch("voice_tts_engine", "")
+                    closeDialog()
+                }
+                for ((pkg, label) in engines) {
+                    SettingsChoice(label, selected == pkg) {
+                        patch("voice_tts_engine", pkg)
+                        closeDialog()
+                    }
+                }
+                SettingsLink(settingsCopy("Enter package name", "Указать имя пакета")) { dialog = "voice_tts_engine" }
+            }
+        }
         NotificationOptions.LEAD, NotificationOptions.AFTER -> current?.let { values ->
             val field = dialog
             if (values.getInt(NotificationOptions.MESSAGE) != 0) {
@@ -478,21 +648,14 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
         }
         InterfaceDensity.KEY -> if (current != null) {
-            PredictiveAlertDialog(
-                onDismissRequest = { dialog = "" },
-                title = { Text(densityTitle) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
-                        for (option in InterfaceDensity.entries) {
-                            SettingsChoice(option.label(), option == density) {
-                                patch(InterfaceDensity.KEY, option.code)
-                                dialog = ""
-                            }
-                        }
+            SettingsDialog(densityTitle, closeDialog) {
+                for (option in InterfaceDensity.entries) {
+                    SettingsChoice(option.label(), option == density) {
+                        patch(InterfaceDensity.KEY, option.code)
+                        closeDialog()
                     }
-                },
-                confirmButton = { TextButton(onClick = { dialog = "" }) { Text(settingsCopy("Cancel", "Отмена")) } },
-            )
+                }
+            }
         }
         "time" -> current?.let { values ->
             val minutes = values.getInt("birthdays_notify_time_minutes").coerceIn(0, 1439)
@@ -505,7 +668,7 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         "voice_tts_engine", "log_filename" -> current?.let { values ->
             val field = dialog
             val voice = field == "voice_tts_engine"
-            val title = if (voice) settingsCopy("Text-to-speech engine", "Синтезатор речи")
+            val title = if (voice) voiceTitle
                 else stableLabel("file", "File")
             var input by rememberSaveable(field) { mutableStateOf(values.getString(field).orEmpty()) }
             val valid = validTextSetting(field, input.trim())
@@ -555,7 +718,7 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         OutlinedTextField(path, { path = it }, label = { Text(settingsCopy("Folder path", "Путь к папке")) }, singleLine = true)
                         TextButton(onClick = {
                             dialog = ""
-                            logFolderPicker.launch(null)
+                            runCatching { logFolderPicker.launch(null) }.onFailure { message = missingFolder }
                         }) { Text(settingsCopy("Choose folder", "Выбрать папку")) }
                         TextButton(onClick = { path = context.filesDir.path }) {
                             Text(settingsCopy("Use app storage", "Папка приложения"))
@@ -565,6 +728,161 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 confirmButton = { TextButton(onClick = { patch("log_folder", path.trim()); dialog = "" }, enabled = validTextSetting("log_folder", path.trim())) { Text(stableLabel("done", "Done")) } },
                 dismissButton = { TextButton(onClick = { dialog = "" }) { Text(settingsCopy("Cancel", "Отмена")) } },
             )
+        }
+    }
+}
+
+@Composable
+private fun SettingsDialog(title: String, dismiss: () -> Unit, content: @Composable () -> Unit) {
+    PredictiveAlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(title) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) { content() } },
+        confirmButton = { TextButton(onClick = dismiss) { Text(settingsCopy("Cancel", "Отмена")) } },
+    )
+}
+
+@Composable
+private fun themeLabel(value: String?) = when (value) {
+    "light" -> settingsCopy("Light theme", "Светлая тема")
+    "dark" -> settingsCopy("Dark theme", "Тёмная тема")
+    else -> settingsCopy("System theme", "Системная тема")
+}
+
+@Composable
+private fun buttonLabel(iconOnly: Boolean) = if (iconOnly) settingsCopy("“+” icon only", "Только значок «+»")
+    else settingsCopy("With label", "С подписью")
+
+@Composable
+private fun snoozeLabel(minutes: Int) = when {
+    minutes == 0 -> settingsCopy("Off", "Выключено")
+    minutes < 60 -> settingsCopy("$minutes min", "$minutes мин")
+    minutes % 60 == 0 -> settingsCopy("${minutes / 60} h", "${minutes / 60} ч")
+    else -> settingsCopy("${minutes / 60} h ${minutes % 60} min", "${minutes / 60} ч ${minutes % 60} мин")
+}
+
+private fun installedVoices(context: Context): List<Pair<String, String>> = runCatching {
+    val manager = context.packageManager
+    manager.queryIntentServices(Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0)
+        .mapNotNull { entry ->
+            val pkg = entry.serviceInfo?.packageName ?: return@mapNotNull null
+            if (validTextSetting("voice_tts_engine", pkg)) pkg to entry.loadLabel(manager).toString() else null
+        }
+        .distinctBy { it.first }.sortedBy { it.second }
+}.getOrDefault(emptyList())
+
+@Composable
+private fun AlarmSettings(values: Bundle, accessVersion: Int, patch: (String, Int) -> Unit, system: (String) -> Unit) {
+    val context = LocalContext.current
+    SettingsGroup(settingsCopy("When saving", "При сохранении")) {
+        LegacyToggle(NotificationOptions.AUTO_NEW,
+            settingsCopy("Turn on new alarms automatically", "Автоматически включать новые будильники"), values, patch)
+        SettingsSwitch(
+            settingsCopy("Turn on alarms after editing", "Автоматически включать будильники после редактирования"),
+            values.getInt(NotificationOptions.AUTO_EDIT) != 0,
+            settingsCopy("Turn on a disabled alarm when you save changes.",
+                "Активировать отключённый будильник после сохранения изменений."),
+        ) { patch(NotificationOptions.AUTO_EDIT, if (it) 1 else 0) }
+    }
+    SettingsGroup(settingsCopy("When ringing", "При срабатывании")) {
+        SettingsSwitch(settingsCopy("Wake screen when the alarm rings", "Включать экран при срабатывании"),
+            values.getInt(NotificationOptions.WAKE) != 0,
+            settingsCopy("Show the alarm immediately, regardless of sound or vibration delays.",
+                "Открывать окно сразу, независимо от задержек звука и вибрации."),
+        ) { patch(NotificationOptions.WAKE, if (it) 1 else 0) }
+        SettingsSwitch(stableLabel("ignore_silent_mode", "Ignore silent mode"),
+            values.getInt("use_device_sound_profiles") == 0,
+            settingsCopy("When off, sound and vibration follow your phone's sound profile.",
+                "Если выключить, звук и вибрация будут зависеть от звукового профиля телефона."),
+        ) { patch("use_device_sound_profiles", if (it) 0 else 1) }
+        if (Build.VERSION.SDK_INT >= 34) {
+            val full = remember(accessVersion) { context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent() }
+            SettingsLink(settingsCopy("Full-screen alarm", "Полноэкранный сигнал"),
+                if (full) settingsCopy("Allowed", "Разрешён") else settingsCopy(
+                    "Android may only show a notification on the lock screen.",
+                    "На заблокированном экране Android может показать только уведомление."),
+            ) { system(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT) }
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            val exact = remember(accessVersion) { PlatformAlarm.exactAllowed(context) }
+            // Android 13+ grants USE_EXACT_ALARM at install time, without a user toggle.
+            if (Build.VERSION.SDK_INT <= 32 || !exact) SettingsLink(
+                settingsCopy("Exact alarms", "Точные будильники"),
+                if (exact) settingsCopy("Allowed", "Разрешены") else settingsCopy("Access required", "Нужен доступ"),
+            ) { system(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM) }
+        }
+    }
+}
+
+@Composable
+private fun StopSettings(values: Bundle, patch: (String, Int) -> Unit) {
+    val context = LocalContext.current
+    val hasMotion = remember(context) {
+        context.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
+    }
+    SettingsGroup(settingsCopy("While ringing", "Во время звонка")) {
+        LegacyToggle("alarm_long_click_to_stop", settingsCopy("Hold to stop or snooze",
+            "Удерживать кнопку для остановки или откладывания"), values, patch)
+        NotificationToggle(NotificationOptions.SWIPE, R.string.ex_alarm_swipe, R.string.ex_alarm_swipe_summary, values, patch)
+    }
+    if (hasMotion) SettingsGroup(settingsCopy("Gestures", "Жесты")) {
+        Text(settingsCopy("Snoozes the alarm if snooze is set, otherwise stops it.",
+            "При заданной отсрочке сигнал откладывается, иначе останавливается."),
+            Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LegacyToggle("alarm_shake_to_stop", stableLabel("settings_alarm_shake_to_stop_label", "Shake device"), values, patch)
+        LegacyToggle("alarm_flip_to_stop", stableLabel("settings_alarm_flip_to_stop_label", "Flip device"), values, patch)
+    }
+}
+
+@Composable
+private fun UpcomingSettings(values: Bundle, patch: (String, Int) -> Unit, showDialog: (String) -> Unit) {
+    SettingsLink(
+        settingsCopy("Show notification before alarm", "Показывать уведомление до срабатывания"),
+        noticeIntervalLabel(true, values.getInt(NotificationOptions.LEAD)),
+    ) { showDialog(NotificationOptions.LEAD) }
+    val after = values.getInt(NotificationOptions.AFTER, -1)
+    val limit = if (after > 0) settingsCopy(
+        "If the next alarm is close, the wait is shortened to leave up to 5 minutes to skip it within your notice period.",
+        "Если следующий сигнал близко, задержка сократится. На пропуск останется до 5 минут в пределах выбранного интервала.",
+    ) else ""
+    SettingsLink(
+        settingsCopy("Show next alarm", "Показывать следующий будильник"),
+        noticeIntervalLabel(false, after) + if (limit.isEmpty()) "" else "\n$limit",
+    ) { showDialog(NotificationOptions.AFTER) }
+    SettingsSwitch(settingsCopy("Swipe the notification to skip the next alarm",
+        "Пропуск будильника смахиванием уведомления"), values.getInt(NotificationOptions.SKIP) != 0,
+        settingsCopy(
+            "Swiping skips only the next occurrence. Later repeats stay scheduled. Clear all may also skip it without a long press.",
+            "Смахивание пропускает только ближайший сигнал. Команда «Очистить все уведомления» тоже может пропустить его без удержания кнопки.",
+        ),
+    ) { patch(NotificationOptions.SKIP, if (it) 1 else 0) }
+}
+
+@Composable
+private fun EventSettings(values: Bundle, vibrator: Boolean, failures: Int, canPreview: Boolean,
+                          patch: (String, Int) -> Unit, chooseTime: () -> Unit, preview: () -> Unit) {
+    val context = LocalContext.current
+    SettingsGroup(settingsCopy("Events and birthdays", "События и дни рождения")) {
+        LegacyToggle("birthdays_notify_enabled", settingsCopy("Reminders", "Напоминания"), values, patch)
+        if (values.getInt("birthdays_notify_enabled") != 0) {
+            val minute = values.getInt("birthdays_notify_time_minutes").coerceIn(0, 1439)
+            val time = LocalTime.of(minute / 60, minute % 60).format(
+                DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"),
+            )
+            SettingsLink(settingsCopy("Reminder time", "Время напоминания"), time, open = chooseTime)
+            LegacyToggle("birthdays_notify_sound_flag", stableLabel("sound", "Sound"), values, patch)
+            if (vibrator) LegacyToggle("birthdays_notify_vibrate_flag", stableLabel("vibration", "Vibration"), values, patch)
+            SettingsSlider(settingsCopy("Days in advance", "За сколько дней напоминать"),
+                values.getInt("birthdays_notify_before_days").coerceIn(0, 7), 7, reset = failures,
+            ) { patch("birthdays_notify_before_days", it) }
+            if (values.getInt("birthdays_notify_before_days") > 0) {
+                LegacyToggle("birthdays_notify_before_days_everyday", settingsCopy("Remind every day",
+                    "Напоминать каждый день"), values, patch)
+            }
+            if (canPreview) SettingsLink(stableLabel("preview", "Preview"), open = preview)
+            else SettingsLink(settingsCopy("Notification channels", "Каналы уведомлений"),
+                stringResource(R.string.event_reminder_blocked), open = preview)
         }
     }
 }
@@ -598,11 +916,9 @@ private fun SettingsSwitch(title: String, checked: Boolean, detail: String? = nu
 
 @Composable
 private fun LegacyToggle(
-    key: String, title: String, values: Bundle, change: (String, Int) -> Unit, inverted: Boolean = false,
+    key: String, title: String, values: Bundle, change: (String, Int) -> Unit,
 ) {
-    SettingsSwitch(title, (values.getInt(key) != 0) != inverted) {
-        change(key, if (it != inverted) 1 else 0)
-    }
+    SettingsSwitch(title, values.getInt(key) != 0) { change(key, if (it) 1 else 0) }
 }
 
 @Composable
@@ -617,13 +933,12 @@ private fun SettingsChoice(title: String, selected: Boolean, choose: () -> Unit)
 
 @Composable
 private fun SettingsLink(
-    title: String, detail: String = "", currentValue: String? = null, enabled: Boolean = true, open: () -> Unit,
+    title: String, detail: String = "", open: () -> Unit,
 ) {
     ListItem(
         headlineContent = { Text(title) },
-        overlineContent = currentValue?.let { { Text(it, color = MaterialTheme.colorScheme.primary) } },
-        supportingContent = { if (detail.isNotEmpty()) Text(detail) },
-        modifier = Modifier.alpha(if (enabled) 1f else .38f).clickable(enabled = enabled, onClick = open),
+        supportingContent = detail.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+        modifier = Modifier.clickable(role = Role.Button, onClick = open),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }

@@ -8,6 +8,8 @@ import android.view.ContextThemeWrapper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.AttrRes
+import androidx.annotation.ColorInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,12 +58,16 @@ class ClassicRhythmActivity : ComponentActivity() {
         enableEdgeToEdge()
         val classic = ContextThemeWrapper(this, R.style.AppTheme)
         SettingsValues.updateTheme(classic)
-        val attributes = classic.obtainStyledAttributes(
-            intArrayOf(android.R.attr.colorBackground, android.R.attr.colorAccent),
-        )
-        val background = Color(attributes.getColor(0, android.graphics.Color.BLACK))
-        val accent = Color(attributes.getColor(1, android.graphics.Color.CYAN))
-        attributes.recycle()
+        fun themeColor(@AttrRes attribute: Int, @ColorInt fallback: Int): Color {
+            val color = classic.obtainStyledAttributes(intArrayOf(attribute))
+            return try {
+                Color(color.getColor(0, fallback))
+            } finally {
+                color.recycle()
+            }
+        }
+        val background = themeColor(android.R.attr.colorBackground, android.graphics.Color.BLACK)
+        val accent = themeColor(android.R.attr.colorAccent, android.graphics.Color.CYAN)
         val base = if (background.luminance() < 0.5f) darkColorScheme() else lightColorScheme()
         val foreground = if (accent.luminance() > 0.4f) Color.Black else Color.White
         val palette = base.copy(background = background, surface = background,

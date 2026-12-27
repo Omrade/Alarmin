@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cs_mode">Settings mode</string>
+    <string name="cs_simple">Simple</string>
+    <string name="cs_advanced">Advanced</string>
+    <string name="cs_appearance">Appearance</string>
+    <string name="cs_appearance_detail">Interface, theme, density and navigation</string>
+    <string name="cs_alarms_detail">Defaults, sound, vibration and activation</string>
+    <string name="cs_stop">Stop and snooze</string>
+    <string name="cs_stop_detail">Long press, gestures and swiping</string>
+    <string name="cs_notifications">Notifications</string>
+    <string name="cs_notifications_detail">Timing, skipping alarms and Android channels</string>
+    <string name="cs_events">Tasks and events</string>
+    <string name="cs_events_detail">Sections, reminders, contacts and calendar</string>
+    <string name="cs_widgets">Widgets and voice</string>
+    <string name="cs_widgets_detail">Widget transparency and speech engine</string>
+    <string name="cs_data">Data and log</string>
+    <string name="cs_data_detail">Backups, database and diagnostics</string>
+    <string name="cs_new_alarms">New alarms</string>
+    <string name="cs_retry">Retry</string>
+    <string name="cs_load_failed">Unable to load settings.</string>
+    <string name="cs_save_failed">Unable to save this change.</string>
+    <string name="cs_apply_failed">Change saved. Check your notification settings.</string>
+    <string name="cs_interface">Interface</string>
+    <string name="cs_theme">Theme</string>
+    <string name="cs_tasks_visible">Show Tasks</string>
+    <string name="cs_events_visible">Show Events</string>
+    <string name="cs_upcoming">Upcoming alarm notification</string>
+    <string name="cs_tone">Ringtone</string>
+    <string name="cs_snooze">Snooze duration</string>
+    <string name="cs_snooze_off">No snooze</string>
+    <string name="cs_minutes">%1$d min</string>
+    <string name="cs_density">Interface density</string>
+    <string name="cs_navigation">Navigation</string>
+    <string name="cs_nearest">Next alarm card</string>
+    <string name="cs_swipe_tabs">If the menu and panel are both hidden, swipe across the list to switch sections.</string>
+    <string name="cs_alarm_template">Edit alarm template</string>
+    <string name="cs_template_detail">Volume, delays, vibration pattern and strength, repeat, speech and auto-stop</string>
+    <string name="cs_save_group">When saving</string>
+    <string name="cs_auto_new">Enable new alarms</string>
+    <string name="cs_auto_new_detail">Also applies when copying an alarm.</string>
+    <string name="cs_auto_edit">Enable after editing</string>
+    <string name="cs_auto_edit_detail">A disabled alarm will turn on when you save changes.</string>
+    <string name="cs_ring">When ringing</string>
+    <string name="cs_profiles">When off, sound and vibration follow the phone sound profile.</string>
+    <string name="cs_wake">Wake screen when ringing</string>
+    <string name="cs_wake_detail">Delaying sound or vibration does not delay screen wake.</string>
+    <string name="cs_android">Android permissions</string>
+    <string name="cs_exact">Exact alarms</string>
+    <string name="cs_fullscreen">Full-screen alarms</string>
+    <string name="cs_hold">Press and hold during an alarm</string>
+    <string name="cs_hold_detail">Press and hold the buttons to stop or snooze.</string>
+    <string name="cs_gestures">Gestures</string>
+    <string name="cs_gesture_detail">Snoozes the alarm if snooze is available. Otherwise it stops the alarm.</string>
+    <string name="cs_skip">Swipe notification to skip alarm</string>
+    <string name="cs_skip_detail">Clear all may also skip the next alarm. Later repeats stay scheduled.</string>
+    <string name="cs_channels">Android notifications and channels</string>
+    <string name="cs_task_template">Edit task template</string>
+    <string name="cs_task_template_detail">Reminder, sound, vibration and repeat for new tasks</string>
+    <string name="cs_reminders">Event reminders</string>
+    <string name="cs_remind">Remind me about events and birthdays</string>
+    <string name="cs_remind_detail">Also turn on reminders in the editor for each personal event.</string>
+    <string name="cs_time">Notification time</string>
+    <string name="cs_lead_days">Remind in advance</string>
+    <string name="cs_days">%1$d days</string>
+    <string name="cs_everyday">Every day until the event</string>
+    <string name="cs_preview">Test notification</string>
+    <string name="cs_preview_failed">Test notification unavailable.</string>
+    <string name="cs_sources">Event sources</string>
+    <string name="cs_contacts">Contact dates</string>
+    <string name="cs_calendar_access">Allow access to choose a calendar</string>
+    <string name="cs_calendar_hidden">Calendar entries hidden</string>
+    <string name="cs_calendar_selected">Show entries from the selected calendar</string>
+    <string name="cs_no_calendar">No readable calendars are available.</string>
+    <string name="cs_tts">Speech engine</string>
+    <string name="cs_tts_custom">Enter package name</string>
+    <string name="cs_tts_hint">Package name or leave blank for system default</string>
+    <string name="cs_system_engine">System default</string>
+    <string name="cs_backup">Backups and storage</string>
+    <string name="cs_backup_detail">Import, export and choose the working database</string>
+    <string name="cs_logging">Enable logging</string>
+    <string name="cs_log_detail">The log may contain personal data.</string>
+    <string name="cs_app_folder">App storage</string>
+    <string name="cs_filename_hint">File name ending in .log</string>
+    <string name="cs_allowed">Allowed</string>
+    <string name="cs_access_required">Access required</string>
+    <string name="cs_lead">Show before alarm</string>
+    <string name="cs_after">Show next alarm</string>
+    <string name="cs_duration">%1$d h %2$d min</string>
+    <string name="cs_after_hint">For nearby alarms, the delay is shortened to leave up to five minutes for skipping.</string>
+    <string name="cs_hour">h</string>
+    <string name="cs_minute">min</string>
+    <string name="cs_duration_error">1 min to 999 h 59 min</string>
+    <string-array name="cs_themes">
+        <item>Device default</item>
+        <item>Holo</item>
+    </string-array>
+    <string-array name="cs_densities">
+        <item>Standard</item>
+        <item>Moderate</item>
+        <item>Compact</item>
+    </string-array>
+    <string-array name="cs_lead_times">
+        <item>Always</item>
+        <item>Custom interval</item>
+    </string-array>
+    <string-array name="cs_after_times">
+        <item>Immediately</item>
+        <item>After ringing</item>
+        <item>Custom interval</item>
+    </string-array>
+    <string-array name="cs_lead_days">
+        <item>On the day</item>
+        <item>1 day before</item>
+        <item>2 days before</item>
+        <item>3 days before</item>
+        <item>4 days before</item>
+        <item>5 days before</item>
+        <item>6 days before</item>
+        <item>7 days before</item>
+    </string-array>
+</resources>

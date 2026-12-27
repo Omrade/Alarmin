@@ -65,14 +65,11 @@ public class MessageDialogFragment extends CustomDialogFragment {
 		setArguments(new Bundle());
 	}
 
-	public MessageDialogFragment(CharSequence message) {
-		this();
-		setMessage(message);
-	}
-
-	public MessageDialogFragment(CharSequence message, DialogType type) {
-		this(message);
-		setType(type);
+	public static MessageDialogFragment newInstance(CharSequence message, DialogType type) {
+		MessageDialogFragment fragment = new MessageDialogFragment();
+		fragment.setMessage(message);
+		fragment.setType(type);
+		return fragment;
 	}
 
 	@Override

@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -93,36 +94,37 @@ fun TasksScreen(modifier: Modifier = Modifier) {
 
     val rows = tasks?.getOrNull().orEmpty()
     val density = interfaceDensity()
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(density.listInset),
-        state = if (tasks == null) remember { LazyListState() } else listState,
-        verticalArrangement = Arrangement.spacedBy(density.listGap)) {
-        item {
-            FeatureHeading(featureLabel("Tasks", "Задачи"),
-                featureLabel("Add task", "Добавить задачу")) { open(ActionKind.ADD, -1) }
-            TextButton(onClick = { open(ActionKind.TEMPLATE, 0) }) {
-                Text(featureLabel("Task template", "Шаблон задачи"))
+    AddList(modifier, featureLabel("Add task", "Добавить задачу"), { open(ActionKind.ADD, -1) }) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(density.listInset),
+            state = if (tasks == null) remember { LazyListState() } else listState,
+            verticalArrangement = Arrangement.spacedBy(density.listGap)) {
+            item {
+                FeatureHeading(featureLabel("Tasks", "Задачи"))
+                TextButton(onClick = { open(ActionKind.TEMPLATE, 0) }) {
+                    Text(featureLabel("Task template", "Шаблон задачи"))
+                }
             }
-        }
-        if (error || tasks?.isFailure == true) {
-            item { Text(featureLabel("The change could not be completed", "Не удалось выполнить изменение"),
-                color = MaterialTheme.colorScheme.error) }
-        }
-        if (tasks == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        if (tasks?.isSuccess == true && rows.isEmpty()) {
-            item { Text(featureLabel("No tasks yet", "Задач пока нет"), style = MaterialTheme.typography.titleMedium) }
-        }
-        items(rows, key = { it.id }) { row ->
-            TaskCard(row, density, onOpen = { open(ActionKind.EDIT, row.id) }, onDone = {
-                change { TaskInfo.createById(context, row.id)?.takeUnless { it.lockFlag }?.let {
-                    it.toggleState()
-                    it.saveFromUI(context)
-                } == true }
-            }, onClone = { open(ActionKind.CLONE, row.id) }, onLock = {
-                change { TaskInfo.createById(context, row.id)?.let {
-                    it.lockFlag = !it.lockFlag
-                    it.save(context)
-                } == true }
-            }, onDelete = { deletion = row })
+            if (error || tasks?.isFailure == true) {
+                item { Text(featureLabel("The change could not be completed", "Не удалось выполнить изменение"),
+                    color = MaterialTheme.colorScheme.error) }
+            }
+            if (tasks == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (tasks?.isSuccess == true && rows.isEmpty()) {
+                item { Text(featureLabel("No tasks yet", "Задач пока нет"), style = MaterialTheme.typography.titleMedium) }
+            }
+            items(rows, key = { it.id }) { row ->
+                TaskCard(row, density, onOpen = { open(ActionKind.EDIT, row.id) }, onDone = {
+                    change { TaskInfo.createById(context, row.id)?.takeUnless { it.lockFlag }?.let {
+                        it.toggleState()
+                        it.saveFromUI(context)
+                    } == true }
+                }, onClone = { open(ActionKind.CLONE, row.id) }, onLock = {
+                    change { TaskInfo.createById(context, row.id)?.let {
+                        it.lockFlag = !it.lockFlag
+                        it.save(context)
+                    } == true }
+                }, onDelete = { deletion = row })
+            }
         }
     }
     deletion?.let { row ->
@@ -142,7 +144,7 @@ private fun TaskCard(row: TaskRow, density: InterfaceDensity, onOpen: () -> Unit
     var menu by remember { mutableStateOf(false) }
     val status = when {
         row.done -> featureLabel("Completed", "Выполнено")
-        row.blocked -> context.getString(R.string.task_reminder_blocked)
+        row.blocked -> stringResource(R.string.task_reminder_blocked)
         row.reminder && row.next > 0L -> {
             val due = Instant.ofEpochMilli(row.next).atZone(ZoneId.systemDefault())
             val time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(row.next))
@@ -192,7 +194,7 @@ private fun TaskCard(row: TaskRow, density: InterfaceDensity, onOpen: () -> Unit
 }
 
 @Composable
-private fun TaskEditor(kind: ActionKind, id: Long, modifier: Modifier, close: () -> Unit) {
+internal fun TaskEditor(kind: ActionKind, id: Long, modifier: Modifier, close: () -> Unit) {
     val context = LocalContext.current
     val loaded by produceState<Result<TaskInfo?>?>(null, kind, id) {
         value = withContext(Dispatchers.IO) { runCatching { TaskInfo.createFor(context.applicationContext, kind, id) } }

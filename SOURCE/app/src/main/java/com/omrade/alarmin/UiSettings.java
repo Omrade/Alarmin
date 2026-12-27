@@ -23,6 +23,11 @@ public final class UiSettings {
         return c.createDeviceProtectedStorageContext().getSharedPreferences("appearance", Context.MODE_PRIVATE);
     }
     public static boolean expressive(Context c) { return prefs(c).getBoolean("expressive", false); }
+    // Device preferences deliberately independent of the working database and launcher alias.
+    public static boolean advanced(Context c) { return prefs(c).getBoolean("settings_advanced", false); }
+    public static boolean iconOnly(Context c) { return prefs(c).getBoolean("add_icon_only", false); }
+    public static void setAdvanced(Context c, boolean on) { prefs(c).edit().putBoolean("settings_advanced", on).apply(); }
+    public static void setIconOnly(Context c, boolean on) { prefs(c).edit().putBoolean("add_icon_only", on).apply(); }
     public static boolean tasks(Context c) { return prefs(c).getBoolean("tasks", false); }
     public static boolean events(Context c) { return prefs(c).getBoolean("events", false); }
     public static boolean nearest(Context c) { return prefs(c).getBoolean("nearest", false); }

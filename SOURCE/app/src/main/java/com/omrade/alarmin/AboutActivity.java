@@ -14,6 +14,7 @@ public class AboutActivity extends CustomActivity {
         displayHomeAsUp(R.drawable.action_about);
         ((TextView) findViewById(R.id.about_version_summary)).setText("Alarmin " + BuildConfig.VERSION_NAME);
         findViewById(R.id.about_fork).setOnClickListener(v -> openProfile(R.string.about_fork_url));
+        findViewById(R.id.about_profile).setOnClickListener(v -> openProfile(R.string.about_profile_url));
         findViewById(R.id.about_original).setOnClickListener(v -> openProfile(R.string.about_original_url));
     }
 

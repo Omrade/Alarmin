@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.omrade.alarmin.R
 import com.omrade.alarmin.birthdays.EventReminders
@@ -131,7 +132,7 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
                     FeatureToggle(featureLabel("Include year", "Указать год"), yearKnown, ::includeYear, yearly && !saving)
                     FeatureToggle(featureLabel("Reminder", "Напоминание"), reminder, { reminder = it }, !saving && !past)
                     if (past || (reminder && reminderStatus != 0 && reminderStatus != R.string.event_reminder_on)) {
-                        Text(context.getString(if (past) R.string.event_reminder_expired else reminderStatus),
+                        Text(stringResource(if (past) R.string.event_reminder_expired else reminderStatus),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

@@ -22,7 +22,7 @@ internal const val EVENTS_VISIBLE = "eventsVisible"
 internal const val NEAREST_VISIBLE = "nearestVisible"
 
 private val NUMERIC_SETTINGS = linkedMapOf(
-    "show_tabs_menu" to 1, "show_tabs_panel" to 1, "ignore_screen_rotation" to 0,
+    "theme_id" to 0, "show_tabs_menu" to 1, "show_tabs_panel" to 1, "ignore_screen_rotation" to 0,
     "use_device_sound_profiles" to 0, "alarm_icon_in_statusbar" to 1, "alarm_notify_in_statusbar" to 0,
     "alarm_shake_to_stop" to 1, "alarm_flip_to_stop" to 1, "alarm_long_click_to_stop" to 1,
     "widget_transp_percent" to 50, "birthdays_notify_enabled" to 1, "birthdays_notify_time_minutes" to 660,
@@ -39,7 +39,6 @@ internal fun readSettings(context: Context): Bundle {
             if (!cursor.moveToFirst()) {
                 NUMERIC_SETTINGS.forEach { (key, fallback) -> result.putInt(key, fallback) }
                 TEXT_SETTINGS.forEach { result.putString(it, "") }
-                result.putBoolean("newSettingsRow", true)
                 return@use
             }
             NUMERIC_SETTINGS.forEach { (key, fallback) ->
@@ -154,12 +153,8 @@ internal fun storeSetting(context: Context, before: Bundle, key: String, value: 
 
     val notification = NotificationOptions.contains(key)
     val values = ContentValues()
-    if (before.getBoolean("newSettingsRow")) {
-        // Backups attach notification flags to row 1.
-        // Set the legacy numeric defaults only once, when the provider creates it.
-        NUMERIC_SETTINGS.keys.forEach { values.put(it, result.getInt(it)) }
-        result.remove("newSettingsRow")
-    }
+    // The provider inserts row 1 with SettingsTable defaults when necessary.
+    // A snapshot taken before that insert must not overwrite unrelated changes.
     when (key) {
         in NUMERIC_SETTINGS -> values.put(key, result.getInt(key))
         in TEXT_SETTINGS -> {
@@ -201,6 +196,7 @@ internal fun applySetting(context: Context, key: String) {
         NotificationOptions.WAKE -> DatabaseSnapshots.syncWakePreference(context)
         "widget_transp_percent" -> AlarmWidgetProvider.updateAllWidgets(context)
         "birthdays_notify_enabled", "birthdays_notify_time_minutes", "birthdays_notify_before_days",
-        "birthdays_notify_before_days_everyday" -> BirthdayReceiver.updateAll(context)
+        "birthdays_notify_before_days_everyday", "birthdays_notify_sound_flag",
+        "birthdays_notify_vibrate_flag" -> BirthdayReceiver.updateAll(context)
     }
 }

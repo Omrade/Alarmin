@@ -59,6 +59,24 @@
         </LinearLayout>
 
         <View style="@style/Preference.Separator" />
+        <LinearLayout
+            android:id="@+id/about_profile"
+            style="@style/Preference.Layout.Row"
+            android:minHeight="48dp"
+            android:focusable="true">
+
+            <TextView
+                style="@style/Preference.Text"
+                android:singleLine="false"
+                android:text="@string/about_profile_role" />
+
+            <TextView
+                style="@style/Preference.Summary"
+                android:textColor="?android:attr/textColorLink"
+                android:text="@string/about_profile_name" />
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
         <TextView style="@style/Preference.Text" android:text="GPL-3.0-or-later" />
     </LinearLayout>
 </ScrollView>

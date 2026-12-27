@@ -209,7 +209,7 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 		}
 		case ACTION_SAVE_AS_TEMPLATE:
 			MessageDialogFragment fragment =
-					new MessageDialogFragment(getText(R.string.save_as_template_confirm),
+					MessageDialogFragment.newInstance(getText(R.string.save_as_template_confirm),
 							DialogType.CONFIRMATION);
 			fragment.setListener(this);
 			fragment.setButton(ButtonKind.POSITIVE, android.R.string.yes);

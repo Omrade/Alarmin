@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.gmail.sikambr.alib.PreferenceCategoryView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Preference.Category"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp" />

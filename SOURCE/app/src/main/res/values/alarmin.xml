@@ -8,11 +8,15 @@
     <string name="audio_file">Audio file</string>
     <string name="system_sound">System ringtone</string>
     <string name="about_fork_role">Fork developer</string>
-    <string name="about_original_role">Original app developer</string>
+    <string name="about_original_role">Original Alarmius developer</string>
     <string name="about_no_handler">No suitable application is available.</string>
     <string name="about_fork_name" translatable="false"><u>Område</u></string>
     <string name="about_original_name" translatable="false"><u>Андрей (Sikambr)</u></string>
     <string name="about_fork_url" translatable="false">https://github.com/Omrade</string>
     <string name="about_original_url" translatable="false">https://github.com/Sikambr</string>
     <string name="advanced">Advanced · Sections and alarms</string>
+    <string name="default_alarm_silent">Silent</string>
+    <string name="about_profile_role" translatable="false">4PDA</string>
+    <string name="about_profile_url" translatable="false">https://4pda.to/forum/index.php?showuser=8353053</string>
+    <string name="about_profile_name"><u>Område’s profile</u></string>
 </resources>

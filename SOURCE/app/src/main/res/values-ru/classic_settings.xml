@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cs_mode">Режим настроек</string>
+    <string name="cs_simple">Простой</string>
+    <string name="cs_advanced">Расширенный</string>
+    <string name="cs_appearance">Оформление</string>
+    <string name="cs_appearance_detail">Интерфейс, тема, плотность и навигация</string>
+    <string name="cs_alarms_detail">Шаблон, звук, вибрация и включение сигналов</string>
+    <string name="cs_stop">Остановка и откладывание</string>
+    <string name="cs_stop_detail">Удержание кнопок, жесты и смахивание</string>
+    <string name="cs_notifications">Уведомления</string>
+    <string name="cs_notifications_detail">Время показа, пропуск сигнала и каналы Android</string>
+    <string name="cs_events">Задачи и события</string>
+    <string name="cs_events_detail">Разделы, напоминания, контакты и календарь</string>
+    <string name="cs_widgets">Виджеты и голос</string>
+    <string name="cs_widgets_detail">Прозрачность виджета и синтез речи</string>
+    <string name="cs_data">Данные и журнал</string>
+    <string name="cs_data_detail">Резервные копии, база данных и диагностика</string>
+    <string name="cs_new_alarms">Новые будильники</string>
+    <string name="cs_retry">Повторить</string>
+    <string name="cs_load_failed">Не удалось прочитать настройки.</string>
+    <string name="cs_save_failed">Не удалось сохранить изменение.</string>
+    <string name="cs_apply_failed">Значение сохранено. Проверьте настройки уведомлений.</string>
+    <string name="cs_interface">Интерфейс</string>
+    <string name="cs_theme">Тема</string>
+    <string name="cs_tasks_visible">Показывать раздел Задачи</string>
+    <string name="cs_events_visible">Показывать раздел События</string>
+    <string name="cs_upcoming">Уведомление о ближайшем будильнике</string>
+    <string name="cs_tone">Мелодия</string>
+    <string name="cs_snooze">Длительность откладывания</string>
+    <string name="cs_snooze_off">Без откладывания</string>
+    <string name="cs_minutes">%1$d мин</string>
+    <string name="cs_density">Плотность интерфейса</string>
+    <string name="cs_navigation">Навигация</string>
+    <string name="cs_nearest">Карточка ближайшего будильника</string>
+    <string name="cs_swipe_tabs">Если скрыть и меню, и панель, переключать разделы можно свайпом по списку.</string>
+    <string name="cs_alarm_template">Изменить шаблон будильника</string>
+    <string name="cs_template_detail">Громкость, задержки, ритм и сила вибрации, повтор, голос и автоотключение</string>
+    <string name="cs_save_group">При сохранении</string>
+    <string name="cs_auto_new">Включать новые будильники</string>
+    <string name="cs_auto_new_detail">Также действует при копировании.</string>
+    <string name="cs_auto_edit">Включать после редактирования</string>
+    <string name="cs_auto_edit_detail">Если будильник выключен, изменения включат его.</string>
+    <string name="cs_ring">При срабатывании</string>
+    <string name="cs_profiles">Если выключить, звук и вибрация будут зависеть от звукового профиля телефона.</string>
+    <string name="cs_wake">Включать экран при срабатывании</string>
+    <string name="cs_wake_detail">Задержки звука и вибрации не откладывают включение экрана.</string>
+    <string name="cs_android">Разрешения Android</string>
+    <string name="cs_exact">Точные будильники</string>
+    <string name="cs_fullscreen">Полноэкранный сигнал</string>
+    <string name="cs_hold">Удерживать кнопки при звонке</string>
+    <string name="cs_hold_detail">Для остановки и откладывания потребуется длинное нажатие.</string>
+    <string name="cs_gestures">Жесты</string>
+    <string name="cs_gesture_detail">Если задана отсрочка, сигнал отложится. Иначе он остановится.</string>
+    <string name="cs_skip">Пропускать сигнал смахиванием уведомления</string>
+    <string name="cs_skip_detail">Команда «Очистить все» тоже может отменить ближайший сигнал. Последующие повторы сохраняются.</string>
+    <string name="cs_channels">Уведомления и каналы Android</string>
+    <string name="cs_task_template">Изменить шаблон задачи</string>
+    <string name="cs_task_template_detail">Напоминание, звук, вибрация и повтор новых задач</string>
+    <string name="cs_reminders">Напоминания о событиях</string>
+    <string name="cs_remind">Напоминать о событиях и днях рождения</string>
+    <string name="cs_remind_detail">Для личного события включите напоминание и в его редакторе.</string>
+    <string name="cs_time">Время уведомления</string>
+    <string name="cs_lead_days">Напоминать заранее</string>
+    <string name="cs_days">%1$d дн.</string>
+    <string name="cs_everyday">Каждый день до события</string>
+    <string name="cs_preview">Проверить уведомление</string>
+    <string name="cs_preview_failed">Не удалось показать пробное уведомление.</string>
+    <string name="cs_sources">Источники событий</string>
+    <string name="cs_contacts">Даты из контактов</string>
+    <string name="cs_calendar_access">Разрешите чтение для выбора календаря</string>
+    <string name="cs_calendar_hidden">Записи календаря скрыты</string>
+    <string name="cs_calendar_selected">Показывать записи выбранного календаря</string>
+    <string name="cs_no_calendar">Нет доступных календарей для чтения.</string>
+    <string name="cs_tts">Синтезатор речи</string>
+    <string name="cs_tts_custom">Указать имя пакета</string>
+    <string name="cs_tts_hint">Имя пакета или пустое поле для системного синтезатора</string>
+    <string name="cs_system_engine">Системный</string>
+    <string name="cs_backup">Копии и хранилище</string>
+    <string name="cs_backup_detail">Импорт, экспорт и выбор рабочей базы</string>
+    <string name="cs_logging">Вести журнал событий</string>
+    <string name="cs_log_detail">Журнал может содержать личные данные.</string>
+    <string name="cs_app_folder">Папка приложения</string>
+    <string name="cs_filename_hint">Имя файла с расширением .log</string>
+    <string name="cs_allowed">Доступ разрешён</string>
+    <string name="cs_access_required">Нужен доступ</string>
+    <string name="cs_lead">Показывать до сигнала</string>
+    <string name="cs_after">Показывать следующий будильник</string>
+    <string name="cs_duration">%1$d ч %2$d мин</string>
+    <string name="cs_after_hint">Если следующий сигнал близко, задержка сократится. На пропуск останется до пяти минут.</string>
+    <string name="cs_hour">ч</string>
+    <string name="cs_minute">мин</string>
+    <string name="cs_duration_error">От 1 мин до 999 ч 59 мин</string>
+    <string-array name="cs_themes">
+        <item>Тема устройства</item>
+        <item>Holo</item>
+    </string-array>
+    <string-array name="cs_densities">
+        <item>Стандартная</item>
+        <item>Умеренная</item>
+        <item>Компактная</item>
+    </string-array>
+    <string-array name="cs_lead_times">
+        <item>Всегда</item>
+        <item>Свой интервал</item>
+    </string-array>
+    <string-array name="cs_after_times">
+        <item>Сразу</item>
+        <item>После остановки</item>
+        <item>Свой интервал</item>
+    </string-array>
+    <string-array name="cs_lead_days">
+        <item>В день события</item>
+        <item>За 1 день</item>
+        <item>За 2 дня</item>
+        <item>За 3 дня</item>
+        <item>За 4 дня</item>
+        <item>За 5 дней</item>
+        <item>За 6 дней</item>
+        <item>За 7 дней</item>
+    </string-array>
+</resources>

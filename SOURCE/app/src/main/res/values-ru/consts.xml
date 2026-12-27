@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="invalid_record_id_fmt">Неверный номер записи %d. Нумерация начинается с 1.</string>
+    <string name="record_not_found">Запись не найдена</string>
+    <string name="record_not_found_fmt">Запись №%d не найдена</string>
+    <string name="nothing_save">Нет изменений для сохранения</string>
+    <string name="cannot_save_record">Не удалось сохранить запись</string>
+    <string name="cannot_insert_record">Не удалось создать запись</string>
+    <string name="cannot_update_record_fmt">Не удалось обновить запись №%d</string>
+    <string name="cannot_delete_record_fmt">Не удалось удалить запись №%d</string>
+    <string name="voice_tag_help">[name] [time:<a href="https://developer.android.com/reference/java/text/SimpleDateFormat.html">справка</a>]</string>
+    <string name="shift">Сдвинуть</string>
+    <string name="settings_voice_category">Голос</string>
+    <string name="settings_voice_tts_engine">Синтезатор речи</string>
+    <string name="permissions_show_on_lock_screen">Показывать на экране блокировки</string>
+    <string name="permissions_display_popup_windows">Показывать всплывающие окна</string>
+    <string name="birthdays_no_permission_to_contacts">(нет доступа к контактам)</string>
+</resources>

@@ -1,16 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <string name="app_name">Alarmin</string>
+    <string name="app_name" translatable="false">Alarmin</string>
 	<!-- developer -->
-    <string name="developer_name">Andrey Yevlash</string>
-    <string name="developer_email"></string>
+    <string name="developer_name" translatable="false">Andrey Yevlash</string>
+    <string name="developer_email" translatable="false"></string>
 	<!-- google_play -->
-    <string name="google_play_label">Google Play</string>
-    <string name="google_play_url">https://play.google.com/store/apps/details?id=com.omrade.alarmin</string>
-	<!-- forum_4pda -->
-    <string name="forum_4pda_url">http://4pda.ru/forum/index.php?showtopic=610308</string>
-    <string name="forum_4pda_label">4PDA forum</string>
+    <string name="google_play_label" translatable="false">Google Play</string>
+    <string name="google_play_url" translatable="false">https://play.google.com/store/apps/details?id=com.omrade.alarmin</string>
 	<!-- database -->
     <string name="invalid_record_id_fmt">Invalid record Id #%d. Id cannot be less 1.</string>
     <string name="record_not_found">Record not found</string>

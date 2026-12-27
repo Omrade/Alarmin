@@ -14,7 +14,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,8 +35,6 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         @Suppress("DEPRECATION")
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
-    val forum = stringResource(R.string.forum_4pda_url).replace("http://4pda.ru/", "https://4pda.to/")
-    var confirmForum by rememberSaveable { mutableStateOf(false) }
     var failed by rememberSaveable { mutableStateOf(false) }
     fun openLink(url: String) {
         failed = try {
@@ -69,42 +66,31 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             Column(Modifier.padding(vertical = 4.dp)) {
+                val forkUrl = stringResource(R.string.about_fork_url)
+                val originalUrl = stringResource(R.string.about_original_url)
+                val profileUrl = stringResource(R.string.about_profile_url)
                 Credit(stringResource(R.string.about_fork_role), stringResource(R.string.about_fork_name)) {
-                    openLink(context.getString(R.string.about_fork_url))
+                    openLink(forkUrl)
                 }
                 Credit(stringResource(R.string.about_original_role), stringResource(R.string.about_original_name)) {
-                    openLink(context.getString(R.string.about_original_url))
+                    openLink(originalUrl)
+                }
+                Credit(stringResource(R.string.about_profile_role), stringResource(R.string.about_profile_name), "4PDA") {
+                    openLink(profileUrl)
                 }
             }
-        }
-        TextButton(onClick = { confirmForum = true }) {
-            Text(stringResource(R.string.forum_4pda_label))
         }
         if (failed) Text(
             stringResource(R.string.about_no_handler),
             color = MaterialTheme.colorScheme.error,
         )
     }
-    if (confirmForum) {
-        PredictiveAlertDialog(
-            onDismissRequest = { confirmForum = false },
-            title = { Text(settingsCopy("Open external application?", "Открыть внешнее приложение?")) },
-            text = { Text(forum) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmForum = false
-                    openLink(forum)
-                }) { Text(stableLabel("open", settingsCopy("Open", "Открыть"))) }
-            },
-            dismissButton = { TextButton(onClick = { confirmForum = false }) { Text(settingsCopy("Cancel", "Отмена")) } },
-        )
-    }
 }
 
 @Composable
-private fun Credit(role: String, name: String, onClick: () -> Unit) {
+private fun Credit(role: String, name: String, site: String = "GitHub", onClick: () -> Unit) {
     ListItem(
-        modifier = Modifier.clickable(onClickLabel = "GitHub", onClick = onClick),
+        modifier = Modifier.clickable(onClickLabel = site, onClick = onClick),
         headlineContent = { Text(role, fontWeight = FontWeight.Bold) },
         supportingContent = {
             Text(name, style = MaterialTheme.typography.bodyLarge,

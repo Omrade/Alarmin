@@ -40,7 +40,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -302,63 +301,53 @@ internal fun AlarmsScreen(
         .filter { it.state in 1..2 && PlatformAlarm.isPending(it.id, it.next) }
         .minWithOrNull(compareBy<AlarmRow> { it.next }.thenBy { it.id }) else null
     val density = interfaceDensity()
-    val standard = density == InterfaceDensity.STANDARD
     val add = { route = EditorRoute(CustomInfo.ActionKind.ADD, 0) }
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        // Reserve space for both full-size controls, then adapt only the text layout.
-        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        // Keep the add control clear of row switches, also on short landscape screens.
-        val sideButton = maxWidth >= 480.dp && maxWidth > maxHeight
-        val buttonInset = if (sideButton) 84.dp else 0.dp
-        val room = (maxWidth - buttonInset - density.listInset * 2 - 100.dp) / scale
-        val besideTime = room >= (if (DateFormat.is24HourFormat(context)) 216.dp else 285.dp)
-        val wide = room >= 360.dp
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(end = buttonInset,
-                bottom = if (sideButton || maxHeight < 220.dp) 0.dp else 84.dp),
-            state = if (loadedRows == null) remember { LazyListState() } else listState,
-            contentPadding = PaddingValues(start = density.listInset, end = density.listInset,
-                top = density.listTop, bottom = if (!sideButton && maxHeight < 220.dp) 92.dp else density.listInset),
-            verticalArrangement = Arrangement.spacedBy(density.listGap),
-        ) {
-            if (showNearest && loadedRows != null) item(key = "next") {
-                NextAlarm(nearest, density, besideTime) {
-                    if (nearest == null) add()
-                    else route = EditorRoute(CustomInfo.ActionKind.EDIT, nearest.id)
+    AddList(modifier, tr("Add alarm", "Добавить будильник"), add) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Reserve space for both full-size controls, then adapt only the text layout.
+            val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val room = (maxWidth - density.listInset * 2 - 100.dp) / scale
+            val besideTime = room >= (if (DateFormat.is24HourFormat(context)) 216.dp else 285.dp)
+            val wide = room >= 360.dp
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = if (loadedRows == null) remember { LazyListState() } else listState,
+                contentPadding = PaddingValues(start = density.listInset, end = density.listInset,
+                    top = density.listTop, bottom = density.listInset),
+                verticalArrangement = Arrangement.spacedBy(density.listGap),
+            ) {
+                if (showNearest && loadedRows != null) item(key = "next") {
+                    NextAlarm(nearest, density, besideTime) {
+                        if (nearest == null) add()
+                        else route = EditorRoute(CustomInfo.ActionKind.EDIT, nearest.id)
+                    }
+                }
+                if (rows.isEmpty()) item(key = "empty") {
+                    Text(tr("Add an alarm to get started.", "Добавьте первый будильник."),
+                        Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                items(rows, key = AlarmRow::id) { row ->
+                    AlarmCard(row, clock, density, besideTime, wide, onOpen = { route = EditorRoute(CustomInfo.ActionKind.EDIT, row.id) },
+                        onToggle = { change(row, { !it.lockFlag && it.stateId == row.state }) { it.toggleState() } },
+                        onCopy = { route = EditorRoute(CustomInfo.ActionKind.CLONE, row.id) },
+                        onLock = { toggleLock(row) },
+                        onRestart = { reschedule(row, shift = false) },
+                        onSkip = {
+                            if (!PlatformAlarm.skipSelected(context, row.id, row.next))
+                                error = tr("Could not skip this occurrence.", "Не удалось пропустить срабатывание.")
+                            revision.intValue++
+                        },
+                        onShift = { reschedule(row, shift = true) },
+                        onDelete = { delete = row })
                 }
             }
-            if (rows.isEmpty()) item(key = "empty") {
-                Text(tr("Add an alarm to get started.", "Добавьте первый будильник."),
-                    Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (messages != null) {
+                LifecycleStartEffect(messages) {
+                    onStopOrDispose { messageJob?.cancel() }
+                }
+                SnackbarHost(messages, Modifier.align(Alignment.BottomCenter)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             }
-            items(rows, key = AlarmRow::id) { row ->
-                AlarmCard(row, clock, density, besideTime, wide, onOpen = { route = EditorRoute(CustomInfo.ActionKind.EDIT, row.id) },
-                    onToggle = { change(row, { !it.lockFlag && it.stateId == row.state }) { it.toggleState() } },
-                    onCopy = { route = EditorRoute(CustomInfo.ActionKind.CLONE, row.id) },
-                    onLock = { toggleLock(row) },
-                    onRestart = { reschedule(row, shift = false) },
-                    onSkip = {
-                        if (!PlatformAlarm.skipSelected(context, row.id, row.next))
-                            error = tr("Could not skip this occurrence.", "Не удалось пропустить срабатывание.")
-                        revision.intValue++
-                    },
-                    onShift = { reschedule(row, shift = true) },
-                    onDelete = { delete = row })
-            }
-        }
-        val action = tr("Add alarm", "Добавить будильник")
-        val expanded = !sideButton && (standard || besideTime)
-        ExtendedFloatingActionButton(onClick = add, expanded = expanded,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp)
-                .semantics { contentDescription = action },
-            icon = { Icon(painterResource(R.drawable.ex_symbol_add), null) },
-            text = { Text(action) })
-        if (messages != null) {
-            LifecycleStartEffect(messages) {
-                onStopOrDispose { messageJob?.cancel() }
-            }
-            SnackbarHost(messages, Modifier.align(Alignment.BottomCenter)
-                .padding(start = 16.dp, end = 16.dp, bottom = 84.dp))
         }
     }
     delete?.let { row ->

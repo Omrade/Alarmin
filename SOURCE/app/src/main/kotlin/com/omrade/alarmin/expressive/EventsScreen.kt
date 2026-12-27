@@ -115,58 +115,59 @@ fun EventsScreen(modifier: Modifier = Modifier) {
             .format(RelativeDateTimeFormatter.Direction.THIS, RelativeDateTimeFormatter.AbsoluteUnit.DAY)
     }
     val density = interfaceDensity()
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(density.listInset),
-        state = if (entries == null) remember { LazyListState() } else listState,
-        verticalArrangement = Arrangement.spacedBy(density.listGap)) {
-        item {
-            FeatureHeading(featureLabel("Events", "События"),
-                featureLabel("Add event", "Добавить событие")) {
-                editorId = 0
-                editorKey = ""
-                editorOpen = true
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val actionWidth = if (density == InterfaceDensity.STANDARD) Modifier else Modifier.weight(1f, fill = false)
-                    if (!context.canReadContacts()) {
-                        TextButton(modifier = actionWidth, onClick = { contactsPermission.launch(Manifest.permission.READ_CONTACTS) }) {
-                            Text(featureLabel("Show contact dates", "Показать даты контактов"))
+    AddList(modifier, featureLabel("Add event", "Добавить событие"), {
+        editorId = 0
+        editorKey = ""
+        editorOpen = true
+    }) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(density.listInset),
+            state = if (entries == null) remember { LazyListState() } else listState,
+            verticalArrangement = Arrangement.spacedBy(density.listGap)) {
+            item {
+                FeatureHeading(featureLabel("Events", "События"))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val actionWidth = if (density == InterfaceDensity.STANDARD) Modifier else Modifier.weight(1f, fill = false)
+                        if (!context.canReadContacts()) {
+                            TextButton(modifier = actionWidth, onClick = { contactsPermission.launch(Manifest.permission.READ_CONTACTS) }) {
+                                Text(featureLabel("Show contact dates", "Показать даты контактов"))
+                            }
                         }
+                        TextButton(modifier = actionWidth, onClick = {
+                            if (context.canReadCalendar()) calendarPicker = true
+                            else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+                        }) { Text(featureLabel("Event calendar", "Календарь событий")) }
                     }
-                    TextButton(modifier = actionWidth, onClick = {
-                        if (context.canReadCalendar()) calendarPicker = true
-                        else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
-                    }) { Text(featureLabel("Event calendar", "Календарь событий")) }
-                }
-                if (entries?.getOrNull()?.isNotEmpty() == true || search.isNotEmpty()) {
-                    OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(),
-                        label = { Text(featureLabel("Find event", "Поиск события")) }, singleLine = true)
+                    if (entries?.getOrNull()?.isNotEmpty() == true || search.isNotEmpty()) {
+                        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(),
+                            label = { Text(featureLabel("Find event", "Поиск события")) }, singleLine = true)
+                    }
                 }
             }
-        }
-        if (busy || entries == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        if (error || entries?.isFailure == true) {
-            item { Text(featureLabel("The change could not be completed", "Не удалось выполнить изменение"),
-                color = MaterialTheme.colorScheme.error) }
-        }
-        if (permissionDenied) {
-            item { Text(featureLabel("Local events are available without access", "Локальные события доступны без разрешения"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        if (entries?.isSuccess == true && rows.isEmpty()) {
-            item { Text(if (search.isBlank()) featureLabel("No events yet", "Событий пока нет")
-                else featureLabel("Nothing found", "Ничего не найдено"), style = MaterialTheme.typography.titleMedium) }
-        }
-        items(rows, key = { it.key }) { row ->
-            EventCard(row, quantities, todayLabel, density, onOpen = { open(row) }, onAction = { confirm = row to it }, onReminder = {
-                val old = row.record ?: return@EventCard
-                change {
-                    val item = EventsData.load(context, old.id, old.key)
-                    EventStore.save(context, EventStore.Event(item.id, item.key, item.title, item.month,
-                        item.day, item.year, item.yearly, !item.reminder, item.calendarId,
-                        item.calendarEventId, item.calendarDirty))
-                }
-            })
+            if (busy || entries == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (error || entries?.isFailure == true) {
+                item { Text(featureLabel("The change could not be completed", "Не удалось выполнить изменение"),
+                    color = MaterialTheme.colorScheme.error) }
+            }
+            if (permissionDenied) {
+                item { Text(featureLabel("Local events are available without access", "Локальные события доступны без разрешения"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            if (entries?.isSuccess == true && rows.isEmpty()) {
+                item { Text(if (search.isBlank()) featureLabel("No events yet", "Событий пока нет")
+                    else featureLabel("Nothing found", "Ничего не найдено"), style = MaterialTheme.typography.titleMedium) }
+            }
+            items(rows, key = { it.key }) { row ->
+                EventCard(row, quantities, todayLabel, density, onOpen = { open(row) }, onAction = { confirm = row to it }, onReminder = {
+                    val old = row.record ?: return@EventCard
+                    change {
+                        val item = EventsData.load(context, old.id, old.key)
+                        EventStore.save(context, EventStore.Event(item.id, item.key, item.title, item.month,
+                            item.day, item.year, item.yearly, !item.reminder, item.calendarId,
+                            item.calendarEventId, item.calendarDirty))
+                    }
+                })
+            }
         }
     }
 

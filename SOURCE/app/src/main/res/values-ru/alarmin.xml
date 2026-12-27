@@ -8,7 +8,9 @@
     <string name="audio_file">Аудиофайл</string>
     <string name="system_sound">Системный звук</string>
     <string name="about_fork_role">Разработчик форка</string>
-    <string name="about_original_role">Разработчик оригинального приложения</string>
+    <string name="about_original_role">Разработчик оригинального приложения Alarmius</string>
     <string name="about_no_handler">Подходящее приложение не найдено.</string>
     <string name="advanced">Дополнительно · Разделы и сигналы</string>
+    <string name="default_alarm_silent">Без звука</string>
+    <string name="about_profile_name"><u>Профиль Område</u></string>
 </resources>

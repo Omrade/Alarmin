@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Preference.Layout.Row"
+    android:gravity="center_vertical"
+    android:minHeight="52dp"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+    <TextView
+        android:id="@+id/classic_title"
+        style="@style/Preference.Text"
+        android:singleLine="false" />
+    <CheckBox
+        android:id="@+id/classic_check"
+        style="@style/Preference.CheckBox"
+        android:visibility="gone" />
+    <TextView
+        android:id="@+id/classic_summary"
+        style="@style/Preference.Summary"
+        android:paddingTop="2dp"
+        android:visibility="gone" />
+</LinearLayout>

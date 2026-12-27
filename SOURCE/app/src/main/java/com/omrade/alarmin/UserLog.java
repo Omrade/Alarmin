@@ -148,7 +148,7 @@ public class UserLog {
 	public static void log(Throwable e) {
 		if (!isEnabled())
 			return;
-        log(android.util.Log.getStackTraceString(e));
+		log(android.util.Log.getStackTraceString(e));
 	}
 
 	static class StackTrace extends Throwable {

@@ -31,3 +31,4 @@
 | 2026-12-27 | `1c7762e7e7dc7f4ab9ce86918be3137a16344f53` | Keep task status, templates and pending reminders consistent across Classic and Expressive |
 | 2026-12-27 | `60e3aa437638685957e610f3e84825973cc558e4` | Exercise both section editors, profiles, calendar ownership and delivery of overdue reminders on Android |
 | 2026-12-27 | `c8fb3052d7c9058c19ee069131a05819c23636d3` | Document Classic and Expressive workflows and real acceptance results for both phones |
+| 2026-12-27 | `8e3698674de35b914820e55799ffeb76fc392959` | Share settings modes, unify Expressive add actions and fix Classic dial input for alpha.2 |

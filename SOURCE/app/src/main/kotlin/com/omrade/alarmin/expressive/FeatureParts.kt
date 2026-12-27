@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -32,7 +31,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 internal class FeatureCardSpacing(val taskInset: Dp, val taskGap: Dp, val eventInset: Dp, val eventGap: Dp)
@@ -131,28 +129,8 @@ internal fun featureRevision(vararg uris: Uri, permissionFlags: Int = 0,
 }
 
 @Composable
-internal fun FeatureHeading(title: String, action: String? = null, onAction: () -> Unit = {}) {
-    if (LocalConfiguration.current.fontScale > 1.25f) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
-            if (action != null) FeatureAdd(action, onAction)
-        }
-    } else {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-            if (action != null) FeatureAdd(action, onAction)
-        }
-    }
-}
-
-@Composable
-private fun FeatureAdd(action: String, onAction: () -> Unit) {
-    FilledTonalButton(onClick = onAction) {
-        Icon(painterResource(R.drawable.ex_symbol_add), contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(action)
-    }
+internal fun FeatureHeading(title: String) {
+    Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmall)
 }
 
 @Composable
