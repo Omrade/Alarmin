@@ -1,722 +1,391 @@
 package com.omrade.alarmin.alarms;
 
-import java.util.ArrayList;
-import java.util.LinkedList;
-import java.util.Queue;
-import java.util.concurrent.TimeUnit;
-
-import android.annotation.SuppressLint;
-import android.app.Notification;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.app.Service;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
-import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.ServiceConnection;
 import android.database.Cursor;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.media.AudioManager;
-import android.net.Uri;
-import android.os.*;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.Vibrator;
 import android.text.TextUtils;
-import android.text.format.DateUtils;
+import android.util.Log;
 
-import com.omrade.alarmin.Log;
+import androidx.core.content.ContextCompat;
+
+import com.omrade.alarmin.AlarmGestures;
+import com.omrade.alarmin.AlarmVibrationPattern;
 import com.omrade.alarmin.Misc;
+import com.omrade.alarmin.PlatformAlarm;
 import com.omrade.alarmin.R;
+import com.omrade.alarmin.ScheduleCalendar;
 import com.omrade.alarmin.Setup;
-import com.omrade.alarmin.UserLog;
-import com.omrade.alarmin.database.DatabaseProvider;
 import com.omrade.alarmin.tables.Tables;
 
+import java.util.ArrayDeque;
+import java.util.Queue;
+
+/** One foreground service owns playback, sensors, commands and the ordered queue. */
 public class AlarmAlertService extends Service implements Tables.Alarms {
+    private static final String LOG = "AlarminAlert";
+    static final String EVENT_KEY = "event";
+    private static final String MATCH = "_id=? AND next_millis=? AND state_id IN (1,2)";
 
-	static final String EVENT_KEY = "event";
-	
-	ServiceHandler serviceHandler = new ServiceHandler();
-	final Queue<AlertInfo> alertQueue = new LinkedList<AlertInfo>();
+    public enum StopEvent {
+        UNKNOWN, BACK_BUTTON, STOP_BUTTON, SNOOZE_BUTTON, SCREEN_CLICK, AUTOSTOP, SHAKE, FLIP
+    }
 
-	public enum StopEvent {
-		UNKNOWN, BACK_BUTTON, STOP_BUTTON, SNOOZE_BUTTON, SCREEN_CLICK, AUTOSTOP, SHAKE, FLIP
-	};
+    static final class AlertInfo {
+        private final AlarmInfo alarm;
+        private final String generation;
+        AlertInfo(AlarmInfo alarm, String generation) {
+            this.alarm = alarm;
+            this.generation = generation;
+        }
+        AlarmInfo getAlarmInfo() { return alarm; }
 
-	private boolean stopped;
+        boolean matchesDatabase(Context context) {
+            return DirectBoot.isBootAlarm(alarm) || (DirectBoot.unlocked(context)
+                    && PlatformAlarm.generation(context).equals(generation));
+        }
 
-	private Integer saveVolume = null;
-	private AlarmSoundPlayer soundPlayer;
-	private Vibrator vibratorService;
-	private String vibratePatternText;
+        String[] matchingArgs() {
+            return new String[]{Long.toString(alarm.getId()), Long.toString(alarm.getNextMillis())};
+        }
 
-	private boolean useDeviceSoundProfilesFlag;
-	private boolean shakeToStopFlag;
-	private boolean flipToStopFlag;
-	private String voiceTtsEngine;
+        AlarmInfo current(Context context) {
+            if (!matchesDatabase(context)) return null;
+            if (alarm.isTesting() || DirectBoot.isBootAlarm(alarm)) return alarm;
+            try (Cursor row = context.getContentResolver().query(TABLE_CONTENT_URI, null, MATCH, matchingArgs(), null)) {
+                return row != null && row.moveToFirst() ? new AlarmInfo(row) : null;
+            }
+        }
+    }
 
-	private SensorListener sensorListener;
-	
-	private final BroadcastReceiver receiver = new BroadcastReceiver() {
-		@Override
-        public void onReceive(Context context, Intent intent) {
-			String action = intent.getAction();
-			if (action.equals(Setup.INTENT_ACTION_ALARM_ALERT_SERVICE_STOP)) {
-				StopEvent event = (StopEvent) intent.getSerializableExtra(EVENT_KEY);
-	            stopAlert(event);
-			} else if (action.equals(Setup.INTENT_ACTION_ALARM_ALERT_SERVICE_CHECK)) {
-				if (!alertQueue.isEmpty())
-					startActivity(getAlertActivityIntent(alertQueue.element().getAlarmInfo()));
-			} else if (action.equals(Setup.INTENT_ACTION_DATABASE_REOPENED)) {
-				stopSelf();
-			}
-		}
-	};
+    final Queue<AlertInfo> alertQueue = new ArrayDeque<>();
+    boolean databaseChanged;
+    private final Handler effects = new Handler(Looper.getMainLooper());
+    private int latestStartId;
+    private PowerManager.WakeLock wakeLock;
+    private AlarmSoundPlayer soundPlayer;
+    private Vibrator vibrator;
+    private SensorListener sensorListener;
+    private boolean voiceStarted;
+    private boolean foreground;
 
-	@Override
-	public void onCreate() {
-		super.onCreate();
-		if (Log.LOGD)
-			Log.d(getClass(), "onCreate");
+    private final BroadcastReceiver receiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            String action = intent.getAction();
+            if (Setup.INTENT_ACTION_ALARM_ALERT_SERVICE_STOP.equals(action)) {
+                if (!PlatformAlarm.isCurrentStop(intent)) return;
+                Object event = intent.getSerializableExtra(EVENT_KEY);
+                stopAlert(event instanceof StopEvent ? (StopEvent) event : StopEvent.STOP_BUTTON);
+            } else if (Setup.INTENT_ACTION_ALARM_ALERT_SERVICE_CHECK.equals(action)) {
+                AlertInfo head = alertQueue.peek();
+                if (head != null) startActivity(getAlertActivityIntent(head.alarm));
+            } else if (Setup.INTENT_ACTION_DATABASE_REOPENED.equals(action)) {
+                AlertInfo head = alertQueue.peek();
+                if (head == null || !head.matchesDatabase(context)) {
+                    databaseChanged = true;
+                    stopSelfResult(latestStartId);
+                }
+            }
+        }
+    };
 
-		UserLog.init(this);
-
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(Setup.INTENT_ACTION_ALARM_ALERT_SERVICE_STOP);
+    @Override public void onCreate() {
+        super.onCreate();
+        IntentFilter filter = new IntentFilter(Setup.INTENT_ACTION_ALARM_ALERT_SERVICE_STOP);
         filter.addAction(Setup.INTENT_ACTION_ALARM_ALERT_SERVICE_CHECK);
-        registerReceiver(receiver, filter);
-		
-	}
+        filter.addAction(Setup.INTENT_ACTION_DATABASE_REOPENED);
+        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
 
-	@Override
-	public void onDestroy() {
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "onDestroy", "[1]");
+    @Override public void onDestroy() {
         unregisterReceiver(receiver);
-		AlarmWakeLock.release();
-		relaxResources();
-		super.onDestroy();
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "onDestroy", "[2]");
-	}
-
-	private void loadSettings() {
-		if (Log.LOGD)
-			Log.d(getClass(), "loadSettings");
-		// Settings Flag
-		{
-			String[] columns =
-					new String[] { Tables.Settings.Columns.USE_DEVICE_SOUND_PROFILES,
-							Tables.Settings.Columns.ALARM_SHAKE_TO_STOP,
-							Tables.Settings.Columns.ALARM_FLIP_TO_STOP };
-			int[] intValues =
-					new int[] { Tables.Settings.Constraints.USE_DEVICE_SOUND_PROFILES_DEFAULT,
-							Tables.Settings.Constraints.ALARM_SHAKE_TO_STOP_DEFAULT,
-							Tables.Settings.Constraints.ALARM_FLIP_TO_STOP_DEFAULT };
-			Tables.getTableIntValues(this, Tables.Settings.TABLE_NAME,
-					Tables.Settings.Constraints.VALID_WHERE, columns, intValues);
-			useDeviceSoundProfilesFlag = Misc.intToBool(intValues[0]);
-			shakeToStopFlag = Misc.intToBool(intValues[1]);
-			flipToStopFlag = Misc.intToBool(intValues[2]);
-
-			voiceTtsEngine = Tables.getTableStringValue(this, Tables.Settings.TABLE_NAME,
-					Tables.Settings.Constraints.VALID_WHERE, Tables.Settings.Columns.VOICE_TTS_ENGINE, null);
-
-		}
-
-	}
-
-	@Override
-	public IBinder onBind(Intent intent) {
-		if (Log.LOGD)
-			Log.d(getClass(), "onBind");
-		return null;
-	}
-
-	public int onStartCommand(Intent intent, int flags, int startId) {
-
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "onStartCommand", "[1]");
-
-		AlarmInfo alarmInfo = (AlarmInfo) intent.getParcelableExtra(AlarmInfo.INFO_KEY);
-		if (alarmInfo == null || alertQueue.contains(alarmInfo)) {
-			if (UserLog.isEnabled())
-				UserLog.log(getClass(), "onStartCommand", "[2] alarmInfo is null or already containts");
-			stopServiceDelayed();
-			return START_NOT_STICKY;
-		}
-
-		boolean isFirst = alertQueue.isEmpty();
-		alertQueue.add(new AlertInfo(startId, alarmInfo));
-		if (isFirst) {
-			loadSettings();
-			newAlert();
-		}
-
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "onStartCommand", "[2]");
-
-		return START_REDELIVER_INTENT;
-	}
-
-	private void stopServiceDelayed() {
-		serviceHandler.sendEmptyMessageDelayed(ServiceHandler.STOP_SELF,
-				TimeUnit.SECONDS.toMillis(5));
-	}
-	
-	public static void startAlertExternal(Context context, AlarmInfo alarmInfo) {
-		AlarmWakeLock.acquireIfNeed(context);
-		Intent intent = new Intent(context, AlarmAlertService.class);
-		intent.putExtra(AlarmInfo.INFO_KEY, alarmInfo);
-		if (Build.VERSION.SDK_INT >= 26) {
-			context.startForegroundService(intent);
-		} else {
-			context.startService(intent);
-		}
-	}
-	
-	public static void showAlertExternal(Context context) {
-		context.sendBroadcast(new Intent(Setup.INTENT_ACTION_ALARM_ALERT_SERVICE_CHECK));
-	}
-	
-	private Intent getAlertActivityIntent(AlarmInfo alarmInfo) {
-		Intent intent = new Intent(this, AlarmAlertActivity.class);
-		intent.putExtra(AlarmInfo.INFO_KEY, alarmInfo);
-		intent.setFlags(Intent.FLAG_ACTIVITY_NO_HISTORY | Intent.FLAG_ACTIVITY_NEW_TASK);
-		return intent;
-	}
-
-	private void newAlert() {
-
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "newAlert", "[1]");
-
-		relaxResources();
-
-		if (alertQueue.isEmpty()) {
-			if (UserLog.isEnabled())
-				UserLog.log(getClass(), "newAlert", "[2] - alertQueue.isEmpty()");
-			AlarmWakeLock.release();
-			stopServiceDelayed();
-			return;
-		}
-
-		stopped = false;
-		AlarmWakeLock.acquireIfNeed(this);
-
-		AlarmInfo alarmInfo = alertQueue.element().getAlarmInfo();
-		
-		Intent alertIntent = getAlertActivityIntent(alarmInfo);
-		
-		NotificationManager notifyManager =
-				(NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-		assert notifyManager != null;
-
-		String name = alarmInfo.getName();
-		if (TextUtils.isEmpty(name))
-			name = getString(R.string.alarm);
-
-		// @formatter:off
-		Notification.Builder builder = new Notification.Builder(this)
-				.setWhen(System.currentTimeMillis())
-				.setSmallIcon(R.drawable.notify_alarm_alert)
-				.setTicker(name)
-				.setContentTitle(name)
-				.setContentIntent(PendingIntent.getActivity(this, 0, alertIntent, PendingIntent.FLAG_UPDATE_CURRENT));
-		// @formatter:on
-
-		startForeground(Setup.NOTIFY_ALARM_ALERTING, builder.getNotification());
-		startActivity(alertIntent);
-
-		// Autostop
-		long autostopMillis = alarmInfo.getAutostopSeconds() * DateUtils.SECOND_IN_MILLIS;
-		if (autostopMillis <= 0)
-			autostopMillis = DateUtils.HOUR_IN_MILLIS;
-		serviceHandler.sendEmptyMessageDelayed(ServiceHandler.AUTOSTOP, autostopMillis);
-
-		// Alert
-		boolean voiceFlag = alarmInfo.getVoiceFlag();
-		boolean soundFlag = alarmInfo.getSoundFlag();
-		boolean vibrateFlag = alarmInfo.getVibrateFlag();
-
-		// Volume
-		AudioManager audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
-		assert audioManager != null;
-
-		// Use device sound profiles
-		if (useDeviceSoundProfilesFlag) {
-			switch (audioManager.getRingerMode()) {
-			// case AudioManager.RINGER_MODE_NORMAL:
-			// break;
-			case AudioManager.RINGER_MODE_VIBRATE:
-				voiceFlag = false;
-				soundFlag = false;
-				break;
-			case AudioManager.RINGER_MODE_SILENT:
-				voiceFlag = false;
-				soundFlag = false;
-				vibrateFlag = false;
-				break;
-			}
-		}
-
-		// Voice
-		if (voiceFlag) {
-			AlarmVoiceService.voice(this, alarmInfo.decodeVoiceText(this), voiceTtsEngine);
-			// Thread thread = new Thread(new VoiceRunnable(this, alarmInfo.getDecodedVoiceText()));
-			// thread.start(); // запускаем
-			// voiceRepeatAfterSeconds = alarmInfo.getVoiceRepeatAfterSeconds();
-			// textToSpeech = new TextToSpeech(this, new TextToSpeechInitListener());
-			// localHandler.sendEmptyMessage(LocalHandler.VOICE);
-		}
-
-		// Sound
-		if (soundFlag && soundPlayer == null) {
-
-			if (saveVolume == null)
-				saveVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
-
-			int volume =
-					audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-							* alarmInfo.getVolumePercent() / 100;
-			audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0);
-
-			soundPlayer = AlarmSoundPlayer.create(this, alarmInfo);
-			serviceHandler.sendEmptyMessageDelayed(ServiceHandler.SOUND,
-					alarmInfo.getSoundDelaySeconds() * DateUtils.SECOND_IN_MILLIS);
-		}
-
-		// Vibrator
-		vibratePatternText = alarmInfo.getVibratePatternText();
-		if (vibrateFlag && vibratorService == null) {
-			vibratorService = ((Vibrator) getSystemService(VIBRATOR_SERVICE));
-			serviceHandler.sendEmptyMessageDelayed(ServiceHandler.VIBRATE,
-					alarmInfo.getVibrateDelaySeconds() * DateUtils.SECOND_IN_MILLIS);
-		}
-
-		if (sensorListener == null)
-			sensorListener = new SensorListener();
-		else sensorListener.init();
-
-
-		if (UserLog.isEnabled()) {
-			UserLog.log(getClass(), "newAlert", "[2] alarm=#%d, time=%s", alarmInfo.getId(),
-					UserLog.getMillisText(alarmInfo.getNextMillis()));
-		}
-
-	}
-
-	void relaxResources() {
-
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "relaxResources", "[1] - begin");
-
-		if (sensorListener != null) {
-			sensorListener.unregister();
-			sensorListener = null;
-		}
-
-		serviceHandler.removeCallbacksAndMessages(null);
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "relaxResources", "serviceHandler.removeCallbacksAndMessages");
-
-		AlarmAlertActivity.finishActivity(this);
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "relaxResources", "AlarmAlertActivity.finishActivity");
-
-		AlarmVoiceService.stop(this);
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "relaxResources", "AlarmVoiceService.stop");
-
-		if (soundPlayer != null) {
-			soundPlayer.release();
-			if (UserLog.isEnabled())
-				UserLog.log(getClass(), "relaxResources", "soundPlayer.release");
-			soundPlayer = null;
-		}
-
-		if (saveVolume != null) {
-			AudioManager audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
-			if (UserLog.isEnabled())
-				UserLog.log(getClass(), "relaxResources", "getSystemService(AUDIO_SERVICE)");
-			if (audioManager != null) {
-				audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, saveVolume, 0);
-				if (UserLog.isEnabled())
-					UserLog.log(getClass(), "relaxResources", "audioManager.setStreamVolume");
-				saveVolume = null;
-			}
-		}
-
-		// Vibrator
-		if (vibratorService != null) {
-			vibratorService.cancel();
-			if (UserLog.isEnabled())
-				UserLog.log(getClass(), "relaxResources", "vibratorService.cancel");
-			vibratorService = null;
-		}
-
-		stopForeground(true);
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "relaxResources", "stopForeground(true)");
-
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "relaxResources", "[2] - end");
-
-	}
-
-	public void stopAlert(StopEvent event) {
-
-		if (event == null)
-			event = StopEvent.UNKNOWN;
-
-		stopped = true;
-
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "stopAlert [1] - " + event.name());
-
-		AlertInfo alertInfo = alertQueue.poll();
-
-		if (alertInfo != null && !alertInfo.getAlarmInfo().isTesting()) {
-
-			boolean snooze = (event != StopEvent.STOP_BUTTON);
-
-			ContentResolver resolver = getContentResolver();
-			assert resolver != null;
-
-			try {
-
-				Uri uri = Uri.withAppendedPath(DatabaseProvider.CONTENT_URI_CUSTOM, TABLE_NAME);
-
-				Cursor cursor =
-						resolver.query(uri, null, Columns.ID + "="
-								+ alertInfo.getAlarmInfo().getId(), null, null);
-
-				if (cursor != null) {
-
-					if (cursor.moveToFirst()) {
-
-						long currentMillis =
-								Misc.startMinuteMillis(System.currentTimeMillis())
-										+ DateUtils.MINUTE_IN_MILLIS;
-
-						do {
-							AlarmInfo info = new AlarmInfo(cursor);
-
-							if (info.getStateId() == Constraints.STATE_OFF)
-								continue;
-
-							ContentValues values = new ContentValues();
-
-							if (snooze && info.getSnoozeMinutes() > 0) {
-								values.put(Columns.STATE_ID, Constraints.STATE_SNOOZE);
-								long alertMillis =
-										currentMillis + info.getSnoozeMinutes()
-												* DateUtils.MINUTE_IN_MILLIS;
-								values.put(Columns.NEXT_MILLIS, alertMillis);
-							} else if (info.getRepeatData().getRepeatId() == Constraints.REPEAT_OFF) {
-								values.put(Columns.STATE_ID, Constraints.STATE_OFF);
-							} else if (info.getRepeatData().getRepeatId() == Constraints.REPEAT_DISPOSABLE) {
-								info.delete(this);
-								continue;
-							} else {
-								info.setStateId(Constraints.STATE_ON);
-								info.getContentValues(values, System.currentTimeMillis() + 1
-										* DateUtils.MINUTE_IN_MILLIS);
-							}
-
-							resolver.update(uri, values, Columns.ID + "=?",
-									new String[] { Long.toString(info.getId()) });
-
-						} while (cursor.moveToNext());
-					}
-					cursor.close();
-				}
-
-			} finally {
-				AlarmReceiver.updateAll(this, getClass().getSimpleName() + ".stopAlert()");
-				resolver.notifyChange(TABLE_CONTENT_URI, null, false);
-			}
-
-		}
-
-		newAlert();
-
-		if (UserLog.isEnabled())
-			UserLog.log(getClass(), "stopAlert [2] - " + event.name());
-
-	}
-
-	public static void stopAlertExternal(Context context, StopEvent event) {
-		Intent intent = new Intent(Setup.INTENT_ACTION_ALARM_ALERT_SERVICE_STOP);
-		intent.putExtra(EVENT_KEY, event);
-		context.sendBroadcast(intent);
-	}
-	
-	static class AlertInfo {
-		private final int startId;
-		private final AlarmInfo alarmInfo;
-
-		AlertInfo(int startId, AlarmInfo alarmInfo) {
-			this.startId = startId;
-			this.alarmInfo = alarmInfo;
-		}
-
-		public int getStartId() {
-			return startId;
-		}
-
-		public AlarmInfo getAlarmInfo() {
-			return alarmInfo;
-		}
-	}
-
-	class ServiceHandler extends Handler {
-
-		public static final int STOP_SELF = 10;
-		public static final int AUTOSTOP = 20;
-		public static final int SOUND = 30;
-		public static final int VIBRATE = 40;
-
-		@Override
-		public void handleMessage(Message msg) {
-
-			switch (msg.what) {
-			case STOP_SELF: {
-				if (Log.LOGD)
-					Log.d(getClass(), "STOP_SELF - alertQueue.isEmpty()=" + alertQueue.isEmpty());
-				if (alertQueue.isEmpty())
-					stopSelf();
-				break;
-			}
-			case AUTOSTOP: {
-				if (Log.LOGD)
-					Log.d("*** autostop ***");
-				stopAlert(StopEvent.AUTOSTOP);
-				break;
-			}
-			case SOUND: {
-				if (Log.LOGD)
-					Log.d(getClass(), "handleMessage(SOUND) - soundPlayer is null="
-							+ (soundPlayer == null));
-				if (soundPlayer == null)
-					return;
-				soundPlayer.start();
-				break;
-			}
-			case VIBRATE: {
-				if (Log.LOGD)
-					Log.d(getClass(), "handleMessage(SOUND) - vibrator is null="
-							+ (vibratorService == null));
-				if (vibratorService == null)
-					return;
-
-				long[] pattern = null;
-
-				if (!TextUtils.isEmpty(vibratePatternText)) {
-					String[] strList = vibratePatternText.split("\\D");
-					if (strList != null) {
-						ArrayList<Long> longs = new ArrayList<Long>();
-						for (String s : strList) {
-							try {
-								longs.add(Long.parseLong(s));
-							} catch (Exception e) {
-							}
-						}
-						if (longs.size() > 0) {
-							pattern = new long[longs.size()];
-							for (int i = 0; i < longs.size(); i++)
-								pattern[i] = longs.get(i);
-						}
-					}
-				}
-
-				if (pattern == null || pattern.length == 0)
-					pattern = Tables.Alarms.Constraints.VIBRATE_PATTERN_LONGS_DEFAULT;
-
-				vibratorService.vibrate(pattern, 0);
-				break;
-			}
-			}
-		}
-	};
-
-	class SensorListener implements SensorEventListener {
-
-		private static final int SHAKE_FORCE_THRESHOLD = 700;
-		private static final int SHAKE_TIME_THRESHOLD = 100;
-		private static final int SHAKE_TIMEOUT = 500;
-		private static final int SHAKE_DURATION = 1000;
-		private static final int SHAKE_COUNT = 5;
-
-		private float[] accelerometrValues = { -1.0f, -1.0f, -1.0f };
-		private long shakeLastTime;
-		private int shakeCount = 0;
-		private long shakeLastShake;
-		private long shakeLastForce;
-
-		private int screenPosition = 0;
-		private float[] rotationMatrix = new float[16];
-		private float[] orientationValues = new float[3];
-
-		private final SensorManager sensorManager;
-
-		public SensorListener() {
-
-			sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
-
-			if (shakeToStopFlag || flipToStopFlag) {
-				sensorManager.registerListener(this,
-						sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER),
-						SensorManager.SENSOR_DELAY_GAME); // Иначе не чувствительно
-			}
-			if (flipToStopFlag) {
-				sensorManager.registerListener(this,
-						sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD),
-						SensorManager.SENSOR_DELAY_UI);
-			}
-
-		}
-
-		public void unregister() {
-			if (sensorManager != null)
-				sensorManager.unregisterListener(this);
-		}
-
-		public void init() {
-			shakeCount = 0;
-			screenPosition = 0;
-		}
-
-		@Override
-		public void onSensorChanged(SensorEvent event) {
-
-			if (stopped)
-				return;
-
-			switch (event.sensor.getType()) {
-			case Sensor.TYPE_ACCELEROMETER: {
-
-				long nowMillis = System.currentTimeMillis();
-				if ((nowMillis - shakeLastForce) > SHAKE_TIMEOUT)
-					shakeCount = 0;
-				if ((nowMillis - shakeLastTime) > SHAKE_TIME_THRESHOLD) {
-					long diff = nowMillis - shakeLastTime;
-					float speed =
-							Math.abs(event.values[0] + event.values[1] + event.values[2]
-									- accelerometrValues[0] - accelerometrValues[1]
-									- accelerometrValues[2])
-									/ diff * 10000;
-					if (speed > SHAKE_FORCE_THRESHOLD) {
-						if ((++shakeCount >= SHAKE_COUNT)
-								&& (nowMillis - shakeLastShake > SHAKE_DURATION)) {
-							if (Log.LOGD)
-								Log.d("mShakeCount = " + shakeCount);
-							shakeLastShake = nowMillis;
-							shakeCount = 0;
-							if (shakeToStopFlag)
-								stopAlert(StopEvent.SHAKE);
-						}
-						shakeLastForce = nowMillis;
-					}
-					shakeLastTime = nowMillis;
-					accelerometrValues[0] = event.values[0];
-					accelerometrValues[1] = event.values[1];
-					accelerometrValues[2] = event.values[2];
-				}
-				break;
-			}
-			case Sensor.TYPE_MAGNETIC_FIELD: {
-				// Получаем матрицу поворота
-				if (SensorManager.getRotationMatrix(rotationMatrix, null, accelerometrValues,
-						event.values)) {
-					// Получаем данные ориентации устройства в пространстве
-					SensorManager.getOrientation(rotationMatrix, orientationValues);
-					int degrees = Math.abs((int) Math.toDegrees(orientationValues[2]));
-					int newPosition;
-					final int degreesOffset = 20;
-					if (degrees < degreesOffset)
-						newPosition = 1;
-					else if (degrees > 180 - degreesOffset)
-						newPosition = -1;
-					else
-						newPosition = 0;
-					if (Log.LOGD)
-						Log.d("-=FLIP=- degrees = " + degrees + ", newPosition = " + newPosition + ". screenPosition = " + screenPosition);
-					if (screenPosition == 0)
-						screenPosition = newPosition;
-					else if (screenPosition + newPosition == 0) {
-						screenPosition = 0;
-						if (flipToStopFlag)
-							stopAlert(StopEvent.FLIP);
-					}
-				}
-				break;
-			}
-			}
-
-		}
-
-		@Override
-		public void onAccuracyChanged(Sensor sensor, int accuracy) {}
-
-	};
-
-	static class AlarmWakeLock {
-
-		private static PowerManager.WakeLock wakeLock;
-
-		static void acquireIfNeed(Context context) {
-			if (wakeLock != null) {
-				if (UserLog.isEnabled())
-					UserLog.log(AlarmWakeLock.class, "acquireIfNeed", " - already locked");
-				return;
-			}
-			acquire(context);
-		}
-
-//		@SuppressLint("InvalidWakeLockTag")
-		static void acquire(Context context) {
-
-			if (UserLog.isEnabled())
-				UserLog.log(AlarmWakeLock.class, "acquire", "[1] begin");
-
-			release();
-
-			context = context.getApplicationContext();
-			if (UserLog.isEnabled())
-				UserLog.log(AlarmWakeLock.class, "context.getApplicationContext");
-
-			PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-			if (UserLog.isEnabled())
-				UserLog.log(AlarmWakeLock.class, "acquire", "getSystemService(POWER_SERVICE).isScreenOn()=" + pm.isScreenOn());
-
-			// В будильниках вместо FULL_WAKE_LOCK -> SCREEN_BRIGHT_WAKE_LOCK
-
-			// PowerManager.SCREEN_BRIGHT_WAKE_LOCK deprecated
-			// use {@link android.view.WindowManager.LayoutParams#FLAG_KEEP_SCREEN_ON} instead
-
-			wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, Log.DEFAULT_TAG);
-			wakeLock.acquire();
-
-			if (UserLog.isEnabled())
-				UserLog.log(AlarmWakeLock.class, "acquire", "[2] pm.isScreenOn()=" + pm.isScreenOn());
-
-		}
-
-		static void release() {
-			if (wakeLock != null) {
-				wakeLock.release();
-				if (UserLog.isEnabled())
-					UserLog.log(AlarmWakeLock.class, "release");
-				wakeLock = null;
-			}
-		}
-
-	}
-
+        RingControl.detach(this);
+        for (AlertInfo entry : alertQueue) {
+            if (entry.matchesDatabase(this)) PlatformAlarm.releaseClaim(entry.alarm);
+        }
+        alertQueue.clear();
+        relaxResources();
+        finishQueue();
+        PlatformAlarm.releaseHandoff();
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        latestStartId = startId;
+        try {
+            AlarmInfo alarm = intent == null ? null : intent.getParcelableExtra(AlarmInfo.INFO_KEY);
+            if (alarm == null || databaseChanged) return rejectEmptyStart();
+            for (AlertInfo item : alertQueue) {
+                if (PlatformAlarm.sameOccurrence(item.alarm, alarm)) return START_NOT_STICKY;
+            }
+            boolean replay = (flags & START_FLAG_REDELIVERY) != 0;
+            if (alarm.isTesting() && (replay || !alertQueue.isEmpty())) return rejectEmptyStart();
+            AlertInfo entry = new AlertInfo(alarm, intent.getStringExtra(AlarmReceiver.GENERATION));
+            if (!entry.matchesDatabase(this) || !DirectBoot.trackStart(this, alarm)) return rejectEmptyStart();
+            if (!alarm.isTesting() && !DirectBoot.isBootAlarm(alarm)) {
+                if (entry.current(this) == null || !PlatformAlarm.resumeDelivery(alarm)) {
+                    PlatformAlarm.releaseClaim(alarm);
+                    AlarmReceiver.updateAll(this, "Obsolete delivery");
+                    return rejectEmptyStart();
+                }
+            }
+            // An editor preview may never delay a real alarm.
+            if (!alarm.isTesting() && !alertQueue.isEmpty() && alertQueue.element().alarm.isTesting()) {
+                alertQueue.remove();
+                relaxResources();
+            }
+            boolean first = alertQueue.isEmpty();
+            alertQueue.add(entry);
+            RingControl.attach(this, alarm);
+            if (first) newAlert();
+            if (replay && !DirectBoot.isBootAlarm(alarm)) AlarmReceiver.updateAll(this, "Service redelivery");
+            return alarm.isTesting() ? START_NOT_STICKY : START_REDELIVER_INTENT;
+        } finally {
+            PlatformAlarm.releaseHandoff();
+        }
+    }
+
+    private int rejectEmptyStart() {
+        if (alertQueue.isEmpty()) {
+            if (!foreground) PlatformAlarm.completeRejectedForegroundStart(this);
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            foreground = false;
+            stopSelfResult(latestStartId);
+        }
+        return START_NOT_STICKY;
+    }
+
+    public static boolean tryStartAlertExternal(Context context, AlarmInfo alarm) {
+        if (alarm == null) return false;
+        Intent intent = new Intent(context, AlarmAlertService.class).putExtra(AlarmInfo.INFO_KEY, alarm);
+        if (!DirectBoot.isBootAlarm(alarm)) {
+            if (!DirectBoot.unlocked(context)) return false;
+            intent.putExtra(AlarmReceiver.GENERATION, PlatformAlarm.generation(context));
+        }
+        return PlatformAlarm.startRinging(context, intent);
+    }
+
+    public static void startAlertExternal(Context context, AlarmInfo alarm) {
+        tryStartAlertExternal(context, alarm);
+    }
+
+    public static void showAlertExternal(Context context) {
+        PlatformAlarm.sendInternal(context, new Intent(Setup.INTENT_ACTION_ALARM_ALERT_SERVICE_CHECK));
+    }
+
+    public static void stopAlertExternal(Context context, StopEvent event) {
+        Intent command = new Intent(Setup.INTENT_ACTION_ALARM_ALERT_SERVICE_STOP).putExtra(EVENT_KEY, event);
+        PlatformAlarm.attachScreenToken(context, command);
+        PlatformAlarm.sendInternal(context, command);
+    }
+
+    private Intent getAlertActivityIntent(AlarmInfo alarm) {
+        Intent intent = new Intent(this, AlarmAlertActivity.class)
+                .putExtra(AlarmInfo.INFO_KEY, alarm)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PlatformAlarm.attachCurrentAlert(intent);
+        return intent;
+    }
+
+    private void newAlert() {
+        AlarmInfo alarm = null;
+        while (!alertQueue.isEmpty()) {
+            AlertInfo next = alertQueue.element();
+            alarm = next.current(this);
+            if (alarm != null) break;
+            alertQueue.remove();
+            if (next.matchesDatabase(this)) PlatformAlarm.releaseClaim(next.alarm);
+        }
+        if (alarm == null) {
+            finishQueue();
+            stopSelfResult(latestStartId);
+            return;
+        }
+
+        long duration = alarm.getAutostopSeconds() * 1000L;
+        if (duration <= 0) duration = 3_600_000L;
+        wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Alarmin:ring");
+        wakeLock.acquire(duration + 15_000L);
+        effects.postDelayed(() -> stopAlert(StopEvent.AUTOSTOP), duration);
+
+        String name = TextUtils.isEmpty(alarm.getName()) ? getString(R.string.alarm) : alarm.getName();
+        PlatformAlarm.publishAlert(this, getAlertActivityIntent(alarm), name, alarm.isTesting());
+        foreground = true;
+        startEffects(alarm);
+    }
+
+    private void startEffects(AlarmInfo alarm) {
+        boolean boot = DirectBoot.isBootAlarm(alarm);
+        int preferences;
+        String tts = null;
+        if (boot) {
+            preferences = DirectBoot.options(this);
+        } else {
+            String[] columns = {Tables.Settings.Columns.USE_DEVICE_SOUND_PROFILES,
+                    Tables.Settings.Columns.ALARM_SHAKE_TO_STOP, Tables.Settings.Columns.ALARM_FLIP_TO_STOP};
+            int[] values = {Tables.Settings.Constraints.USE_DEVICE_SOUND_PROFILES_DEFAULT,
+                    Tables.Settings.Constraints.ALARM_SHAKE_TO_STOP_DEFAULT,
+                    Tables.Settings.Constraints.ALARM_FLIP_TO_STOP_DEFAULT};
+            Tables.getTableIntValues(this, Tables.Settings.TABLE_NAME,
+                    Tables.Settings.Constraints.VALID_WHERE, columns, values);
+            preferences = (values[0] != 0 ? DirectBoot.SOUND_PROFILES : 0)
+                    | (values[1] != 0 ? DirectBoot.SHAKE : 0) | (values[2] != 0 ? DirectBoot.FLIP : 0);
+            tts = Tables.getTableStringValue(this, Tables.Settings.TABLE_NAME,
+                    Tables.Settings.Constraints.VALID_WHERE, Tables.Settings.Columns.VOICE_TTS_ENGINE, null);
+        }
+        int mode = (preferences & DirectBoot.SOUND_PROFILES) == 0 ? AudioManager.RINGER_MODE_NORMAL
+                : getSystemService(AudioManager.class).getRingerMode();
+        boolean audible = mode == AudioManager.RINGER_MODE_NORMAL;
+        boolean vibrating = mode != AudioManager.RINGER_MODE_SILENT && alarm.getVibrateFlag();
+        AlarmVibrationPattern.beginAlert(this, alarm, vibrating);
+        if (audible && !boot && alarm.getVoiceFlag()) {
+            try {
+                PlatformAlarm.requestAudioFocus(this);
+                AlarmVoiceService.voice(this, alarm.decodeVoiceText(this), tts);
+                voiceStarted = true;
+            } catch (RuntimeException unavailable) {
+                Log.w(LOG, "Speech unavailable", unavailable);
+            }
+        }
+        if (audible && alarm.getSoundFlag()) {
+            effects.postDelayed(() -> {
+                PlatformAlarm.requestAudioFocus(this);
+                soundPlayer = AlarmSoundPlayer.create(this, alarm);
+                if (soundPlayer != null) soundPlayer.start(() -> DirectBoot.presented(this, alarm));
+            }, alarm.getSoundDelaySeconds() * 1000L);
+        }
+        if (vibrating) {
+            effects.postDelayed(() -> {
+                vibrator = getSystemService(Vibrator.class);
+                long[] fallback = Constraints.VIBRATE_PATTERN_LONGS_DEFAULT;
+                AlarmVibrationPattern.ring(vibrator, AlarmVibrationPattern.parse(alarm.getVibratePatternText(), fallback), fallback);
+                if (vibrator != null && vibrator.hasVibrator()) DirectBoot.presented(this, alarm);
+            }, alarm.getVibrateDelaySeconds() * 1000L);
+        }
+        boolean shake = (preferences & DirectBoot.SHAKE) != 0, flip = (preferences & DirectBoot.FLIP) != 0;
+        if (shake || flip) sensorListener = new SensorListener(shake, flip);
+    }
+
+    private void relaxResources() {
+        effects.removeCallbacksAndMessages(null);
+        PlatformAlarm.finishAlertActivity(this);
+        if (sensorListener != null) {
+            sensorListener.unregister();
+            sensorListener = null;
+        }
+        if (voiceStarted) {
+            AlarmVoiceService.stop(this);
+            voiceStarted = false;
+        }
+        if (soundPlayer != null) {
+            soundPlayer.release();
+            soundPlayer = null;
+        }
+        PlatformAlarm.releaseAudioFocus(this);
+        if (vibrator != null) {
+            try { vibrator.cancel(); }
+            catch (RuntimeException unavailable) { Log.w(LOG, "Cannot cancel vibration"); }
+            vibrator = null;
+        }
+        AlarmVibrationPattern.endAlert();
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        wakeLock = null;
+    }
+
+    private void finishQueue() {
+        if (foreground) stopForeground(STOP_FOREGROUND_REMOVE);
+        foreground = false;
+        PlatformAlarm.queueFinished(this);
+        RingControl.detach(this);
+    }
+
+    public void stopAlert(StopEvent event) {
+        stopSelected(event, null, 0);
+    }
+
+    /** RingControl removes a waiting item by identity. Only popping the head may affect playback. */
+    final void stopSelected(StopEvent event, AlertInfo waiting, long requestedTime) {
+        boolean head = waiting == null;
+        AlertInfo entry = head ? alertQueue.poll() : waiting;
+        if (entry == null) return;
+        long now = System.currentTimeMillis();
+        if (head) relaxResources();
+        boolean snooze = event == StopEvent.SNOOZE_BUTTON || event == StopEvent.BACK_BUTTON
+                || event == StopEvent.SCREEN_CLICK || event == StopEvent.SHAKE || event == StopEvent.FLIP;
+        AlarmInfo alarm = entry.alarm;
+        try {
+            if (!databaseChanged && !alarm.isTesting() && entry.matchesDatabase(this)) {
+                if (DirectBoot.isBootAlarm(alarm)) DirectBoot.finish(this, alarm, snooze);
+                else {
+                    try {
+                        commitResult(entry, now, snooze, requestedTime);
+                    } finally {
+                        PlatformAlarm.releaseClaim(alarm);
+                        AlarmReceiver.updateAll(this, "Alarm completed");
+                    }
+                }
+            }
+        } catch (RuntimeException error) {
+            Log.e(LOG, "Could not commit alarm result", error);
+        } finally {
+            if (head) newAlert();
+        }
+    }
+
+    private void commitResult(AlertInfo entry, long now, boolean snooze, long requestedTime) {
+        AlarmInfo current = entry.current(this);
+        if (current == null) return;
+        ContentValues update = new ContentValues();
+        if (snooze && current.isSnoozeValid()) {
+            long next = requestedTime > 0 ? requestedTime : ScheduleCalendar.snoozeAt(now, current.getSnoozeMinutes());
+            update.put(Columns.STATE_ID, Constraints.STATE_SNOOZE);
+            update.put(Columns.NEXT_MILLIS, next);
+            update.put(Columns.OFFSET_MILLIS_UTC_TO_LOCAL, Misc.offsetMillisUtcToLocal(next));
+        } else if (current.getRepeatData().getRepeatId() == Constraints.REPEAT_DISPOSABLE) {
+            getContentResolver().delete(TABLE_CONTENT_URI, MATCH, entry.matchingArgs());
+            return;
+        } else if (current.getRepeatData().getRepeatId() == Constraints.REPEAT_OFF) {
+            update.put(Columns.STATE_ID, Constraints.STATE_OFF);
+        } else {
+            current.setStateId(Constraints.STATE_ON);
+            current.getContentValues(update, Math.max(now, current.getNextMillis()));
+        }
+        getContentResolver().update(TABLE_CONTENT_URI, update, MATCH, entry.matchingArgs());
+    }
+
+    private final class SensorListener implements SensorEventListener {
+        private final SensorManager sensors = getSystemService(SensorManager.class);
+        private final AlarmGestures gestures;
+        SensorListener(boolean shake, boolean flip) {
+            gestures = new AlarmGestures(shake, flip);
+            if (sensors == null) return;
+            Sensor sensor = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            if (sensor != null) sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME);
+        }
+        void unregister() {
+            if (sensors != null) sensors.unregisterListener(this);
+        }
+        @Override public void onSensorChanged(SensorEvent event) {
+            if (sensorListener != this) return;
+            int action = gestures.accept(event.timestamp, event.values);
+            if (action == AlarmGestures.SHAKE) stopAlert(StopEvent.SHAKE);
+            if (action == AlarmGestures.FLIP) stopAlert(StopEvent.FLIP);
+        }
+        @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    }
 }

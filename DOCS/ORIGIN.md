@@ -12,3 +12,4 @@
 | 2026-12-27 | `a3e4584933117b096fd1bdf8cb446980e88b5e33` | Isolate Alarmin namespace, provider authority and action names |
 | 2026-12-27 | `85745e1f3642f8396a7295e1cc73501045cc09e3` | Declare GPL-3.0-or-later and build a single AndroidX app with Java 17 and Compose |
 | 2026-12-27 | `2b3fed3cb706f7d3eab25b172faad873da40eb39` | Migrate SQLite snapshots to schema 35 and share events, tasks and document storage |
+| 2026-12-27 | `ddc3b34f63f3b6c6b9dcd23adf887eeb1dcff687` | Unify delivery, activation rules, ringing, exact snooze and guarded Android commands |

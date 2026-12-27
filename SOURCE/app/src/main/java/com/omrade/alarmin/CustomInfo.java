@@ -96,20 +96,16 @@ abstract public class CustomInfo implements Parcelable {
 			Uri uri) {
 		if (id != CustomTable.Constraints.VALUE_INSERT_ID) {
 			String where = CustomTable.Columns.ID + '=' + id;
-			Cursor cursor = context.getContentResolver().query(uri, null, where, null, null);
-			if (cursor != null) {
-				if (cursor.moveToFirst()) {
-					T info;
-					try {
-						info = clazz.newInstance();
-					} catch (Exception e) {
-						UserLog.showError(context, e);
-						return null;
-					}
-					info.readFromCursor(cursor);
-					return info;
-				}
-				cursor.close();
+			try (Cursor cursor = context.getContentResolver().query(uri, null, where, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    try {
+                        T info = clazz.getDeclaredConstructor().newInstance();
+                        info.readFromCursor(cursor);
+                        return info;
+                    } catch (ReflectiveOperationException e) {
+                        UserLog.showError(context, e);
+                    }
+                }
 			}
 		}
 		if (id > 0)

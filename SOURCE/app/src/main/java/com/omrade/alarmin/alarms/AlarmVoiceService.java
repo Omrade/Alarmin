@@ -13,6 +13,7 @@ import android.text.TextUtils;
 
 import com.omrade.alarmin.Log;
 import com.omrade.alarmin.Misc;
+import com.omrade.alarmin.PlatformAlarm;
 import com.omrade.alarmin.UserLog;
 
 public class AlarmVoiceService extends Service implements TextToSpeech.OnInitListener {
@@ -62,7 +63,7 @@ public class AlarmVoiceService extends Service implements TextToSpeech.OnInitLis
 	public int onStartCommand(Intent intent, int flags, int startId) {
 		if (Log.LOGD)
 			Log.d(getClass(), "onStartCommand", "[1]");
-		if (!destroying) {
+		if (!destroying && intent != null) {
 			String text = intent.getStringExtra(VOICE_TEXT);
 			if (!TextUtils.isEmpty(text)) {
 				voiceTexts.add(text);
@@ -76,7 +77,7 @@ public class AlarmVoiceService extends Service implements TextToSpeech.OnInitLis
 		}
 		if (Log.LOGD)
 			Log.d(getClass(), "onStartCommand", "[2]");
-		return super.onStartCommand(intent, flags, startId);
+		return START_NOT_STICKY;
 	}
 
 	@Override
@@ -92,8 +93,9 @@ public class AlarmVoiceService extends Service implements TextToSpeech.OnInitLis
 			if (Log.LOGD)
 				Log.d(getClass(), "onInit", "before textToSpeech.setLanguage");
 			// Тормозит textToSpeech.setLanguage, и подвешивает Context
-			if (destroying)
+			if (destroying || textToSpeech == null)
 				return;
+			textToSpeech.setAudioAttributes(PlatformAlarm.audioAttributes());
 			int result = textToSpeech.setLanguage(Locale.getDefault());
 			if (Log.LOGD)
 				Log.d(getClass(), "onInit", "after textToSpeech.setLanguage");
@@ -108,9 +110,7 @@ public class AlarmVoiceService extends Service implements TextToSpeech.OnInitLis
 					text = voiceTexts.poll();
 					if (destroying)
 						return;
-					textToSpeech.speak(text, TextToSpeech.QUEUE_ADD, null);
-					if (Log.LOGD)
-						Log.d(getClass(), "speak", text);
+					textToSpeech.speak(text, TextToSpeech.QUEUE_ADD, null, "alarmin");
 				}
 			}
 		} else {

@@ -1,13 +1,11 @@
 package com.omrade.alarmin;
 
 import java.util.Calendar;
-import java.util.concurrent.TimeUnit;
 
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.os.Parcel;
-import android.text.format.DateUtils;
 
 import com.omrade.alarmin.tables.CustomTable;
 
@@ -168,65 +166,23 @@ public class RepeatData implements CustomTable {
 	}
 
 	public long calcNextMillis(long startMillis, long currentMillis) {
-		
-		// startCalendar
-		Calendar startCalendar = Calendar.getInstance();
-		startCalendar.setTimeInMillis(startMillis);
-		
-		// nextCalendar
-		Calendar nextCalendar = Calendar.getInstance();
-		nextCalendar.setTimeInMillis(startMillis > currentMillis ? startMillis : currentMillis);
-		Misc.clearSecondFields(nextCalendar);
-		nextCalendar.set(Calendar.HOUR_OF_DAY, startCalendar.get(Calendar.HOUR_OF_DAY));
-		nextCalendar.set(Calendar.MINUTE, startCalendar.get(Calendar.MINUTE));
+		return ScheduleCalendar.nextFromInstant(startMillis, currentMillis, repeatId,
+				everyweekExcludeMask, everymonthIncludeMask, scheduleWorkdays, scheduleHolidays);
+	}
 
-		while (nextCalendar.getTimeInMillis() <= currentMillis) {
-			nextCalendar.add(Calendar.DAY_OF_MONTH, 1); // +1 day
-		}
+	public long nextAlarm(long startDateMillisUtc, int localMinute, long afterMillis) {
+		return ScheduleCalendar.nextAlarm(startDateMillisUtc, localMinute, afterMillis, repeatId,
+				everyweekExcludeMask, everymonthIncludeMask, scheduleWorkdays, scheduleHolidays);
+	}
 
-		switch (getRepeatId()) {
-		case Constraints.REPEAT_EVERYDAY: {
-			return nextCalendar.getTimeInMillis();
-		}
-		case Constraints.REPEAT_EVERYWEEK: {
-			for (int i = 0; i < 60; i++) {
-				if (!isEveryweekExclude(nextCalendar.get(Calendar.DAY_OF_WEEK)))
-					return nextCalendar.getTimeInMillis();
-				nextCalendar.add(Calendar.DAY_OF_MONTH, 1); // +1 day
-			}
-			break;
-		}
-		case Constraints.REPEAT_EVERYMONTH: {
-			for (int i = 0; i < 60; i++) {
-				if (isEverymonthInclude(nextCalendar.get(Calendar.DAY_OF_MONTH)))
-					return nextCalendar.getTimeInMillis();
-				nextCalendar.add(Calendar.DAY_OF_MONTH, 1); // +1 day
-			}
-			break;
-		}
-		case Constraints.REPEAT_SCHEDULE: {
-			long startDateMillis = Misc.startDateMillis(startMillis, Misc.TIMEZONE_UTC);
-			for (int i = 0; i < 60; i++) {
-				long days =
-						TimeUnit.MILLISECONDS.toDays(
-								Misc.startDateMillis(nextCalendar.getTimeInMillis(), Misc.TIMEZONE_UTC)
-								- startDateMillis);
-				if (days < 0) {
-					nextCalendar.add(Calendar.DAY_OF_MONTH, (int)-days); // +1 day
-					return nextCalendar.getTimeInMillis();
-				}
-				long mod = (days % (scheduleWorkdays + scheduleHolidays));
-				if (mod < scheduleWorkdays)
-					return nextCalendar.getTimeInMillis();
-				nextCalendar.add(Calendar.DAY_OF_MONTH, 1); // +1 day
-			}
-			break;
-		}
-		default:
-			return nextCalendar.getTimeInMillis();
-		}
+	public boolean hasChanges() {
+		return changeFields != 0;
+	}
 
-		return 0;
+	public boolean sameSchedule(RepeatData other) {
+		return repeatId == other.repeatId && everyweekExcludeMask == other.everyweekExcludeMask
+				&& everymonthIncludeMask == other.everymonthIncludeMask && scheduleWorkdays == other.scheduleWorkdays
+				&& scheduleHolidays == other.scheduleHolidays;
 	}
 
 	public void putContentValues(ContentValues values) {

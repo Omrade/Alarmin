@@ -2,6 +2,7 @@ package com.omrade.alarmin.alarms;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -18,10 +19,12 @@ import android.text.format.DateUtils;
 
 import com.omrade.alarmin.CustomInfo;
 import com.omrade.alarmin.Misc;
+import com.omrade.alarmin.PlatformAlarm;
 import com.omrade.alarmin.R;
 import com.omrade.alarmin.RepeatData;
 import com.omrade.alarmin.UserLog;
 import com.omrade.alarmin.database.DatabaseProvider;
+import com.omrade.alarmin.database.DatabaseSnapshots;
 import com.omrade.alarmin.tables.Tables;
 import com.gmail.sikambr.alib.QuickToast;
 
@@ -92,7 +95,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 
 	@Override
 	public void readFromCursor(Cursor cursor) {
-		for (int i = 0; i < cursor.getColumnCount() - 1; i++) {
+		for (int i = 0; i < cursor.getColumnCount(); i++) {
 			String column = cursor.getColumnName(i);
 			// @formatter:off
 			if (column.equals(Columns.ID)) 					setId(cursor.getLong(i));
@@ -134,6 +137,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 		super.readFromParcel(source);
 		//
 		currentMillisForNext = source.readLong();
+		forcedNextMillis = source.readLong();
 		// key
 		stateId = source.readInt();
 		lockFlag = Misc.intToBool(source.readInt());
@@ -169,6 +173,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 		super.writeToParcel(dest, flags);
 		//
 		dest.writeLong(currentMillisForNext);
+		dest.writeLong(forcedNextMillis);
 		// key
 		dest.writeInt(stateId);
 		dest.writeInt(Misc.boolToInt(lockFlag));
@@ -207,7 +212,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 		long currentMillis = System.currentTimeMillis();
 		stateId = Constraints.STATE_DEFAULT;
 		timeMinutes = Misc.convertMillisToMinutes(currentMillis);
-		startDateMillisUTC = Misc.currentDateMillis(Misc.TIMEZONE_UTC);
+		startDateMillisUTC = Misc.convertDateMillisLocalToUtc(currentMillis);
 
 		if (isTemplateExist)
 			return;
@@ -282,16 +287,22 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 		if (isFieldChanged(ColumnEnum.VOLUME_PERCENT))
 			values.put(Columns.VOLUME_PERCENT, getVolumePercent());
 
-		if (!isTemplating() && getStateId() == Constraints.STATE_ON) {
+		boolean scheduleChanged = isFieldChanged(ColumnEnum.TIME_MINUTES)
+				|| isFieldChanged(ColumnEnum.STARTDATE_MILLIS_UTC) || repeatData.hasChanges();
+		// Editing a label or lock never revives a skipped occurrence. A deliberate
+		// schedule change replaces an existing snooze with the newly entered time.
+		if (!isTemplating() && scheduleChanged && getStateId() == Constraints.STATE_SNOOZE) {
+			setStateId(Constraints.STATE_ON);
+			values.put(Columns.STATE_ID, Constraints.STATE_ON);
+		}
+		if (!isTemplating() && getStateId() == Constraints.STATE_ON && (getId() < 1
+				|| isFieldChanged(ColumnEnum.STATE_ID) || scheduleChanged || forcedNextMillis > 0
+				|| currentMillisForNext > 0)) {
 			if (forcedNextMillis > 0) {
 				nextMillis = forcedNextMillis;
 				values.put(Columns.STATE_ID, Constraints.STATE_SNOOZE);
 			} else {
-				nextMillis =
-						repeatData.calcNextMillis(
-								Misc.convertMinutesToMillis(getTimeMinutes(),
-										Misc.convertDateMillisUtcToLocal(getStartDateMillisUTC())),
-								currentMillis);
+				nextMillis = repeatData.nextAlarm(startDateMillisUTC, timeMinutes, currentMillis);
 			}
 			values.put(Columns.NEXT_MILLIS, nextMillis);
 			if (nextMillis == 0)
@@ -329,6 +340,56 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 		return saveEx(context, true);
 	}
 
+	void setBootOccurrence(long id, long at) {
+		setId(id);
+		nextMillis = at;
+	}
+
+	/** Called only for a new or actually changed draft, never for a list toggle. */
+	public boolean activateOnSave(Context context, ActionKind action) {
+		var prefs = DatabaseSnapshots.notificationPreferences(context);
+		if (action == ActionKind.ADD || action == ActionKind.CLONE) return prefs.getBoolean("alarm_auto_new", false);
+		return action == ActionKind.EDIT && stateId == Constraints.STATE_OFF && prefs.getBoolean("alarm_auto_edit", false);
+	}
+
+	private boolean sameOptions(AlarmInfo other) {
+		return Objects.equals(name, other.name) && snoozeMinutes == other.snoozeMinutes
+				&& autostopSeconds == other.autostopSeconds && voiceFlag == other.voiceFlag
+				&& Objects.equals(voiceText, other.voiceText) && vibrateFlag == other.vibrateFlag
+				&& vibrateDelaySeconds == other.vibrateDelaySeconds && Objects.equals(vibratePatternText, other.vibratePatternText)
+				&& soundFlag == other.soundFlag && soundDelaySeconds == other.soundDelaySeconds
+				&& soundSourceId == other.soundSourceId && Objects.equals(soundFileUriString, other.soundFileUriString)
+				&& Objects.equals(soundFolder, other.soundFolder) && fadeInSeconds == other.fadeInSeconds
+				&& volumePercent == other.volumePercent;
+	}
+
+	/** Classic builds a new value from its Views. Re-read state just as the Compose draft does. */
+	public boolean saveEditor(Context context, ActionKind action, int strength, int ramp) {
+		boolean preserve = false;
+		if (action == ActionKind.EDIT) {
+			if (getId() <= 0) return false;
+			AlarmInfo current = createById(context, getId());
+			if (current == null || current.lockFlag) return false;
+			boolean sameSchedule = timeMinutes == current.timeMinutes && startDateMillisUTC == current.startDateMillisUTC
+					&& repeatData.sameSchedule(current.repeatData);
+			int[] vibration = DatabaseSnapshots.vibration(context, getId());
+			if (sameSchedule && sameOptions(current) && strength == vibration[0] && ramp == vibration[1]) return true;
+			boolean activate = current.activateOnSave(context, action);
+			preserve = sameSchedule && !activate;
+			setStateId(activate || (!sameSchedule && current.isActive()) ? Constraints.STATE_ON : current.stateId);
+		} else if (action == ActionKind.TEMPLATE) {
+			setTemplating(true);
+		} else {
+			boolean requested = action == ActionKind.ADD && context instanceof android.app.Activity
+					&& ((android.app.Activity) context).getIntent().getBooleanExtra("externalSetAlarm", false);
+			setId(Constraints.VALUE_INSERT_ID);
+			setStateId(requested || activateOnSave(context, action) ? Constraints.STATE_ON : Constraints.STATE_OFF);
+		}
+		boolean saved = DatabaseSnapshots.saveAlarm(context, this, strength, ramp, preserve);
+		if (saved && !preserve && !isTemplating() && isActive()) announce(context);
+		return saved;
+	}
+
 	private boolean saveEx(Context context, boolean informUser) {
 
 		assert context != null;
@@ -339,7 +400,14 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 		if (currentMillis <= 0)
 			currentMillis = System.currentTimeMillis();
 
+		if (!isTemplating() && getId() > 0 && isFieldChanged(ColumnEnum.STATE_ID)
+				&& !isActive() && repeatData.getRepeatId() == Constraints.REPEAT_DISPOSABLE) {
+			AlarmInfo current = createById(context, getId());
+			if (current != null && current.getNextMillis() == nextMillis && RingControl.cancelTemporary(context, current))
+				return true;
+		}
 		getContentValues(values, currentMillis);
+		DatabaseSnapshots.includeVibration(this, values);
 
 		if (values.size() == 0) {
 			UserLog.showError(context, context.getString(R.string.nothing_save));
@@ -389,16 +457,21 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 			AlarmReceiver.updateAll(context, getClass().getSimpleName() + ".saveEx()");
 		}
 
-		if (!isTemplating() && getStateId() == Constraints.STATE_ON && informUser) {
-			long millis = nextMillis - System.currentTimeMillis();
-			String millisText =
-					Misc.distanceMillisToText(context, millis, millis > DateUtils.MINUTE_IN_MILLIS
-							? Misc.Period.MINUTE : Misc.Period.SECOND);
-			QuickToast.show(context,
-					String.format(context.getString(R.string.alarm_set_for_fmt), millisText));
-		}
-
+		if (!isTemplating() && getStateId() == Constraints.STATE_ON && informUser) announce(context);
 		return true;
+	}
+
+	private void announce(Context context) {
+		if (!PlatformAlarm.exactAllowed(context)) {
+			boolean ru = "ru".equals(java.util.Locale.getDefault().getLanguage());
+			QuickToast.show(context, ru ? "Нет разрешения на точные будильники" : "Exact alarm permission required");
+			return;
+		}
+		long millis = nextMillis - System.currentTimeMillis();
+		if (millis <= 0) return;
+		String text = Misc.distanceMillisToText(context, millis,
+				millis > DateUtils.MINUTE_IN_MILLIS ? Misc.Period.MINUTE : Misc.Period.SECOND);
+		QuickToast.show(context, context.getString(R.string.alarm_set_for_fmt, text));
 	}
 
 	public boolean delete(Context context) {
@@ -646,7 +719,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
             		break;
 				}
         	}
-        	matcher.appendReplacement(buffer, replacement);
+        	matcher.appendReplacement(buffer, Matcher.quoteReplacement(replacement));
         }
         result = matcher.appendTail(buffer).toString();
         return result;
