@@ -47,7 +47,13 @@ public final class ProbeRunner extends Instrumentation {
         var matches = app.getPackageManager().queryIntentActivities(q, 0);
         check(matches.size() == 1, "launcher count " + matches.size());
         check(matches.get(0).activityInfo.name.equals(APP + (expected ? ".ExpressiveLauncher" : ".ClassicLauncher")), "launcher name");
-        log("PASS single launcher modern=" + expected);
+        var launchers = app.getSystemService(android.content.pm.LauncherApps.class)
+            .getActivityList(APP,android.os.Process.myUserHandle());
+        int icon = app.getResources().getIdentifier(expected ? "ex_launcher" : "classic_launcher","mipmap",APP);
+        check(launchers.size()==1 && icon!=0 && matches.get(0).activityInfo.getIconResource()==icon
+            && launchers.get(0).getComponentName().getClassName().equals(matches.get(0).activityInfo.name)
+            && launchers.get(0).getIcon(0) instanceof android.graphics.drawable.AdaptiveIconDrawable, "Launcher icon resolution");
+        log("PASS single launcher adaptive icon modern=" + expected);
     }
     private SharedPreferences prefs() {
         return app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", Context.MODE_PRIVATE);
@@ -170,15 +176,179 @@ public final class ProbeRunner extends Instrumentation {
         }
     }
 
-    private void timed() throws Exception {
+    private void timed(boolean byIntent) throws Exception {
         boolean modern = prefs().getBoolean("expressive",false);
         launcher(modern);
         screen(modern ? "expressive.ExpressiveMainActivity" : "MainActivity");
         ActivityMonitor pop = addMonitor(APP + ".alarms.AlarmAlertActivity",null,false);
         try {
-            AlarmProbe.run(app);
+            AlarmProbe.run(app, byIntent, () -> {
+                var a = pop.getLastActivity();
+                if (a == null || a.isDestroyed() || a.isFinishing()) return false;
+                var button = a.findViewById(a.getResources().getIdentifier("alarm_alert_snooze_textview","id",APP));
+                if (button == null || !button.isShown()) return false;
+                return button.isLongClickable() ? button.performLongClick() : button.performClick();
+            });
             log("Observed ring windows=" + pop.getHits() + ", modern=" + modern);
         } finally { removeMonitor(pop); }
+    }
+
+    // The phone stays on the bench. Reapply the requested test orientation to
+    // the replacement Activity after onStart reloads the user's sensor preference.
+    private volatile int qaOrientation = -1;
+    @Override public void callActivityOnStart(Activity a) {
+        super.callActivityOnStart(a);
+        if(qaOrientation>=0 && APP.equals(a.getPackageName())) a.setRequestedOrientation(qaOrientation);
+    }
+
+    private static final class Tracker implements android.app.Application.ActivityLifecycleCallbacks {
+        volatile Activity live;
+        @Override public void onActivityResumed(Activity a){ live=a; }
+        @Override public void onActivityPaused(Activity a){ if(live==a) live=null; }
+        @Override public void onActivityStarted(Activity a){}
+        @Override public void onActivityStopped(Activity a){}
+        @Override public void onActivityCreated(Activity a,Bundle state){}
+        @Override public void onActivityDestroyed(Activity a){}
+        @Override public void onActivitySaveInstanceState(Activity a,Bundle state){}
+    }
+
+    private void layouts(boolean populated) throws Exception {
+        check(prefs().getBoolean("expressive",false),"Expressive required");
+        check(!prefs().getBoolean("tasks",false) && !prefs().getBoolean("events",false)
+                && !prefs().getBoolean("nearest",false),"Expected initial visibility");
+        var rows=android.net.Uri.parse("content://"+APP+".DatabaseProvider/alarms");
+        var resolver=app.getContentResolver();
+        try(var cursor=resolver.query(rows,new String[]{"_id"},"_id>0",null,null)) {
+            check(cursor!=null && !cursor.moveToFirst(),"Expected empty alarm list");
+        }
+        var keys=new java.util.ArrayList<String[]>();
+        var title=new String[]{"Подъём","Прогулка","Встреча"};
+        try {
+            prefs().edit().putBoolean("tasks",true).putBoolean("events",true).commit();
+            if(populated) for(int i=0;i<3;i++) {
+                var row=new android.content.ContentValues();
+                row.put("name",title[i]); row.put("state_id",0); row.put("time_minutes",435+180*i);
+                row.put("repeat_id",i==0?50:0);
+                String stamp="QA-"+java.util.UUID.randomUUID();
+                row.put("insert_datetime",stamp);
+                long id=android.content.ContentUris.parseId(resolver.insert(rows,row));
+                keys.add(new String[]{Long.toString(id),stamp,title[i]});
+            }
+            Activity a=screen("expressive.ExpressiveMainActivity");
+            log("LAYOUT portrait populated="+populated);
+            SystemClock.sleep(6500);
+            qaOrientation=0;
+            runOnMainSync(() -> a.setRequestedOrientation(0));
+            waitForIdleSync();
+            log("LAYOUT landscape populated="+populated);
+            SystemClock.sleep(7200);
+        } finally {
+            qaOrientation=-1;
+            prefs().edit().putBoolean("tasks",false).putBoolean("events",false).commit();
+            for(String[] key:keys) check(resolver.delete(rows,"_id=? AND insert_datetime=? AND name=?",key)==1,"Layout cleanup");
+        }
+    }
+
+    private void rotations() throws Exception {
+        boolean modern = prefs().getBoolean("expressive",false);
+        var opts = (SharedPreferences)Class.forName(APP + ".database.DatabaseSnapshots", true, app.getClassLoader())
+                .getMethod("notificationPreferences", Context.class).invoke(null, app);
+        String key = "interface_density";
+        int previous = opts.getInt(key,-1);
+        String page = modern ? "expressive.ExpressiveMainActivity" : "MainActivity";
+        Tracker tracker=new Tracker();
+        var application=(android.app.Application)app.getApplicationContext();
+        application.registerActivityLifecycleCallbacks(tracker);
+        try {
+            for(int density=0;density<=2;density++) {
+                opts.edit().putInt(key,density).commit();
+                Activity a = screen(page);
+                for(int orientation: new int[]{0,1}) {
+                    var current = a;
+                    qaOrientation=orientation;
+                    runOnMainSync(() -> current.setRequestedOrientation(orientation));
+                    int goal = orientation==0?2:1;
+                    long end = SystemClock.elapsedRealtime()+8000;
+                    while(SystemClock.elapsedRealtime()<end) {
+                        SystemClock.sleep(300);
+                        Activity b = tracker.live;
+                        if(b!=null && !b.isDestroyed()) a=b;
+                        if(!a.isDestroyed() && a.getResources().getConfiguration().orientation==goal
+                            && a.hasWindowFocus()) break;
+                    }
+                    waitForIdleSync();
+                    SystemClock.sleep(500);
+                    if(tracker.live!=null) a=tracker.live;
+                    log("requested="+orientation+" observed="+a.getResources().getConfiguration().orientation
+                        +" destroyed="+a.isDestroyed()+" class="+a.getLocalClassName());
+                    check(!a.isDestroyed() && a.getResources().getConfiguration().orientation==goal,
+                            "rotation " + orientation + " density=" + density);
+                }
+                qaOrientation=-1;
+                runOnMainSync(a::finish);
+                waitForIdleSync();
+                log("PASS landscape + portrait, density=" + density + " modern=" + modern);
+            }
+        } finally {
+            qaOrientation=-1;
+            application.unregisterActivityLifecycleCallbacks(tracker);
+            if (previous==-1) opts.edit().remove(key).commit();
+            else opts.edit().putInt(key,previous).commit();
+        }
+    }
+
+    private void taskAlert() throws Exception {
+        String tag="AlarminTask-"+java.util.UUID.randomUUID();
+        var uri=android.net.Uri.parse("content://"+APP+".DatabaseProvider/tasks");
+        var refresh=Class.forName(APP+".tasks.TaskReceiver",true,app.getClassLoader()).getMethod("updateAll",Context.class);
+        var resolver=app.getContentResolver();
+        var notifications=app.getSystemService(android.app.NotificationManager.class);
+        var birthday=Class.forName(APP+".birthdays.ContactEventDate",true,app.getClassLoader()).getMethod("parse",String.class);
+        check(birthday.invoke(null,"--02-29")!=null && birthday.invoke(null,"2000-02-29")!=null
+            && birthday.invoke(null,"1999-02-29")==null && birthday.invoke(null,"--13-01")==null,"Contact date parser");
+        check(!prefs().getBoolean("tasks",false),"Expected tasks hidden");
+        String[] where={tag};
+        var row=new android.content.ContentValues();
+        row.put("name",tag);
+        row.put("state_id",1);
+        row.put("notify_flag",1);
+        row.put("notify_sound_flag",0);
+        row.put("notify_vibrate_flag",0);
+        row.put("notify_next_millis",System.currentTimeMillis()+9000L);
+        try {
+            check(resolver.insert(uri,row)!=null,"Insert scheduled task");
+            refresh.invoke(null,app);
+            long end=SystemClock.elapsedRealtime()+24000;
+            do {
+                SystemClock.sleep(300);
+                for(var entry:notifications.getActiveNotifications()){
+                    if(tag.contentEquals(entry.getNotification().extras.getCharSequence(android.app.Notification.EXTRA_TITLE,""))){
+                        log("PASS hidden task delivery and date parser");
+                        return;
+                    }
+                }
+            } while(SystemClock.elapsedRealtime()<end);
+            throw new AssertionError("Hidden reminder missing");
+        } finally {
+            for(var entry:notifications.getActiveNotifications())
+                if(tag.contentEquals(entry.getNotification().extras.getCharSequence(android.app.Notification.EXTRA_TITLE,"")))
+                    notifications.cancel(entry.getTag(),entry.getId());
+            resolver.delete(uri,"_id>0 AND name=?",where);
+            refresh.invoke(null,app);
+        }
+    }
+
+    private void showClock() throws Exception {
+        String home = prefs().getBoolean("expressive",false) ? "expressive.ExpressiveMainActivity" : "MainActivity";
+        var next = app.getSystemService(android.app.AlarmManager.class).getNextAlarmClock();
+        check(next!=null && next.getShowIntent()!=null && APP.equals(next.getShowIntent().getCreatorPackage()),"Wrong owner");
+        screen(home);
+        var monitor=addMonitor(APP + "." + home,null,false);
+        next.getShowIntent().send();
+        SystemClock.sleep(1600);
+        waitForIdleSync();
+        log("ShowIntent sent to Alarmin, activity creations="+monitor.getHits());
+        removeMonitor(monitor);
     }
 
     private void records() throws Exception {
@@ -217,10 +387,20 @@ public final class ProbeRunner extends Instrumentation {
         try {
             check(APP.equals(app.getPackageName()), "Target mismatch");
             switch (test) {
+            case "empty": case "populated": layouts(test.equals("populated")); break;
+            case "rotations": rotations(); break;
+            case "showClock": showClock(); break;
+            case "taskAlert": taskAlert(); break;
+            case "template": case "preview": case "previewEdit":
+                screen("expressive.ExpressiveMainActivity");
+                result.putString("details", ExpressiveProbe.run(this, app, test));
+                break;
             case "commands": systemCommands(); break;
             case "records": records(); break;
             case "db": result.putString("details", DatabaseProbe.run(app)); break;
-            case "alarms": timed(); break;
+            case "prepareBoot": case "checkBoot": case "cleanBoot":
+                result.putString("details", BootProbe.run(app, test)); break;
+            case "alarms": case "alarmIntent": timed(test.equals("alarmIntent")); break;
             case "sections": sections(); break;
             case "classic": classic(); break;
             case "toModern": mode(true); break;
