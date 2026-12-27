@@ -22,3 +22,4 @@
 | 2026-12-27 | `8ade2a3791301c0ab98503a08f672c9093820402` | Save Expressive drafts as templates and remove disconnected Classic status toggles |
 | 2026-12-27 | `9ef71c4d8d1a0449aa1cf795eb8b3a0ca2ff9136` | Use one countdown formatter and fit four-digit snooze intervals in Classic |
 | 2026-12-27 | `42cd5b452d81f6938f148afc332ff03f27dd9153` | Remove the Expressive alarm heading, move template editing to the app bar and preview the draft beside sound and vibration |
+| 2026-12-27 | `ddf707860218ac3959b3aee0f94e4f9bbfce20a8` | Keep the Expressive add button clear of switches and label it for accessibility in both orientations |

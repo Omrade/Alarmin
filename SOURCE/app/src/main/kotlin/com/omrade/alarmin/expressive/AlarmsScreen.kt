@@ -307,14 +307,18 @@ internal fun AlarmsScreen(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // Reserve space for both full-size controls, then adapt only the text layout.
         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val room = (maxWidth - density.listInset * 2 - 100.dp) / scale
+        // Keep the add control clear of row switches, also on short landscape screens.
+        val sideButton = maxWidth >= 480.dp && maxWidth > maxHeight
+        val buttonInset = if (sideButton) 84.dp else 0.dp
+        val room = (maxWidth - buttonInset - density.listInset * 2 - 100.dp) / scale
         val besideTime = room >= (if (DateFormat.is24HourFormat(context)) 216.dp else 285.dp)
         val wide = room >= 360.dp
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(end = buttonInset,
+                bottom = if (sideButton || maxHeight < 220.dp) 0.dp else 84.dp),
             state = if (loadedRows == null) remember { LazyListState() } else listState,
             contentPadding = PaddingValues(start = density.listInset, end = density.listInset,
-                top = density.listTop, bottom = 92.dp),
+                top = density.listTop, bottom = if (!sideButton && maxHeight < 220.dp) 92.dp else density.listInset),
             verticalArrangement = Arrangement.spacedBy(density.listGap),
         ) {
             if (showNearest && loadedRows != null) item(key = "next") {
@@ -343,10 +347,11 @@ internal fun AlarmsScreen(
             }
         }
         val action = tr("Add alarm", "Добавить будильник")
-        val expanded = standard || besideTime
+        val expanded = !sideButton && (standard || besideTime)
         ExtendedFloatingActionButton(onClick = add, expanded = expanded,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
-            icon = { Icon(painterResource(R.drawable.ex_symbol_add), if (expanded) null else action) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp)
+                .semantics { contentDescription = action },
+            icon = { Icon(painterResource(R.drawable.ex_symbol_add), null) },
             text = { Text(action) })
         if (messages != null) {
             LifecycleStartEffect(messages) {
