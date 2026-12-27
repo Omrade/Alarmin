@@ -571,7 +571,7 @@ public final class ProbeRunner extends Instrumentation {
             case "fabFull": case "fabEmpty":
                 result.putString("details", FabProbe.run(this, app, test.equals("fabFull"))); break;
             case "isolate": case "restore": case "verifyRestore": case "saveModes": case "checkModes": case "resetModes":
-                result.putString("details", UpgradeProbe.session(app, test)); break;
+                result.putString("details", UpgradeProbe.session(app, test, args.getString("priorReboots"))); break;
             case "persisted": case "persistedShots":
                 result.putString("details", ModeProbe.persisted(this, app, test.equals("persistedShots"))); break;
             case "modes": result.putString("details", ModeProbe.run(this, app)); break;

@@ -38,3 +38,4 @@
 | 2026-12-27 | `4233e0fda6917637e76d2489bb630386c1e30e78` | Use an Alarmin monogram where SystemUI shows the package alongside notification artwork |
 | 2026-12-27 | `44b9bf6bb17a0f8fdf42db3be957ca67659971c6` | Center alarm dials, preserve keyboard input across styles and remove duplicate notification artwork |
 | 2026-12-27 | `e1d267a57f665e39f6e2e9d0a016a3ff0220959e` | Exercise dial transitions, keyboard entry, in-place upgrades and notification artwork on physical phones |
+| 2026-12-28 | `e4230d46124dfb2d11ae8056612fea74e513e178` | Check the original upcoming reminder across observed Android reboots in the QA harness |

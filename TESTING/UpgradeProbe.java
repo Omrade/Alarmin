@@ -20,7 +20,16 @@ final class UpgradeProbe {
         return snapshot(app,false);
     }
 
+    private static int boot(Context app) {
+        return android.provider.Settings.Global.getInt(app.getContentResolver(),
+                android.provider.Settings.Global.BOOT_COUNT, -1);
+    }
+
     private static String snapshot(Context app, boolean includeNonce) throws Exception {
+        return snapshot(app, includeNonce, -1);
+    }
+
+    private static String snapshot(Context app, boolean includeNonce, int initialBoot) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         for (String path : new String[]{"settings","alarms","tasks","custom/events"}) {
             try (var rows = app.getContentResolver().query(Uri.parse(PREFIX + path), null, null, null, "_id")) {
@@ -38,9 +47,16 @@ final class UpgradeProbe {
         var options = (android.content.SharedPreferences)Class.forName(APP + ".database.DatabaseSnapshots", true,
                 app.getClassLoader()).getMethod("notificationPreferences", Context.class).invoke(null, app);
         for (var prefs : new android.content.SharedPreferences[]{ui, options}) {
-            var values = new TreeMap<>(prefs.getAll());
+            var values = new TreeMap<String,Object>(prefs.getAll());
             // showUpcoming issues a fresh one-use dismissal key on every publication.
             if (prefs==options && !includeNonce) values.remove("upcoming_key");
+            // PlatformAlarm.upcomingMatch embeds BOOT_COUNT in the live notification identity.
+            // Recreate just this prefix in the local copy. Keep the whole tail in the comparison.
+            if (prefs==options && initialBoot >= 0 && values.get("upcoming_match") instanceof String match) {
+                int current = boot(app);
+                require(current > initialBoot && match.startsWith(current + ":"), "Unexpected boot prefix");
+                values.put("upcoming_match", initialBoot + match.substring(match.indexOf(':')));
+            }
             digest.update(values.toString().getBytes(StandardCharsets.UTF_8));
         }
         return android.util.Base64.encodeToString(digest.digest(), android.util.Base64.NO_WRAP);
@@ -66,7 +82,7 @@ final class UpgradeProbe {
 
     // Exercise the product's separate working-database support. Never replace or truncate a database.
     // Requires a new instrumentation process for each transition and a clear test window.
-    static String session(Context app, String test) throws Exception {
+    static String session(Context app, String test, String priorReboots) throws Exception {
         var config = app.getSharedPreferences("database", 0);
         var ui = app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", 0);
         String session = STORE + "_work";
@@ -87,7 +103,7 @@ final class UpgradeProbe {
             var directory = java.nio.file.Files.createTempDirectory(app.getFilesDir().toPath(),"alarmin-qa3-");
             path = directory.toString();
             java.nio.file.Files.createFile(directory.resolve("alarmin.db"));
-            var store = saved.edit().putString("path", path).putString("digest", snapshot(app));
+            var store = saved.edit().putString("path", path).putInt("initialBoot",boot(app)).putString("digest", snapshot(app));
             for (String key : keys) if (ui.contains(key)) store.putBoolean(key,ui.getBoolean(key,false));
             for (String key : styles) if (ui.contains(key)) store.putInt(key,ui.getInt(key,0));
             if (config.contains("custom_enabled")) store.putBoolean("custom_enabled",false);
@@ -106,13 +122,23 @@ final class UpgradeProbe {
         if (test.equals("verifyRestore")) {
             require(!config.getBoolean("custom_enabled",false), "Original database required");
             restoreRegistration(app);
-            require(snapshot(app).equals(saved.getString("digest","")),
-                    "Original database/settings mismatch");
+            String expected = saved.getString("digest","");
+            boolean bootPrefix = !snapshot(app).equals(expected);
+            if (bootPrefix) {
+                int original = saved.getInt("initialBoot",-1);
+                // Old QA sessions did not persist BOOT_COUNT. Only accept an explicitly
+                // observed number of reboots for these sessions, never change the baseline.
+                if (!saved.contains("initialBoot") && priorReboots != null)
+                    original = boot(app) - Integer.parseInt(priorReboots);
+                require(original >= 0 && original < boot(app) && snapshot(app,false,original).equals(expected),
+                        "Original database/settings mismatch");
+            }
             var db = new java.io.File(dir, "alarmin.db");
             require(android.database.sqlite.SQLiteDatabase.deleteDatabase(db) && dir.delete(),"Remove QA database");
             app.deleteSharedPreferences("alarm_notifications_" + UUID.nameUUIDFromBytes(path.getBytes(StandardCharsets.UTF_8)));
             require(app.deleteSharedPreferences(session),"Remove QA marker");
-            return "PASS registration verified, original records and preferences unchanged, QA work area removed";
+            return "PASS registration verified, original records and preferences unchanged, QA work area removed"
+                    + ", boot prefix adjusted for comparison=" + bootPrefix;
         }
         require(config.getBoolean("custom_enabled",false) && path.equals(config.getString("custom_folder","")), "Wrong DB");
         if (test.equals("saveModes") || test.equals("resetModes")) {
