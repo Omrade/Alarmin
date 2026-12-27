@@ -33,3 +33,4 @@
 | 2026-12-27 | `c8fb3052d7c9058c19ee069131a05819c23636d3` | Document Classic and Expressive workflows and real acceptance results for both phones |
 | 2026-12-27 | `8e3698674de35b914820e55799ffeb76fc392959` | Share settings modes, unify Expressive add actions and fix Classic dial input for alpha.2 |
 | 2026-12-27 | `1aefddd89e909a2d1152fd64bed21b9a13da2c98` | Exercise upgrade, two-way settings navigation, all three add actions, dial motion and second ringing |
+| 2026-12-27 | `03db41f4ef4934416dd3ed30cb8afb51ebc2c662` | Document alpha.2 settings, migration, dial input and acceptance on both phones |
