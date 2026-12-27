@@ -788,7 +788,8 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
             }
             item {
                 AlarmSection(tr("Snooze and auto-stop", "Отложить и выключить")) {
-                    NumberOption(tr("Snooze (minutes)", "Отложить (минуты)"), draft.snooze, readable) { draft = draft.copy(snooze = it) }
+                    NumberOption(tr("Snooze (minutes)", "Отложить (минуты)"), draft.snooze, readable,
+                        maximum = AlarmInfo.MAX_SNOOZE_MINUTES) { draft = draft.copy(snooze = it) }
                     NumberOption(tr("Auto-stop (seconds)", "Автостоп (секунды)"), draft.autoStop, readable) { draft = draft.copy(autoStop = it) }
                     Text(tr("Stop actions are shared in Settings.", "Способы остановки задаются в настройках."),
                         style = MaterialTheme.typography.bodyMedium)
@@ -861,9 +862,11 @@ private fun AlarmSwitch(label: String, checked: Boolean, enabled: Boolean, onCha
 }
 
 @Composable
-private fun NumberOption(label: String, value: Int, enabled: Boolean, onChange: (Int) -> Unit) {
+private fun NumberOption(label: String, value: Int, enabled: Boolean,
+                         maximum: Int = AlarmInfo.MAX_DURATION_SECONDS, onChange: (Int) -> Unit) {
     OutlinedTextField(value.toString(), { raw ->
-        if (raw.isEmpty()) onChange(0) else raw.toIntOrNull()?.takeIf { it in 0..3600 }?.let(onChange)
+        if (raw.isEmpty()) onChange(0) else raw.toIntOrNull()?.takeIf { it in 0..maximum }?.let(onChange)
     }, enabled = enabled, modifier = Modifier.fillMaxWidth(), singleLine = true,
+        supportingText = { Text("0–$maximum") },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text(label) })
 }

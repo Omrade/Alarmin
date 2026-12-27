@@ -85,7 +85,12 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         setAutoHideKeyboard();
         setContentView(R.layout.alarm_info);
 
-        SeekBarChangeListener seekbarChangeListener = new SeekBarChangeListener();
+        SeekBarChangeListener seekbarChangeListener = new SeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (fromUser) exactValues.delete(bar.getId());
+                super.onProgressChanged(bar, progress, fromUser);
+            }
+        };
 
         nameEdit = (EditText) findViewById(R.id.alarm_name_edit);
 
@@ -246,6 +251,8 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
          * restore *
          ***********/
         if (savedInstanceState != null) {
+            Bundle exact = savedInstanceState.getBundle("exact");
+            if (exact != null) for (String id : exact.keySet()) exactValues.put(Integer.parseInt(id), exact.getInt(id));
             actionKind =
                     ActionKind.convertFrom(savedInstanceState
                             .getSerializable(AlarmInfo.ACTION_KIND));
@@ -284,10 +291,8 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
             // Time
             timePicker.setCurrentHour(info.getHour());
             timePicker.setCurrentMinute(info.getMinute());
-            snoozeSeekBar.setProgress(Constraints.SNOOZE_PARAMS.convertValueToProgress(info
-                    .getSnoozeMinutes()));
-            autostopSeekBar.setProgress(Constraints.AUTOSTOP_PARAMS.convertValueToProgress(info
-                    .getAutostopSeconds()));
+            setExact(snoozeSeekBar, info.getSnoozeMinutes());
+            setExact(autostopSeekBar, info.getAutostopSeconds());
 
             // Date
             startDateMillisUTC = info.getStartDateMillisUTC();
@@ -301,8 +306,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
 
             // Vibrate
             vibrateFlagCheckBox.setChecked(info.getVibrateFlag());
-            vibrateDelaySeekBar.setProgress(Constraints.ALERT_DELAY_PARAMS
-                    .convertValueToProgress(info.getVibrateDelaySeconds()));
+            setExact(vibrateDelaySeekBar, info.getVibrateDelaySeconds());
             vibratePatternEdit.setText(info.getVibratePatternText());
             {
                 vibratePatternEdit.setHint(Constraints.VIBRATE_PATTERN_TEXT_DEFAULT);
@@ -312,15 +316,18 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
             setSoundSourceId(info.getSoundSourceId());
             setSoundFileUriString(info.getSoundFileUriString());
             setSoundFolderString(info.getSoundFolder());
-            soundDelaySeekBar.setProgress(Constraints.ALERT_DELAY_PARAMS
-                    .convertValueToProgress(info.getSoundDelaySeconds()));
-            fadeInSeekBar.setProgress(Constraints.FADE_IN_PARAMS.convertValueToProgress(info
-                    .getFadeInSeconds()));
-            volumeSeekBar.setProgress(Constraints.VOLUME_PARAMS.convertValueToProgress(info
-                    .getVolumePercent()));
+            setExact(soundDelaySeekBar, info.getSoundDelaySeconds());
+            setExact(fadeInSeekBar, info.getFadeInSeconds());
+            setExact(volumeSeekBar, info.getVolumePercent());
 
         }
 
+        addInput(snoozeSeekBar, snoozeTextView, AlarmInfo.MAX_SNOOZE_MINUTES, Constraints.SNOOZE_PARAMS::convertValueToProgress, Constraints.SNOOZE_PARAMS::convertProgressToValue);
+        addInput(autostopSeekBar, autostopTextView, AlarmInfo.MAX_DURATION_SECONDS, Constraints.AUTOSTOP_PARAMS::convertValueToProgress, Constraints.AUTOSTOP_PARAMS::convertProgressToValue);
+        addInput(vibrateDelaySeekBar, vibrateDelayTextView, AlarmInfo.MAX_DURATION_SECONDS, Constraints.ALERT_DELAY_PARAMS::convertValueToProgress, Constraints.ALERT_DELAY_PARAMS::convertProgressToValue);
+        addInput(soundDelaySeekBar, soundDelayTextView, AlarmInfo.MAX_DURATION_SECONDS, Constraints.ALERT_DELAY_PARAMS::convertValueToProgress, Constraints.ALERT_DELAY_PARAMS::convertProgressToValue);
+        addInput(fadeInSeekBar, fadeInTextView, AlarmInfo.MAX_DURATION_SECONDS, Constraints.FADE_IN_PARAMS::convertValueToProgress, Constraints.FADE_IN_PARAMS::convertProgressToValue);
+        addInput(volumeSeekBar, volumeTextView, 100, Constraints.VOLUME_PARAMS::convertValueToProgress, Constraints.VOLUME_PARAMS::convertProgressToValue);
         int iconId = ICON_ID;
         if (actionKind == ActionKind.TEMPLATE) {
             iconId = R.drawable.action_template;
@@ -337,6 +344,48 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
 
     }
 
+    // Keep the familiar slider stops, while retaining intermediate values from either editor.
+    private final android.util.SparseIntArray exactValues = new android.util.SparseIntArray();
+    private final android.util.SparseArray<java.util.function.IntUnaryOperator> presets = new android.util.SparseArray<>();
+
+    private int exact(SeekBar bar) {
+        return exactValues.get(bar.getId(), presets.get(bar.getId()).applyAsInt(bar.getProgress()));
+    }
+
+    private void setExact(SeekBar bar, int value) {
+        exactValues.put(bar.getId(), value);
+    }
+
+    private void addInput(SeekBar bar, TextView label, int limit,
+                          java.util.function.IntUnaryOperator toSlider,
+                          java.util.function.IntUnaryOperator fromSlider) {
+        presets.put(bar.getId(), fromSlider);
+        int start = exactValues.get(bar.getId(), -1);
+        if (start >= 0) bar.setProgress(toSlider.applyAsInt(start));
+        label.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, android.R.drawable.ic_menu_edit, 0);
+        label.setMinHeight(UiSettings.dp(this, 44));
+        label.setOnClickListener(v -> {
+            EditText input = new EditText(this);
+            input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            input.setText(Integer.toString(exact(bar)));
+            input.selectAll();
+            boolean ru = "ru".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
+            String unit = bar == volumeSeekBar ? "%" : bar == snoozeSeekBar ? (ru ? "мин" : "min") : (ru ? "с" : "s");
+            String range = "0–" + limit + " " + unit;
+            android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this).setTitle(label.getText())
+                    .setMessage(range).setView(input).setPositiveButton(android.R.string.ok, null)
+                    .setNegativeButton(android.R.string.cancel, null).show();
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(ok -> {
+                int value = Misc.parseInt(input.getText().toString(), -1);
+                if (value < 0 || value > limit) { input.setError(range); return; }
+                setExact(bar, value);
+                bar.setProgress(toSlider.applyAsInt(value));
+                viewChanged(bar);
+                dialog.dismiss();
+            });
+        });
+    }
+
     public static void show(Context context, ActionKind action, long id) {
         AlarmInfo info = AlarmInfo.createFor(context, action, id);
         if (info == null)
@@ -351,6 +400,9 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
+        Bundle exact = new Bundle();
+        for (int i = 0; i < exactValues.size(); i++) exact.putInt(String.valueOf(exactValues.keyAt(i)), exactValues.valueAt(i));
+        outState.putBundle("exact", exact);
         outState.putSerializable(AlarmInfo.ACTION_KIND, actionKind);
         outState.putLong(Columns.ID, alarmId);
         outState.putInt("strength", strength);
@@ -417,7 +469,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         // snoozeSeekBar
         if (view == null || view == snoozeSeekBar) {
             int value =
-                    Constraints.SNOOZE_PARAMS.convertProgressToValue(snoozeSeekBar.getProgress());
+                    exact(snoozeSeekBar);
             String text;
             if (value == Constraints.SNOOZE_OFF)
                 text = getString(R.string.alarm_snooze_off);
@@ -431,8 +483,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         // autostopSeekBar
         if (view == null || view == autostopSeekBar) {
             int value =
-                    Constraints.AUTOSTOP_PARAMS.convertProgressToValue(autostopSeekBar
-                            .getProgress());
+                    exact(autostopSeekBar);
             String text;
             if (value == Constraints.AUTOSTOP_OFF)
                 text = getString(R.string.alarm_autostop_off);
@@ -460,8 +511,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         // vibrateDelaySeekBar
         if (view == null || view == vibrateDelaySeekBar) {
             int value =
-                    Constraints.ALERT_DELAY_PARAMS.convertProgressToValue(vibrateDelaySeekBar
-                            .getProgress());
+                    exact(vibrateDelaySeekBar);
             String text;
             if (value == Constraints.ALERT_DELAY_OFF)
                 text = getString(R.string.alarm_alert_delay_off);
@@ -489,8 +539,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         // soundDelaySeekBar
         if (view == null || view == soundDelaySeekBar) {
             int value =
-                    Constraints.ALERT_DELAY_PARAMS.convertProgressToValue(soundDelaySeekBar
-                            .getProgress());
+                    exact(soundDelaySeekBar);
             String text;
             if (value == Constraints.ALERT_DELAY_OFF)
                 text = getString(R.string.alarm_alert_delay_off);
@@ -504,7 +553,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         // fadeSeekBar
         if (view == null || view == fadeInSeekBar) {
             int value =
-                    Constraints.FADE_IN_PARAMS.convertProgressToValue(fadeInSeekBar.getProgress());
+                    exact(fadeInSeekBar);
             String text;
             if (value == Constraints.FADE_IN_OFF)
                 text = getString(R.string.alarm_fade_in_no);
@@ -518,7 +567,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         // volumeSeekBar
         if (view == null || view == volumeSeekBar) {
             int value =
-                    Constraints.VOLUME_PARAMS.convertProgressToValue(volumeSeekBar.getProgress());
+                    exact(volumeSeekBar);
             String text;
             if (value == Constraints.VOLUME_OFF)
                 text = getString(R.string.alarm_volume_off);
@@ -624,10 +673,8 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
 
         // Time
         info.setTime(timePicker.getCurrentHour(), timePicker.getCurrentMinute());
-        info.setSnoozeMinutes(Constraints.SNOOZE_PARAMS.convertProgressToValue(snoozeSeekBar
-                .getProgress()));
-        info.setAutostopSeconds(Constraints.AUTOSTOP_PARAMS.convertProgressToValue(autostopSeekBar
-                .getProgress()));
+        info.setSnoozeMinutes(exact(snoozeSeekBar));
+        info.setAutostopSeconds(exact(autostopSeekBar));
 
         // Date
         info.setStartDateMillisUTC(startDateMillisUTC);
@@ -641,20 +688,16 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
 
         // Vibrate
         info.setVibrateFlag(vibrateFlagCheckBox.isChecked());
-        info.setVibrateDelaySeconds(Constraints.ALERT_DELAY_PARAMS
-                .convertProgressToValue(vibrateDelaySeekBar.getProgress()));
+        info.setVibrateDelaySeconds(exact(vibrateDelaySeekBar));
         info.setVibratePatternText(vibratePatternEdit.getText());
         // Sound
         info.setSoundFlag(soundFlagCheckBox.isChecked());
         info.setSoundSourceId(getSoundSourceId());
         info.setSoundFileUriString(getSoundFileUriString());
         info.setSoundFolder(getSoundFolderString());
-        info.setSoundDelaySeconds(Constraints.ALERT_DELAY_PARAMS
-                .convertProgressToValue(soundDelaySeekBar.getProgress()));
-        info.setFadeInSeconds(Constraints.FADE_IN_PARAMS.convertProgressToValue(fadeInSeekBar
-                .getProgress()));
-        info.setVolumePercent(Constraints.VOLUME_PARAMS.convertProgressToValue(volumeSeekBar
-                .getProgress()));
+        info.setSoundDelaySeconds(exact(soundDelaySeekBar));
+        info.setFadeInSeconds(exact(fadeInSeekBar));
+        info.setVolumePercent(exact(volumeSeekBar));
 
         return info;
 

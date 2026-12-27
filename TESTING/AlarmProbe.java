@@ -157,6 +157,25 @@ public final class AlarmProbe {
         Log.i(TAG, "PASS countdown, notification skip action and expired command");
     }
 
+    private void verifyEditorValues() throws Exception {
+        Class<?> info = load("alarms.AlarmInfo");
+        Object alarm = info.getConstructor().newInstance();
+        String[] fields = {"SnoozeMinutes", "AutostopSeconds", "VibrateDelaySeconds",
+                "SoundDelaySeconds", "FadeInSeconds", "VolumePercent"};
+        int[] typed = {7, 12, 17, 23, 13, 37};
+        int[] maximum = {1440, 3600, 3600, 3600, 3600, 100};
+        for (int i = 0; i < fields.length; i++) {
+            Method setter = info.getMethod("set" + fields[i], int.class);
+            Method getter = info.getMethod("get" + fields[i]);
+            for (int value : new int[]{-1, 0, 1, typed[i], maximum[i], maximum[i] + 1}) {
+                setter.invoke(alarm, value);
+                int expected = Math.min(maximum[i], Math.max(0, value));
+                check((Integer) getter.invoke(alarm) == expected, "Unexpected " + fields[i] + " for " + value);
+            }
+        }
+        Log.i(TAG, "PASS exact editor values and boundaries for snooze, auto-stop, effects and volume");
+    }
+
     private void exercise() throws Exception {
         long first = create(System.currentTimeMillis() + 900_000L, false, false, 3);
         skipFromNotification(first);
@@ -235,6 +254,7 @@ public final class AlarmProbe {
 
     public static void run(Context context) throws Exception {
         AlarmProbe probe = new AlarmProbe(context);
+        probe.verifyEditorValues();
         try (Cursor rows = context.getContentResolver().query(ROWS, new String[]{"_id"},
                 "_id>0 AND state_id>0", null, null)) {
             check(rows != null && !rows.moveToFirst(), "Active alarms exist, skipped to protect them");

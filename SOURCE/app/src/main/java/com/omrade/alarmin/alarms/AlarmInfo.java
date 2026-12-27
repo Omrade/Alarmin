@@ -32,6 +32,10 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 
 	public static final String INFO_KEY = AlarmInfo.class.getSimpleName();
 
+	// Presets belong to the slider UI. Stored and typed values retain full precision.
+	public static final int MAX_SNOOZE_MINUTES = 24 * 60;
+	public static final int MAX_DURATION_SECONDS = 60 * 60;
+
 	private static final Uri CONTENT_URI = DatabaseProvider.CONTENT_URI_ALARMS;
 
 	private static final int STRING_ID = R.string.alarm;
@@ -616,7 +620,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 
 	public void setSnoozeMinutes(int value) {
 		includeChangeField(ColumnEnum.SNOOZE_MINUTES);
-		this.snoozeMinutes = Constraints.SNOOZE_PARAMS.adjustValue(value);
+		this.snoozeMinutes = Math.max(0, Math.min(MAX_SNOOZE_MINUTES, value));
 	}
 
 	public int getAutostopSeconds() {
@@ -625,7 +629,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 
 	public void setAutostopSeconds(int value) {
 		includeChangeField(ColumnEnum.AUTOSTOP_SECONDS);
-		this.autostopSeconds = Constraints.AUTOSTOP_PARAMS.adjustValue(value);
+		this.autostopSeconds = Math.max(0, Math.min(MAX_DURATION_SECONDS, value));
 	}
 
 	public RepeatData getRepeatData() {
@@ -744,7 +748,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 
 	public void setVibrateDelaySeconds(int value) {
 		includeChangeField(ColumnEnum.VIBRATE_DELAY_SECONDS);
-		this.vibrateDelaySeconds = Constraints.ALERT_DELAY_PARAMS.adjustValue(value);
+		this.vibrateDelaySeconds = Math.max(0, Math.min(MAX_DURATION_SECONDS, value));
 	}
 
 	public String getVibratePatternText() {
@@ -775,7 +779,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 
 	public void setSoundDelaySeconds(int value) {
 		includeChangeField(ColumnEnum.SOUND_DELAY_SECONDS);
-		this.soundDelaySeconds = Constraints.ALERT_DELAY_PARAMS.adjustValue(value);
+		this.soundDelaySeconds = Math.max(0, Math.min(MAX_DURATION_SECONDS, value));
 	}
 
 	public int getSoundSourceId() {
@@ -811,7 +815,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 
 	public void setFadeInSeconds(int value) {
 		includeChangeField(ColumnEnum.FADE_IN_SECONDS);
-		this.fadeInSeconds = Constraints.FADE_IN_PARAMS.adjustValue(value);
+		this.fadeInSeconds = Math.max(0, Math.min(MAX_DURATION_SECONDS, value));
 	}
 
 	public int getVolumePercent() {
@@ -820,7 +824,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 
 	public void setVolumePercent(int value) {
 		includeChangeField(ColumnEnum.VOLUME_PERCENT);
-		this.volumePercent = Constraints.VOLUME_PARAMS.adjustValue(value);
+		this.volumePercent = Math.max(0, Math.min(100, value));
 	}
 
 }
