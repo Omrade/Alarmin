@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- В DateFormatSymbols.getShortWeekdays() на вражеском 3-х буквенные сокращения -->
+    <string-array name="delme">
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    
+</resources>

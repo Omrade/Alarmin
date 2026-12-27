@@ -1,0 +1,153 @@
+<resources xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <style name="horzDivider">
+        <item name="android:background">?android:attr/listDivider</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_width">2dip</item>
+    </style>
+
+    <style name="AlarmTimeText">
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="ListItemDetailText">
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+    </style>
+
+    <style name="DayButton">
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">29dp</item>
+        <item name="android:layout_marginRight">3.3dp</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+
+    <style name="DayButton.EveryweekExcludeDay">
+        <item name="android:textOff">Пн</item>
+        <item name="android:background">@drawable/btn_everyweek_exclude</item>
+    </style>
+
+    <style name="DayButton.EverymonthIncludeDay">
+        <item name="android:textOff">28</item>
+        <item name="android:textOn">28</item>
+        <item name="android:background">@drawable/btn_everymonth_include</item>
+    </style>
+
+    <style name="Preference" />
+
+    <style name="Preference.ScrollView">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+    </style>
+
+    <style name="Preference.Layout" />
+
+    <style name="Preference.Layout.Top">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+
+    <style name="Preference.Layout.Row">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingLeft">@dimen/preference_paddingStart</item>
+        <item name="android:paddingRight">?android:attr/scrollbarSize</item>
+        <item name="android:paddingTop">@dimen/preference_paddingTop</item>
+        <item name="android:paddingBottom">@dimen/preference_paddingBottom</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+    </style>
+
+    <style name="Preference.Layout.Row.Detail">
+        <item name="android:paddingLeft">@dimen/preference_paddingStart_detail</item>
+    </style>
+
+    <style name="Preference.Separator">
+        <item name="android:background">?android:attr/listDivider</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dip</item>
+    </style>
+
+    <style name="Preference.Category">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <!-- <item name="android:textSize">@dimen/preference_large_text_size</item> -->
+        <item name="android:paddingLeft">@dimen/preference_paddingStart</item>
+        <item name="android:paddingTop">@dimen/preference_category_paddingTop</item>
+        <item name="android:paddingBottom">@dimen/preference_category_paddingBottom</item>
+    </style>
+
+    <style name="Preference.Text">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?android:attr/textAppearanceMedium</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="Preference.Summary">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?android:attr/textAppearanceSmall</item>
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+    </style>
+
+    <style name="Preference.CheckBox">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?android:attr/textAppearanceMedium</item>
+    </style>
+
+    <style name="Preference.RadioButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?android:attr/textAppearanceMedium</item>
+    </style>
+
+    <style name="Preference.Switch">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <!--
+             textAppearance для Switch (CompoundButton<=Button) игнорится 
+             в API14-15, а в API19 - работает, в остальных не проверял
+
+        -->
+        <item name="android:textAppearance">?android:attr/textAppearanceLarge</item>
+        <!-- see styles.xml, style name="TextAppearance.Large" -->
+        <item name="android:textSize">@dimen/preference_medium_text_size</item>
+    </style>
+
+    <style name="Preference.CheckedTextView">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?android:attr/textAppearanceLarge</item>
+        <item name="android:checkMark">?android:attr/listChoiceIndicatorMultiple</item>
+    </style>
+
+    <style name="Preference.EditText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:imeOptions">actionDone</item>
+    </style>
+
+    <style name="Preference.Spinner">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:spinnerMode">dropdown</item>
+    </style>
+
+    <!--
+        Base application theme, dependent on API level. This theme is replaced
+        by AppBaseTheme from res/values-vXX/styles.xml on newer devices.
+    -->
+    <style name="AppBaseTheme" parent="android:Theme.DeviceDefault"/>
+    <!--<style name="AppBaseTheme"/> Если не задать parent явно, то на некторых устройствах фон может быть белый-->
+
+    <!-- Application theme. -->
+    <style name="AppTheme" parent="AppBaseTheme">
+        <!-- All customizations that are NOT specific to a particular API-level can go here. -->
+    </style>
+
+</resources>

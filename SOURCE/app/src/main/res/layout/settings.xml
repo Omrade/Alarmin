@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Preference.ScrollView"
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent" >
+
+    <LinearLayout
+        style="@style/Preference.Layout.Top"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" >
+
+        <LinearLayout
+            style="@style/Preference.Layout.Row"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" >
+
+            <CheckBox
+                android:id="@+id/settings_theme_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/theme_holo" />
+
+            <CheckBox
+                android:id="@+id/settings_show_tabs_menu_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/show_tabs_menu" />
+
+            <CheckBox
+                android:id="@+id/settings_show_tabs_panel_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/show_tabs_panel" />
+            <CheckBox
+                android:id="@+id/settings_ignore_screen_rotation_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/ignore_screen_rotation" />
+        </LinearLayout>
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+            style="@style/Preference.Category"
+            android:text="@string/alarms" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <CheckBox
+                android:id="@+id/settings_ignore_silent_mode_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/ignore_silent_mode" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <TextView
+                style="@style/Preference.Text"
+                android:text="@string/status_bar" />
+
+            <CheckBox
+                android:id="@+id/settings_alarm_icon_in_statusbar_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/settings_alarm_icon_in_statusbar_label" />
+
+            <CheckBox
+                android:id="@+id/settings_alarm_notify_in_statusbar_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/settings_alarm_notify_in_statusbar_label" />
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <TextView
+                style="@style/Preference.Text"
+                android:text="@string/stop_or_snooze_category" />
+
+            <CheckBox
+                android:id="@+id/settings_alarm_shake_to_stop_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/settings_alarm_shake_to_stop_label" />
+
+            <CheckBox
+                android:id="@+id/settings_alarm_flip_to_stop_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/settings_alarm_flip_to_stop_label" />
+
+            <CheckBox
+                android:id="@+id/settings_alarm_long_click_to_stop_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/settings_alarm_long_click_to_stop_label" />
+        </LinearLayout>
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+            style="@style/Preference.Category"
+            android:text="@string/settings_widget_category" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <TextView
+                android:id="@+id/settings_widget_transp_label"
+                style="@style/Preference.Text"
+                android:text="@string/settings_widget_transparency" />
+
+            <SeekBar
+                android:id="@+id/settings_widget_transp_seekbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+            style="@style/Preference.Category"
+            android:text="@string/settings_voice_category" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <TextView
+                style="@style/Preference.Text"
+                android:text="@string/settings_voice_tts_engine" />
+
+            <EditText
+                android:id="@+id/settings_voice_tts_engine_edit"
+                style="@style/Preference.EditText"
+                android:singleLine="true" />
+        </LinearLayout>
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+            style="@style/Preference.Category"
+            android:text="@string/birthdays" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <CheckBox
+                android:id="@+id/settings_birthdays_notify_enabled_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/settings_birthdays_notify_enabled" />
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout
+            android:id="@+id/settings_birthdays_notify_detail_layout"
+            style="@style/Preference.Layout.Row" >
+
+            <LinearLayout
+                android:id="@+id/settings_birthdays_notify_time_layout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" >
+
+                <TextView
+                    android:id="@+id/settings_birthdays_notify_time_textview"
+                    style="@style/Preference.Text"
+                    android:freezesText="true"
+                    android:text="12:39"
+                    tools:ignore="HardcodedText" />
+
+                <TextView
+                    style="@style/Preference.Summary"
+                    android:paddingBottom="6dp"
+                    android:text="@string/settings_birthdays_notify_time" />
+            </LinearLayout>
+
+            <View style="@style/Preference.Separator" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" >
+
+                <CheckBox
+                    android:id="@+id/settings_birthdays_notify_sound_checkbox"
+                    style="@style/Preference.CheckBox"
+                    android:paddingRight="@dimen/preference_paddingStart"
+                    android:text="@string/sound" />
+
+                <CheckBox
+                    android:id="@+id/settings_birthdays_notify_vibrate_checkbox"
+                    style="@style/Preference.CheckBox"
+                    android:text="@string/vibration" />
+            </LinearLayout>
+
+            <View style="@style/Preference.Separator" />
+
+            <TextView
+                android:id="@+id/settings_birthdays_notify_before_days_label"
+                style="@style/Preference.Text"
+                android:text="@string/settings_birthdays_notify_before_days" />
+
+            <SeekBar
+                android:id="@+id/settings_birthdays_notify_before_days_seekbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Preference.Layout.Row.Detail" >
+
+            <CheckBox
+                android:id="@+id/settings_birthdays_notify_before_days_everyday_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/settings_birthdays_notify_before_days_everyday" />
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <Button
+                android:id="@+id/settings_birthdays_notify_example"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:drawableLeft="@drawable/action_preview"
+                android:singleLine="true"
+                android:text="@string/preview" />
+        </LinearLayout>
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+            style="@style/Preference.Category"
+            android:text="@string/log_title" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <CheckBox
+                android:id="@+id/settings_log_enabled_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/log_enabled_label" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/settings_log_detail_layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" >
+
+            <LinearLayout
+                android:id="@+id/settings_log_folder_layout"
+                style="@style/Preference.Layout.Row"
+                android:clickable="true" >
+
+                <TextView
+                    style="@style/Preference.Text"
+                    android:text="@string/folder" />
+
+                <TextView
+                    android:id="@+id/settings_log_folder_summary"
+                    style="@style/Preference.Summary"
+                    android:freezesText="true"
+                    android:text="@string/folder_unspecified" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    style="@style/Preference.Text"
+                    android:text="@string/file" />
+
+                <EditText
+                    android:id="@+id/settings_log_filename_edit"
+                    style="@style/Preference.EditText"
+                    android:singleLine="true" />
+            </LinearLayout>
+
+            <LinearLayout
+                style="@style/Preference.Layout.Row"
+                android:orientation="horizontal" >
+
+                <Button
+                    android:id="@+id/log_open_action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:drawableLeft="@drawable/action_log_open"
+                    android:singleLine="true"
+                    android:text="@string/log_open"
+                    tools:ignore="ButtonStyle" />
+
+                <Button
+                    android:id="@+id/log_clear_action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:drawableLeft="@drawable/action_log_clear"
+                    android:singleLine="true"
+                    android:text="@string/log_clear"
+                    tools:ignore="ButtonStyle" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
+    </LinearLayout>
+
+</ScrollView>

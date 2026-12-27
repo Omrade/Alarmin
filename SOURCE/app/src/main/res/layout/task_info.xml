@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Preference.ScrollView"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent" >
+
+    <LinearLayout
+        android:id="@+id/main_layout"
+        style="@style/Preference.Layout.Top" >
+
+        <LinearLayout
+            android:id="@+id/key_layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" >
+
+            <LinearLayout style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    style="@style/Preference.Text"
+                    android:text="@string/name_label" />
+
+                <EditText
+                    android:id="@+id/name_edit"
+                    style="@style/Preference.EditText"
+                    android:inputType="textCapSentences"
+                    android:singleLine="true" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+            style="@style/Preference.Category"
+            android:text="@string/task_notify_category" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <CheckBox
+                android:id="@+id/task_notify_enabled_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/task_notify_enabled" />
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout
+            android:id="@+id/task_notify_detail_layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" >
+
+            <LinearLayout
+                android:id="@+id/task_notify_date_layout"
+                style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    android:id="@+id/task_notify_date_textview"
+                    style="@style/Preference.Text"
+                    android:freezesText="true"
+                    android:text="99.99.9999"
+                    tools:ignore="HardcodedText" />
+
+                <TextView
+                    style="@style/Preference.Summary"
+                    android:text="@string/task_notify_date" />
+            </LinearLayout>
+
+            <View style="@style/Preference.Separator" />
+
+            <LinearLayout
+                android:id="@+id/task_notify_time_layout"
+                style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    android:id="@+id/task_notify_time_textview"
+                    style="@style/Preference.Text"
+                    android:freezesText="true"
+                    android:text="12:39"
+                    tools:ignore="HardcodedText" />
+
+                <TextView
+                    style="@style/Preference.Summary"
+                    android:text="@string/task_notify_time" />
+            </LinearLayout>
+
+            <View style="@style/Preference.Separator" />
+
+            <LinearLayout style="@style/Preference.Layout.Row" >
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" >
+
+                    <CheckBox
+                        android:id="@+id/task_notify_sound_checkbox"
+                        style="@style/Preference.CheckBox"
+                        android:text="@string/sound" />
+
+                    <CheckBox
+                        android:id="@+id/task_notify_vibrate_checkbox"
+                        style="@style/Preference.CheckBox"
+                        android:text="@string/vibration" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- repeat -->
+
+            <include layout="@layout/repeat_info" />
+        </LinearLayout>
+    </LinearLayout>
+
+</ScrollView>

@@ -1,0 +1,23 @@
+Alarmin 1.0.0, an independent fork of Alarmius.
+Original Alarmius developer — Андрей (Sikambr) (https://github.com/Sikambr)
+Fork developer — Område (https://github.com/Omrade)
+Copyright 2026 Alarmin contributors. SPDX-License-Identifier: GPL-3.0-or-later
+
+Alarmin contributors adapted the Alarmius source for a separate Android application
+with two interfaces, shared scheduling, time tools and widgets. Release date 2026-12-28.
+See CHANGELOG.md and DOCS/ORIGIN.md for the changes and AUTHORS.md for attribution.
+
+This program is free software. You can redistribute it and/or modify it under the terms of
+the GNU General Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version. It comes without warranty.
+See LICENSE for the complete terms.
+
+The grant applies to contributions for which the respective authors have rights.
+Permission for the independent fork covers the original developer's code and resources.
+The four action_permissions.png files use the Holo Dark secure icon from
+Google Android Design Icons (20130926). See DOCS/Android-Design-Icons-NOTICE.txt.
+Their original terms apply to use in apps and app development.
+Third-party notices and terms remain applicable. See THIRD_PARTY_NOTICES.md
+and DOCS/Apache-2.0.txt for Android Open Source Project material (2006, 2007,
+2008, 2013), Google Material Symbols Rounded, Gradle Wrapper and the libraries
+resolved by the Android build.

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <stroke android:width="@dimen/alarm_alert_button_stoke_width" android:color="@color/alarm_alert_stop" />
+        </shape></item>
+</selector>

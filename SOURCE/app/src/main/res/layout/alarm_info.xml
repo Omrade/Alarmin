@@ -1,0 +1,368 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Preference.ScrollView"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent" >
+
+    <LinearLayout
+        android:id="@+id/main_layout"
+        style="@style/Preference.Layout.Top" >
+
+        <LinearLayout
+            android:id="@+id/key_layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" >
+
+            <TimePicker
+                android:id="@+id/alarm_time_picker"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <View style="@style/Preference.Separator" />
+
+            <LinearLayout
+                android:id="@+id/alarm_startdate_layout"
+                style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    android:id="@+id/alarm_startdate_textview"
+                    style="@style/Preference.Text"
+                    android:text="99.99.9999"
+                    tools:ignore="HardcodedText" />
+
+                <TextView
+                    style="@style/Preference.Summary"
+                    android:text="@string/alarm_start_date" />
+            </LinearLayout>
+
+            <!-- name -->
+
+            <View style="@style/Preference.Separator" />
+
+            <LinearLayout style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    style="@style/Preference.Text"
+                    android:text="@string/name_label" />
+
+                <EditText
+                    android:id="@+id/alarm_name_edit"
+                    style="@style/Preference.EditText"
+                    android:inputType="textCapSentences"
+                    android:singleLine="true" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- snooze -->
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <TextView
+                android:id="@+id/alarm_snooze_label"
+                style="@style/Preference.Text"
+                android:text="@string/alarm_snooze_label" />
+
+            <SeekBar
+                android:id="@+id/alarm_snooze_seekbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <!-- autostop -->
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <TextView
+                android:id="@+id/alarm_autostop_label"
+                style="@style/Preference.Text"
+                android:text="@string/alarm_autostop_label" />
+
+            <SeekBar
+                android:id="@+id/alarm_autostop_seekbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <!-- repeat -->
+
+        <include layout="@layout/repeat_info" />
+
+        <!-- voice -->
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+            style="@style/Preference.Category"
+            android:text="@string/voice" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <CheckBox
+                android:id="@+id/alarm_voice_flag_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/alarm_voice_flag" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/alarm_voice_detail_layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" >
+
+            <!-- text -->
+
+            <View style="@style/Preference.Separator" />
+
+            <LinearLayout style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    style="@style/Preference.Text"
+                    android:text="@string/alarm_voice_pattern" />
+
+                <EditText
+                    android:id="@+id/alarm_voice_pattern_edit"
+                    style="@style/Preference.EditText"
+                    android:gravity="top|left"
+                    android:lines="3"
+                    android:scrollbars="vertical" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" >
+
+                    <TextView
+                        style="@style/Preference.Text"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="@string/alarm_voice_result" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="top"
+                        android:orientation="horizontal" >
+
+                        <TextView
+                            android:id="@+id/alarm_voice_tag_help"
+                            style="@style/Preference.Summary"
+                            android:layout_width="wrap_content"
+                            android:singleLine="true"
+                            android:text="@string/voice_tag_help" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <EditText
+                    android:id="@+id/alarm_voice_result_edit"
+                    style="@style/Preference.EditText"
+                    android:editable="false"
+                    android:gravity="top|left"
+                    android:lines="3"
+                    android:scrollbars="vertical"
+                    tools:ignore="Deprecated" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- vibrate -->
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+            style="@style/Preference.Category"
+            android:text="@string/vibration" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <CheckBox
+                android:id="@+id/alarm_vibrate_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/alarm_vibrate_flag" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/alarm_vibrate_layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" >
+
+            <!-- delay -->
+
+            <View style="@style/Preference.Separator" />
+
+            <LinearLayout style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    android:id="@+id/alarm_vibrate_delay_label"
+                    style="@style/Preference.Text"
+                    android:text="@string/alarm_alert_delay_label" />
+
+                <SeekBar
+                    android:id="@+id/alarm_vibrate_delay_seekbar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <!-- pattern -->
+
+            <View style="@style/Preference.Separator" />
+
+            <LinearLayout style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    style="@style/Preference.Text"
+                    android:text="@string/alarm_vibrate_pattern_label" />
+
+                <EditText
+                    android:id="@+id/alarm_vibrate_pattern_edit"
+                    style="@style/Preference.EditText"
+                    android:singleLine="true" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- sound -->
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+            style="@style/Preference.Category"
+            android:text="@string/sound" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <CheckBox
+                android:id="@+id/alarm_sound_checkbox"
+                style="@style/Preference.CheckBox"
+                android:text="@string/alarm_sound_flag" />
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout
+            android:id="@+id/alarm_sound_layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" >
+
+            <!-- alarm_sound_source -->
+
+            <LinearLayout
+                android:id="@+id/alarm_sound_source_layout"
+                style="@style/Preference.Layout.Row" >
+
+                <RadioGroup
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    tools:ignore="UselessParent" >
+
+                    <RadioButton
+                        android:id="@+id/alarm_sound_source_file_radiobutton"
+                        style="@style/Preference.RadioButton"
+                        android:layout_width="wrap_content"
+                        android:layout_marginRight="20dp"
+                        android:text="@string/file" />
+
+                    <RadioButton
+                        android:id="@+id/alarm_sound_source_folder_radiobutton"
+                        style="@style/Preference.RadioButton"
+                        android:layout_width="wrap_content"
+                        android:text="@string/folder" />
+                </RadioGroup>
+            </LinearLayout>
+
+            <!-- alarm_sound_file -->
+
+            <LinearLayout
+                android:id="@+id/alarm_sound_file_layout"
+                style="@style/Preference.Layout.Row.Detail"
+                android:clickable="true" >
+
+                <TextView
+                    android:id="@+id/alarm_sound_file"
+                    style="@style/Preference.Text"
+                    android:paddingBottom="6dp"
+                    android:singleLine="false"
+                    android:text="@string/by_default" />
+            </LinearLayout>
+
+            <!-- alarm_sound_folder -->
+
+            <LinearLayout
+                android:id="@+id/alarm_sound_folder_layout"
+                style="@style/Preference.Layout.Row.Detail"
+                android:clickable="true" >
+
+                <TextView
+                    android:id="@+id/alarm_sound_folder"
+                    style="@style/Preference.Text"
+                    android:paddingBottom="6dp"
+                    android:singleLine="false"
+                    android:text="@string/select_folder" />
+            </LinearLayout>
+
+            <!-- delay -->
+
+            <View style="@style/Preference.Separator" />
+
+            <LinearLayout style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    android:id="@+id/alarm_sound_delay_label"
+                    style="@style/Preference.Text"
+                    android:text="@string/alarm_alert_delay_label" />
+
+                <SeekBar
+                    android:id="@+id/alarm_sound_delay_seekbar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <!-- fade -->
+
+            <View style="@style/Preference.Separator" />
+
+            <LinearLayout style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    android:id="@+id/alarm_fade_label"
+                    style="@style/Preference.Text"
+                    android:text="@string/alarm_fade_in_label" />
+
+                <SeekBar
+                    android:id="@+id/alarm_fade_seekbar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <!-- volume -->
+
+            <View style="@style/Preference.Separator" />
+
+            <LinearLayout style="@style/Preference.Layout.Row" >
+
+                <TextView
+                    android:id="@+id/alarm_volume_label"
+                    style="@style/Preference.Text"
+                    android:text="@string/alarm_volume_label" />
+
+                <SeekBar
+                    android:id="@+id/alarm_volume_seekbar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- test -->
+
+        <View style="@style/Preference.Separator" />
+
+        <Button
+            android:id="@+id/alarm_test_with_sleep_button"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:text="@string/alarm_test_with_screen_lock"
+            android:visibility="gone"
+            tools:ignore="ButtonStyle" />
+    </LinearLayout>
+
+</ScrollView>

@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/repeat_layout"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical" >
+
+    <com.gmail.sikambr.alib.PreferenceCategoryView
+        android:id="@+id/repeat_name_category"
+        style="@style/Preference.Category"
+        android:text="@string/repeat_category"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/repeat_name_layout"
+        style="@style/Preference.Layout.Row" >
+
+        <TextView
+            android:id="@+id/repeat_name_textview"
+            style="@style/Preference.Text"
+            android:text="@string/repeat_category"
+            android:visibility="gone" />
+
+        <Spinner
+            android:id="@+id/repeat_name_spinner"
+            style="@style/Preference.Spinner" />
+    </LinearLayout>
+
+    <!-- everyweek -->
+
+    <LinearLayout
+        android:id="@+id/repeat_everyweek_layout"
+        style="@style/Preference.Layout.Row" >
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="6dp" >
+
+            <ToggleButton
+                android:id="@+id/repeat_everyweek_exclude_0"
+                style="@style/DayButton.EveryweekExcludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everyweek_exclude_1"
+                style="@style/DayButton.EveryweekExcludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everyweek_exclude_2"
+                style="@style/DayButton.EveryweekExcludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everyweek_exclude_3"
+                style="@style/DayButton.EveryweekExcludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everyweek_exclude_4"
+                style="@style/DayButton.EveryweekExcludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everyweek_exclude_5"
+                style="@style/DayButton.EveryweekExcludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everyweek_exclude_6"
+                style="@style/DayButton.EveryweekExcludeDay"
+                android:checked="true" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- everymonth -->
+
+    <LinearLayout
+        android:id="@+id/repeat_everymonth_layout"
+        style="@style/Preference.Layout.Row" >
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" >
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_0"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_1"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_2"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_3"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_4"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_5"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_6"
+                style="@style/DayButton.EverymonthIncludeDay" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" >
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_7"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_8"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_9"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_10"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_11"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_12"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_13"
+                style="@style/DayButton.EverymonthIncludeDay" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" >
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_14"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_15"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_16"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_17"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_18"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_19"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_20"
+                style="@style/DayButton.EverymonthIncludeDay" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="6dp" >
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_21"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_22"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_23"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_24"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_25"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_26"
+                style="@style/DayButton.EverymonthIncludeDay" />
+
+            <ToggleButton
+                android:id="@+id/repeat_everymonth_include_27"
+                style="@style/DayButton.EverymonthIncludeDay" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- schedule -->
+
+    <LinearLayout
+        android:id="@+id/repeat_schedule_layout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" >
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <TextView
+                android:id="@+id/repeat_schedule_workdays_textview"
+                style="@style/Preference.Text"
+                android:text="@string/schedule_workdays" />
+
+            <SeekBar
+                android:id="@+id/repeat_schedule_workdays_seekbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <TextView
+                android:id="@+id/repeat_schedule_holidays_textview"
+                style="@style/Preference.Text"
+                android:text="@string/schedule_holidays" />
+
+            <SeekBar
+                android:id="@+id/repeat_schedule_holidays_seekbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+    </LinearLayout>
+
+</LinearLayout>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+            xmlns:tools="http://schemas.android.com/tools"
+            style="@style/Preference.ScrollView"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent">
+
+    <LinearLayout
+            style="@style/Preference.Layout.Top"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+                style="@style/Preference.Category"
+                android:text="@string/permissions_manufacturer"/>
+        <LinearLayout style="@style/Preference.Layout.Row">
+            <TextView
+                    android:id="@+id/manufactorer_name"
+                    android:singleLine="false"
+                    style="@style/Preference.Text"
+                    android:text="@string/permissions_manufacturer_unknown"/>
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator"/>
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+                style="@style/Preference.Category"
+                android:text="@string/permissions_autostart"/>
+
+        <LinearLayout style="@style/Preference.Layout.Row">
+
+            <Button
+                    android:id="@+id/permissions_autostart_set"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:singleLine="true"
+                    android:text="@string/permissions_set"/>
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator"/>
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+                style="@style/Preference.Category"
+                android:text="@string/permissions_show_on_lock_screen"/>
+
+        <LinearLayout style="@style/Preference.Layout.Row">
+
+            <Button
+                    android:id="@+id/permissions_show_on_lock_screen"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:singleLine="true"
+                    android:text="@string/permissions_set"/>
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator"/>
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+                style="@style/Preference.Category"
+                android:text="@string/permissions_display_popup_windows"/>
+
+        <LinearLayout style="@style/Preference.Layout.Row">
+
+            <Button
+                    android:id="@+id/permissions_display_popup_windows"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:singleLine="true"
+                    android:text="@string/permissions_set"/>
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator"/>
+    </LinearLayout>
+
+</ScrollView>

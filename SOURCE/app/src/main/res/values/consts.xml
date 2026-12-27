@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <string name="app_name">Alarmius</string>
+	<!-- developer -->
+    <string name="developer_name">Andrey Yevlash</string>
+    <string name="developer_email"></string>
+	<!-- google_play -->
+    <string name="google_play_label">Google Play</string>
+    <string name="google_play_url">https://play.google.com/store/apps/details?id=com.gmail.sikambr.alarmius</string>
+	<!-- forum_4pda -->
+    <string name="forum_4pda_url">http://4pda.ru/forum/index.php?showtopic=610308</string>
+    <string name="forum_4pda_label">4PDA forum</string>
+	<!-- database -->
+    <string name="invalid_record_id_fmt">Invalid record Id #%d. Id cannot be less 1.</string>
+    <string name="record_not_found">Record not found</string>
+    <string name="record_not_found_fmt">Record #%d not found</string>
+    <string name="nothing_save">Nothing save</string>
+    <string name="cannot_save_record">Cannot save record</string>
+    <string name="cannot_insert_record">Cannot insert record</string>
+    <string name="cannot_update_record_fmt">Cannot update record #%d</string>
+    <string name="cannot_delete_record_fmt">Cannot delete record #%d</string>
+    <!-- voice_tags -->
+    <string name="voice_tag_help">[name] [time:<a href="http://developer.android.com/reference/java/text/SimpleDateFormat.html">help</a>]</string>
+    
+</resources>

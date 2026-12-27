@@ -1,0 +1,50 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+      xmlns:app="http://schemas.android.com/apk/res-auto"
+      xmlns:tools="http://schemas.android.com/tools"
+      tools:context="com.gmail.sikambr.alarmius.AlarmActivity">
+
+    <item
+            android:id="@+id/action_pager"
+            android:icon="@drawable/action_birthday"
+            android:orderInCategory="100"
+            android:showAsAction="always|withText"
+            android:title="@string/birthdays">
+        <menu>
+            <item
+                    android:id="@+id/dummy"
+                    android:title="@string/settings">
+                <!-- Не убирай, иначе MenuItem.getSubMenu() вернет false -->
+            </item>
+        </menu>
+    </item>
+    <item
+            android:id="@+id/action_test"
+            android:visible="false"
+            android:title="Test odnako!"/>
+    <item
+            android:id="@+id/action_language"
+            android:icon="@drawable/action_language"
+            android:visible="false"
+            android:title="@string/language"/>
+    <item
+            android:id="@+id/action_template"
+            android:icon="@drawable/action_template"
+            android:title="@string/template"/>
+    <item
+            android:id="@+id/action_settings"
+            android:icon="@drawable/action_settings"
+            android:title="@string/settings"/>
+    <item
+            android:id="@+id/action_database"
+            android:icon="@drawable/action_database"
+            android:title="@string/database"/>
+    <item
+            android:id="@+id/action_permissions"
+            android:icon="@drawable/action_permissions"
+            android:title="@string/permissions"/>
+    <item
+            android:id="@+id/action_about"
+            android:icon="@drawable/action_about"
+            android:title="@string/about"/>
+
+</menu>

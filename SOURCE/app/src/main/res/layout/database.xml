@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Preference.ScrollView" >
+
+    <LinearLayout style="@style/Preference.Layout.Top" >
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+            style="@style/Preference.Category"
+            android:text="@string/database_current_category" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <TextView
+                style="@style/Preference.Text"
+                android:text="@string/folder" />
+
+            <TextView
+                android:id="@+id/database_current_folder_summary"
+                style="@style/Preference.Summary"
+                android:freezesText="true"
+                android:text="@string/by_default" />
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <TextView
+                style="@style/Preference.Text"
+                android:text="@string/database_current_version_label" />
+
+            <TextView
+                android:id="@+id/database_current_version_summary"
+                style="@style/Preference.Summary"
+                android:freezesText="true"
+                android:text="X"
+                tools:ignore="HardcodedText" />
+        </LinearLayout>
+
+        <com.gmail.sikambr.alib.PreferenceCategoryView
+            style="@style/Preference.Category"
+            android:text="@string/database_custom_category" />
+
+        <LinearLayout style="@style/Preference.Layout.Row" >
+
+            <Switch
+                android:id="@+id/database_custom_enabled_switch"
+                style="@style/Preference.Switch"
+                android:text="@string/database_custom_enabled_label" />
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
+
+        <LinearLayout
+            android:id="@+id/database_custom_folder_layout"
+            style="@style/Preference.Layout.Row"
+            android:clickable="true" >
+
+            <TextView
+                style="@style/Preference.Text"
+                android:text="@string/folder" />
+
+            <TextView
+                android:id="@+id/database_custom_folder_summary"
+                style="@style/Preference.Summary"
+                android:freezesText="true"
+                android:text="@string/select_folder" />
+        </LinearLayout>
+
+        <View style="@style/Preference.Separator" />
+    </LinearLayout>
+
+</ScrollView>

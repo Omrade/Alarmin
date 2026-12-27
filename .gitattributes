@@ -1,0 +1,9 @@
+* text=auto eol=lf
+# Preserve the original line endings in the Stable source tree.
+SOURCE/app/src/main/** -text !eol
+SOURCE/gradle.properties -text !eol
+SOURCE/gradlew text eol=lf
+SOURCE/gradlew.bat -text !eol
+*.ttf binary
+*.png binary
+*.jar binary

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:tools="http://schemas.android.com/tools"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:orientation="vertical">
+
+    <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+        <RelativeLayout
+                android:id="@+id/state_layout"
+                android:layout_width="56dp"
+                android:layout_height="56dp">
+
+            <ImageView
+                    android:id="@+id/lock_image"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_alignParentLeft="true"
+                    android:layout_alignParentTop="true"
+                    android:src="@drawable/action_lock"
+                    tools:ignore="ContentDescription"/>
+
+            <ImageView
+                    android:id="@+id/disposable_image"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_alignParentRight="true"
+                    android:layout_alignParentBottom="true"
+                    android:src="@drawable/action_disposable"
+                    tools:ignore="ContentDescription"/>
+
+            <ImageView
+                    android:id="@+id/state_image"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_centerInParent="true"
+                    android:src="@drawable/list_alarm_state_on"
+                    tools:ignore="ContentDescription"/>
+        </RelativeLayout>
+
+        <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+            <TextView
+                    android:id="@+id/name_textview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:singleLine="true"
+                    android:text="Вставай на работу"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="22sp"
+                    tools:ignore="HardcodedText"/>
+
+            <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                <TextView
+                        android:id="@+id/start_millis_textview"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingRight="8dp"
+                        android:singleLine="true"
+                        android:text="10.09.214"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="16sp"
+                        tools:ignore="HardcodedText"/>
+
+                <TextView
+                        android:id="@+id/extra_textview"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:singleLine="true"
+                        android:text="Extra Info Extra"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="16sp"
+                        tools:ignore="HardcodedText"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+                android:id="@+id/id_textview"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top"
+                android:layout_weight="0"
+                android:singleLine="true"
+                android:text="#1"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="14sp"
+                tools:ignore="HardcodedText"/>
+    </LinearLayout>
+
+    <View style="@style/Preference.Separator"/>
+
+</LinearLayout>

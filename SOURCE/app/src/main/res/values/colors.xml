@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="alarm_alert_stop">#FF0000</color>
+    <color name="alarm_alert_snooze">#FFFF00</color>
+    <color name="btn_day_enabled">#008000</color>
+    <color name="btn_day_disabled">#303030</color>
+</resources>  

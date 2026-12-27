@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android" >
+
+    <item
+        android:id="@+id/action_preview"
+        android:icon="@drawable/action_preview"
+        android:showAsAction="always"
+        android:visible="false"
+        android:title="@string/preview"/>
+    <item
+        android:id="@+id/action_save_as_template"
+        android:icon="@drawable/action_template"
+        android:showAsAction="always"
+        android:visible="false"
+        android:title="@string/save_as_template"/>
+    <item
+        android:id="@+id/action_negative"
+        android:icon="@drawable/action_cancel"
+        android:showAsAction="always|withText"
+        android:title="@android:string/cancel"/>
+    <item
+        android:id="@+id/action_positive"
+        android:icon="@drawable/action_done"
+        android:showAsAction="always|withText"
+        android:title="@string/done"/>
+    <item
+        android:id="@+id/action_close"
+        android:icon="@drawable/action_cancel"
+        android:showAsAction="always|withText"
+        android:visible="false"
+        android:title="@string/close"/>
+
+</menu>

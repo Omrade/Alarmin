@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical" >
+
+    <Button
+        android:id="@+id/btn_add"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:drawableLeft="@drawable/btn_add"
+        android:drawablePadding="@dimen/clicable_image_padding"
+        android:gravity="center_vertical"
+        android:padding="@dimen/clicable_image_padding"
+        android:singleLine="true"
+        android:text="@string/task_add"
+        android:textSize="@dimen/preference_large_text_size" />
+
+    <include
+        android:id="@+id/list_content"
+        layout="@android:layout/list_content" />
+
+</LinearLayout>
