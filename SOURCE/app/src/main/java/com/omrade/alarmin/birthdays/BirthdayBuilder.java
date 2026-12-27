@@ -1,128 +1,90 @@
 package com.omrade.alarmin.birthdays;
 
-import java.text.SimpleDateFormat;
-import java.util.GregorianCalendar;
-import java.util.concurrent.TimeUnit;
-
 import android.content.Context;
 import android.text.format.DateFormat;
 
-import com.omrade.alarmin.Misc;
-import com.omrade.alarmin.R;
+import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 
-public class BirthdayBuilder {
+/** Preserves the original presentation while sharing civil date rules with the Events tab. */
+public final class BirthdayBuilder {
+    private static final int DAYS = com.omrade.alarmin.R.string.days;
+    private static final int TODAY = com.omrade.alarmin.R.string.today;
+    private static final int TOMORROW = com.omrade.alarmin.R.string.tomorrow;
 
-	final Context context;
-	final SimpleDateFormat formatter = new SimpleDateFormat("yyyy-MM-dd");
-	final java.text.DateFormat dateFormat;
-	final GregorianCalendar calendar = new GregorianCalendar();
-	final StringBuilder sb = new StringBuilder();
+    private final Context context;
+    private final java.text.DateFormat fullFormat;
+    private final java.text.DateFormat yearlessFormat;
+    private ZoneId zone;
+    private LocalDate today;
+    private LocalDate occurrence;
+    private ContactEventDate event;
 
-	private long currentDateMillis;
-	private int currentYear;
+    public BirthdayBuilder(Context context) {
+        this.context = context;
+        Locale locale = context.getResources().getConfiguration().getLocales().get(0);
+        fullFormat = DateFormat.getDateFormat(context);
+        yearlessFormat = new SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMMd"), locale);
+        onNewDay();
+    }
 
-	private long birthDateMillis;
-	private long nextDateMillis;
-	private int nextMonthCount;
-	private int age;
+    public void onNewDay() {
+        zone = ZoneId.systemDefault();
+        today = LocalDate.now(zone);
+        TimeZone timeZone = TimeZone.getTimeZone(zone);
+        fullFormat.setTimeZone(timeZone);
+        yearlessFormat.setTimeZone(timeZone);
+    }
 
-	public BirthdayBuilder(Context context) {
-		this.context = context;
-		this.dateFormat = DateFormat.getDateFormat(context);
-		onNewDay();
-	}
+    public boolean newBirthday(String value) {
+        return setDate(ContactEventDate.parse(value), today);
+    }
 
-	public void onNewDay() {
-		// Date
-		currentDateMillis = Misc.currentDateMillis();
-		// Year
-		calendar.setTimeInMillis(currentDateMillis);
-		currentYear = calendar.get(GregorianCalendar.YEAR);
-	}
+    boolean setDate(ContactEventDate value, LocalDate from) {
+        event = value;
+        occurrence = value == null ? null : value.nextOnOrAfter(from);
+        return occurrence != null;
+    }
 
-	public boolean newBirthday(String birtdayText) {
+    public int getAge() {
+        return event == null ? -1 : event.ageOn(today);
+    }
 
-		// final String DELIM = ", ";
-		try {
-			birthDateMillis = formatter.parse(birtdayText).getTime();
-		} catch (Exception e) {
-			return false;
-		}
+    public long getBirthDateMillis() {
+        return event == null || event.original == null ? Long.MIN_VALUE : atMidnight(event.original);
+    }
 
-		// age
-		calendar.setTimeInMillis(birthDateMillis);
-		age = currentYear - calendar.get(GregorianCalendar.YEAR);
-		calendar.set(GregorianCalendar.YEAR, currentYear);
-		if (calendar.getTimeInMillis() < currentDateMillis)
-			calendar.set(GregorianCalendar.YEAR, currentYear + 1);
-		else if (calendar.getTimeInMillis() > currentDateMillis)
-			age--;
-		nextDateMillis = calendar.getTimeInMillis();
+    public long getNextDateMillis() {
+        return occurrence == null ? Long.MIN_VALUE : atMidnight(occurrence);
+    }
 
-		// nextDate
-		// sb.append(DELIM);
-		nextMonthCount = (int) TimeUnit.MILLISECONDS.toDays(calendar.getTimeInMillis() - currentDateMillis);
+    public int getNextMonthCount() {
+        return occurrence == null ? 0 : (int) ChronoUnit.DAYS.between(today, occurrence);
+    }
 
-		return true;
+    public String getListItemText() {
+        int age = getAge();
+        int days = getNextMonthCount();
+        String remaining;
+        if (days == 0) remaining = context.getString(TODAY);
+        else if (days == 1) remaining = context.getString(TOMORROW);
+        else remaining = days + " " + context.getString(DAYS);
+        return getNotifyText() + (age >= 0 ? " (" + age + ")" : "") + " " + remaining;
+    }
 
-	}
+    public String getNotifyText() {
+        if (occurrence == null) return "";
+        return event.original == null
+                ? yearlessFormat.format(new Date(getNextDateMillis()))
+                : fullFormat.format(new Date(getBirthDateMillis()));
+    }
 
-	public String getListItemText() {
-
-		// atartDate
-		sb.setLength(0);
-		sb.append(dateFormat.format(birthDateMillis));
-		
-		sb.append(" (");
-		sb.append(age);
-		sb.append(") ");
-		
-		switch (nextMonthCount) {
-		case 0:
-			sb.append(context.getString(R.string.today));
-			break;
-		case 1:
-			sb.append(context.getString(R.string.tomorrow));
-			break;
-		default:
-//			if (nextMonthCount < 31) {
-				sb.append(nextMonthCount);
-				sb.append(' ');
-				sb.append(context.getString(R.string.days));
-//			} else {
-//				int count = nextMonthCount / 30;
-//				sb.append(count);
-//				sb.append(' ');
-//				sb.append(context.getString(count == 1 ? R.string.month : R.string.months));
-//			}
-			break;
-		}
-		return sb.toString();
-	}
-
-	public String getNotifyText() {
-		sb.setLength(0);
-		sb.append(dateFormat.format(birthDateMillis));
-//		sb.append(" (");
-//		sb.append(age);
-//		sb.append(") ");
-		return sb.toString();
-	}
-
-	public long getBirthDateMillis() {
-		return birthDateMillis;
-	}
-
-	public long getNextDateMillis() {
-		return nextDateMillis;
-	}
-
-	public int getNextMonthCount() {
-		return nextMonthCount;
-	}
-
-	public int getAge() {
-		return age;
-	}
-
+    private long atMidnight(LocalDate date) {
+        return date.atStartOfDay(zone).toInstant().toEpochMilli();
+    }
 }

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="events_title">События</string>
+    <string name="events_add">Добавить событие</string>
+    <string name="event">Событие</string>
+    <string name="event_date">Дата события</string>
+    <string name="event_year_known">Указать год</string>
+    <string name="event_yearly">Повторять ежегодно</string>
+    <string name="event_reminder">Напоминать</string>
+    <string name="event_storage">Хранение</string>
+    <string name="event_storage_local">На устройстве</string>
+    <string name="event_storage_calendar">Календарь…</string>
+    <string name="event_calendar_linked">Календарь</string>
+    <string name="event_calendar_access">Разрешите доступ для выбора календаря. Локальные события остаются доступными.</string>
+    <string name="event_calendar_empty">Нет доступных календарей с правом записи.</string>
+    <string name="event_calendar_update_failed">Сохранено на устройстве. Обновить календарь не удалось.</string>
+    <string name="event_calendar_unavailable">Запись календаря сейчас недоступна.</string>
+    <string name="event_calendar_read_only">Запись календаря только для чтения</string>
+    <string name="event_calendar_remove">Удалить только из календаря</string>
+    <string name="event_calendar_remove_confirm">Удалить это событие Alarmin из календаря и сохранить его на устройстве?</string>
+    <string name="event_calendar_detach">Отключить связь с календарём</string>
+    <string name="event_calendar_detach_confirm">Сохранить копию в Alarmin и оставить запись в календаре?</string>
+    <string name="event_delete_local">Удалить с устройства</string>
+    <string name="event_delete_local_confirm">Удалить событие из Alarmin? Запись в календаре сохранится.</string>
+    <string name="event_delete_confirm">Удалить событие?</string>
+    <string name="event_open_contact">Открыть контакт</string>
+    <string name="event_contacts_permission">Показать даты из контактов</string>
+    <string name="event_calendar_settings">Календарь событий</string>
+    <string name="event_calendar_disable">Скрыть записи календаря</string>
+    <string name="event_calendar_choose">Выберите существующий календарь</string>
+    <string name="event_storage_failed">Не удалось сохранить изменение. Откройте событие и попробуйте ещё раз.</string>
+    <string name="event_name_required">Введите название</string>
+    <string name="event_date_invalid">Выберите допустимую дату</string>
+    <string name="event_enable_reminder">Включить напоминание</string>
+    <string name="event_disable_reminder">Отключить напоминание</string>
+    <string name="event_search">Поиск</string>
+    <string name="event_today">Сегодня</string>
+    <string name="event_contact_anniversary">Годовщина</string>
+    <string name="event_contact_other">Событие контакта</string>
+    <string name="event_day_label">День</string>
+    <string name="event_month_label">Месяц</string>
+</resources>

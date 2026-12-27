@@ -3,202 +3,49 @@ package com.omrade.alarmin.tasks;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.content.ContentResolver;
-import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
-import android.database.Cursor;
-import android.net.Uri;
-import android.os.Build;
 import android.text.TextUtils;
-import android.text.format.DateUtils;
 
 import com.omrade.alarmin.CustomReceiver;
-import com.omrade.alarmin.MainActivity;
 import com.omrade.alarmin.Misc;
 import com.omrade.alarmin.R;
+import com.omrade.alarmin.RouterActivity;
 import com.omrade.alarmin.Setup;
-import com.omrade.alarmin.UserLog;
-import com.omrade.alarmin.database.DatabaseProvider;
+import com.omrade.alarmin.birthdays.ReminderNotifications;
 import com.omrade.alarmin.tables.Tables;
 
 public class TaskReceiver extends CustomReceiver implements Tables.Tasks {
 
 	@Override
 	public void receive(Context context, Intent intent) {
-
-		notify(context,
-				new long[] { intent.getLongExtra(Columns.ID, Constraints.VALUE_INVALID_ID) });
-
+		TaskReminders.receive(context, intent);
 	}
 
-	public static synchronized void updateAll(Context context) {
-
-		assert context != null;
-		ContentResolver resolver = context.getContentResolver();
-		assert resolver != null;
-
-		Intent intent = new Intent(Setup.INTENT_ACTION_TASK_ALERT);
-
-		long taskId = -1;
-		long nextMillis = 0;
-		{ // set id and get alertMillis
-			Cursor cursor =
-					resolver.query(TABLE_CONTENT_URI, new String[] { Columns.ID,
-							Columns.NOTIFY_NEXT_MILLIS }, Constraints.WHERE_ACTIVE_NOTIFY_TASKS,
-							null, Constraints.ORDER_ACTIVE_NOTIFY_TASKS);
-			if (cursor != null) {
-				if (cursor.moveToFirst()) {
-					taskId = cursor.getLong(0);
-					nextMillis = cursor.getLong(1);
-					intent.putExtra(Columns.ID, taskId);
-				}
-				cursor.close();
-			}
-		}
-
-		PendingIntent pendingIntent =
-				PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_CANCEL_CURRENT);
-
-		if (nextMillis != 0) {
-			Misc.setTimer(
-					context,
-					nextMillis,
-					pendingIntent,
-					TaskReceiver.class,
-					String.format("task=#%d, time=%s, VERSION.SDK=%d", taskId,
-							UserLog.getMillisText(nextMillis), Build.VERSION.SDK_INT));
-		} else {
-			Misc.cancelTimer(context, pendingIntent, TaskReceiver.class);
-		}
-
+	public static void updateAll(Context context) {
+		TaskReminders.schedule(context);
 	}
 
-	private static synchronized void notify(Context context, long[] idents) {
-
-		assert context != null;
-
-		ContentResolver resolver = context.getContentResolver();
-		assert resolver != null;
-
-		NotificationManager notifyManager =
-				(NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-		assert notifyManager != null;
-
-		if (idents == null || idents.length == 0)
-			return;
-
-		if (UserLog.isEnabled())
-			UserLog.log(TaskReceiver.class, "show()", "task=#" + idents[0]);
-
-		try {
-
-			StringBuilder identsText = new StringBuilder();
-			for (Long id : idents) {
-				if (identsText.length() > 0)
-					identsText.append(',');
-				identsText.append(id);
-			}
-
-			Uri uri = Uri.withAppendedPath(DatabaseProvider.CONTENT_URI_CUSTOM, TABLE_NAME);
-
-			Cursor cursor =
-					resolver.query(uri, null, Columns.ID + " in (" + identsText.toString() + ")",
-							null, null);
-
-			if (cursor != null) {
-
-				if (cursor.moveToFirst()) {
-
-					long currentMillis =
-							Misc.startMinuteMillis(System.currentTimeMillis())
-									+ DateUtils.MINUTE_IN_MILLIS;
-
-					Notification.Builder notifyBuilder = createNotifyBuilder(context);
-					
-					do {
-						TaskInfo info = new TaskInfo(cursor);
-
-						if (info.getStateId() == Constraints.STATE_DONE)
-							continue;
-
-						updateNotifyBuilder(context, notifyBuilder, info);
-						notifyManager.notify(Long.toString(info.getId()), Setup.NOTIFY_TASK,
-								notifyBuilder.getNotification());
-						
-						ContentValues values = new ContentValues();
-
-						if (info.getRepeatData().getRepeatId() == Constraints.REPEAT_OFF) {
-							values.put(Columns.STATE_ID, Constraints.STATE_DONE);
-						} else if (info.getRepeatData().getRepeatId() == Constraints.REPEAT_DISPOSABLE) {
-							info.delete(context);
-							continue;
-						} else {
-							info.setStateId(Constraints.STATE_ACTIVE);
-							info.getContentValues(values, currentMillis);
-						}
-
-						resolver.update(uri, values, Columns.ID + "=?",
-								new String[] { Long.toString(info.getId()) });
-
-					} while (cursor.moveToNext());
-				}
-				cursor.close();
-			}
-
-		} finally {
-			updateAll(context);
-			resolver.notifyChange(TABLE_CONTENT_URI, null, false);
-		}
-
+	static void publishReminder(Context context, TaskInfo info) {
+		post(context, info, info.getId());
 	}
 
-	/*
-	 * createNotifyBuilder
-	 */
-	private static Notification.Builder createNotifyBuilder(Context context) {
-		// @formatter:off
-		return new Notification.Builder(context)
-				.setWhen(0)
-				.setAutoCancel(false)
-				.setSmallIcon(R.drawable.notify_task);
-		// @formatter:on
+	public static void example(Context context, TaskInfo info) {
+		post(context, info, 0L);
 	}
 
-	private static void updateNotifyBuilder(Context context, Notification.Builder notifyBuilder,
-			TaskInfo info) {
-
-		int notifyDefault = 0;
-		if (info.isNotifySoundFlag())
-			notifyDefault |= Notification.DEFAULT_SOUND;
-		if (info.isNotifyVibrateFlag())
-			notifyDefault |= Notification.DEFAULT_VIBRATE;
-		notifyBuilder.setDefaults(notifyDefault);
-		
+	private static void post(Context context, TaskInfo info, long id) {
+		NotificationManager manager = context.getSystemService(NotificationManager.class);
+		if (!manager.areNotificationsEnabled()) return;
+		Notification.Builder notifyBuilder = ReminderNotifications.create(context, true,
+				info.isNotifySoundFlag(), info.isNotifyVibrateFlag());
 		String name = info.getName();
 		if (TextUtils.isEmpty(name))
 			name = TaskInfo.getDefaultName(context, info.getId());
-		notifyBuilder.setTicker(name);
 		notifyBuilder.setContentTitle(name);
 		notifyBuilder.setContentText(Misc.getDateTimeText(context, info.getNotifyNextMillis()));
-		notifyBuilder.setContentIntent(MainActivity.PageParam.TASKS.createStartActivityPendingIntent(context));
-		
+		notifyBuilder.setContentIntent(PendingIntent.getActivity(context, Setup.NOTIFY_TASK,
+				RouterActivity.intent(context, 1), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+		manager.notify(Long.toString(id), Setup.NOTIFY_TASK, notifyBuilder.build());
 	}
-
-	/*
-	 * example
-	 */
-	public static void example(Context context, TaskInfo info) {
-
-		Notification.Builder notifyBuilder = createNotifyBuilder(context);
-		updateNotifyBuilder(context, notifyBuilder, info);
-
-		NotificationManager notifyManager =
-				(NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-
-		notifyManager.notify(Long.toString(0), Setup.NOTIFY_TASK,
-				notifyBuilder.getNotification());
-
-	}
-
 }

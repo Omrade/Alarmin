@@ -18,7 +18,7 @@
             <TextView
                 android:id="@+id/database_current_folder_summary"
                 style="@style/Preference.Summary"
-                android:freezesText="true"
+                android:saveEnabled="false"
                 android:text="@string/by_default" />
         </LinearLayout>
 
@@ -33,42 +33,45 @@
             <TextView
                 android:id="@+id/database_current_version_summary"
                 style="@style/Preference.Summary"
-                android:freezesText="true"
+                android:saveEnabled="false"
                 android:text="X"
                 tools:ignore="HardcodedText" />
         </LinearLayout>
 
         <com.gmail.sikambr.alib.PreferenceCategoryView
             style="@style/Preference.Category"
-            android:text="@string/database_custom_category" />
+            android:text="@string/db_backup" />
 
-        <LinearLayout style="@style/Preference.Layout.Row" >
+        <Button
+            android:id="@+id/db_export"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/db_export" />
 
-            <Switch
-                android:id="@+id/database_custom_enabled_switch"
-                style="@style/Preference.Switch"
-                android:text="@string/database_custom_enabled_label" />
-        </LinearLayout>
+        <Button
+            android:id="@+id/db_import"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/db_restore" />
 
-        <View style="@style/Preference.Separator" />
+        <Button
+            android:id="@+id/db_folder"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/select_folder" />
+
+        <ProgressBar
+            android:id="@+id/db_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:indeterminate="true"
+            android:visibility="gone" />
 
         <LinearLayout
-            android:id="@+id/database_custom_folder_layout"
-            style="@style/Preference.Layout.Row"
-            android:clickable="true" >
-
-            <TextView
-                style="@style/Preference.Text"
-                android:text="@string/folder" />
-
-            <TextView
-                android:id="@+id/database_custom_folder_summary"
-                style="@style/Preference.Summary"
-                android:freezesText="true"
-                android:text="@string/select_folder" />
-        </LinearLayout>
-
-        <View style="@style/Preference.Separator" />
+            android:id="@+id/db_copies"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
     </LinearLayout>
-
 </ScrollView>

@@ -1,0 +1,19 @@
+<resources>
+    <string name="db_backup">Резервные копии</string>
+    <string name="db_export">Сохранить проверенную копию</string>
+    <string name="db_restore">Выбрать файл копии</string>
+    <string name="db_publish">Сохранить копию в рабочую папку</string>
+    <string name="db_verified">Копия сохранена и проверена.</string>
+    <string name="db_failure">Проверьте файл базы и доступ к хранилищу.</string>
+    <string name="db_choose">Перейти к копии «%s»</string>
+    <string name="db_confirm">Использовать эту копию? Alarmin загрузит её настройки и расписания. Предыдущая база останется на устройстве.</string>
+    <string name="db_default">Вернуться к базе по умолчанию</string>
+    <string name="db_new_folder">Alarmin оставит рабочую копию на устройстве и сохранит резервную копию в выбранной папке.</string>
+    <string name="db_empty">Создать пустую базу</string>
+    <string name="db_clone">Скопировать текущую базу</string>
+    <string name="db_recovery">Выбранная база недоступна. Выберите рабочую копию.</string>
+    <string name="db_sound">Звук</string>
+    <string name="db_vibrate">Вибрация</string>
+    <string name="db_sound_and_vibrate">Звук и вибрация</string>
+    <string name="db_quiet">Без звука</string>
+</resources>

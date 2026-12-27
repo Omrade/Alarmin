@@ -30,12 +30,11 @@ public class UserLog {
 		folder = Misc.adjustString(folder);
 		filename = Misc.adjustString(filename);
 
-		if (folder == null)
-			folder = null;
+		if (folder == null) return false;
 		if (filename == null)
 			filename = Tables.Settings.Constraints.LOG_FILENAME_DFFAULT;
 
-		if ((folder == null) || !(new File(folder).exists()))
+		if (!safeFilename(filename) || !new File(folder).isDirectory())
 			return false;
 
 		File logFile = new File(folder, filename);
@@ -47,6 +46,12 @@ public class UserLog {
 			}
 		return logFile.canWrite();
 
+	}
+
+	/** Keep logs and all five rotated generations separate from database files. */
+	public static boolean safeFilename(String name) {
+		return name != null && name.matches("[^/\\\\\\p{Cntrl}]+\\.[lL][oO][gG]")
+				&& name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 250;
 	}
 
 	public static boolean isEnabled() {
@@ -86,7 +91,7 @@ public class UserLog {
 
 		SettingsValues values = SettingsValues.getDirtyValues();
 		
-		if (!values.logEnabled)
+		if (!values.logEnabled || !safeFilename(values.logFilename))
 			return;
 
 		// https://stackoverflow.com/questions/2116260/logging-to-a-file-on-android
@@ -214,7 +219,7 @@ public class UserLog {
 		if (filename == null)
 			filename = Tables.Settings.Constraints.LOG_FILENAME_DFFAULT;
 
-		if (folder == null) {
+		if (folder == null || !safeFilename(filename)) {
 			QuickToast.show(context, context.getString(R.string.folder_is_null));
 			return;
 		}

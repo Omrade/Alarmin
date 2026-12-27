@@ -11,3 +11,4 @@
 | 2026-12-27 | `acab7f3229ce5917324629c14f2d3f110790a84f` | Import Sikambr Alarmius 3.47 (4176) sources without local files, ad ID or contact address |
 | 2026-12-27 | `a3e4584933117b096fd1bdf8cb446980e88b5e33` | Isolate Alarmin namespace, provider authority and action names |
 | 2026-12-27 | `85745e1f3642f8396a7295e1cc73501045cc09e3` | Declare GPL-3.0-or-later and build a single AndroidX app with Java 17 and Compose |
+| 2026-12-27 | `2b3fed3cb706f7d3eab25b172faad873da40eb39` | Migrate SQLite snapshots to schema 35 and share events, tasks and document storage |

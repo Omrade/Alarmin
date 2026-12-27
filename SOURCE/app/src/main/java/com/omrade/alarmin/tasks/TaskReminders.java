@@ -1,0 +1,128 @@
+package com.omrade.alarmin.tasks;
+
+import android.app.PendingIntent;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.util.Log;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.omrade.alarmin.Misc;
+import com.omrade.alarmin.PlatformAlarm;
+import com.omrade.alarmin.RepeatData;
+
+/** Bridges the existing task data and notification UI to a single system wakeup. */
+final class TaskReminders {
+    private static final String LOG = "AlarminTasks";
+    private static final String ACTION = "com.omrade.alarmin.TASK_ALERT";
+    private static final String ID = "_id";
+    private static final String TIME = "notify_next_millis";
+    private static final String STATE = "state_id";
+    private static final String ACTIVE = "_id > 0 AND state_id > 0 AND notify_flag = 1"
+            + " AND notify_next_millis > 0";
+    private static final String ORDER = "notify_next_millis, _id";
+    private static final String OCCURRENCE = "_id = ? AND notify_next_millis = ?"
+            + " AND state_id = ? AND notify_flag = 1";
+    private static final Uri TASKS = Uri.parse("content://com.omrade.alarmin.DatabaseProvider/tasks");
+    private static final Uri RAW_TASKS = Uri.parse("content://com.omrade.alarmin.DatabaseProvider/custom/tasks");
+    private TaskReminders() {}
+
+    static synchronized void schedule(Context context) {
+        Intent intent = new Intent(ACTION).setClass(context, TaskReceiver.class);
+        try (Cursor cursor = context.getContentResolver().query(RAW_TASKS, new String[]{ID, TIME},
+                ACTIVE, null, ORDER)) {
+            if (cursor == null || !cursor.moveToFirst()) {
+                PendingIntent previous = PendingIntent.getBroadcast(context, 0, intent,
+                        PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+                if (previous != null) {
+                    Misc.cancelTimer(context, previous, TaskReceiver.class);
+                    previous.cancel();
+                }
+                return;
+            }
+            long id = cursor.getLong(0);
+            long time = cursor.getLong(1);
+
+            intent.putExtra(ID, id).putExtra(TIME, time).putExtra("generation", PlatformAlarm.generation(context));
+            // Replace the token rather than filling an existing token with a newer occurrence.
+            PendingIntent delivery = PendingIntent.getBroadcast(context, 0, intent,
+                    PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Misc.setTimer(context, time, delivery, TaskReceiver.class, "task #" + id + " at " + time);
+        }
+    }
+
+    static synchronized void receive(Context context, Intent intent) {
+        if (!ACTION.equals(intent.getAction()) || !PlatformAlarm.generation(context).equals(intent.getStringExtra("generation"))) {
+            return;
+        }
+        long id = intent.getLongExtra(ID, 0);
+        long time = intent.getLongExtra(TIME, 0);
+
+        ContentResolver resolver = context.getContentResolver();
+        long now = System.currentTimeMillis();
+        boolean changed = false;
+        try {
+            if (id <= 0 || time <= 0 || time > now) {
+                return;
+            }
+            List<TaskInfo> due = dueTasks(resolver, now, id, time);
+            for (TaskInfo task : due) {
+                if (advance(resolver, task, now)) {
+                    changed = true;
+                    try {
+                        TaskReceiver.publishReminder(context, task);
+                    } catch (RuntimeException error) {
+                        Log.w(LOG, "Could not publish task " + task.getId(), error);
+                    }
+                }
+            }
+        } finally {
+            if (changed) {
+                resolver.notifyChange(TASKS, null, false);
+            }
+            schedule(context);
+        }
+    }
+
+    private static List<TaskInfo> dueTasks(ContentResolver resolver, long now, long id, long time) {
+        List<TaskInfo> tasks = new ArrayList<>();
+        boolean current = false;
+        try (Cursor rows = resolver.query(RAW_TASKS, null, ACTIVE + " AND " + TIME + " <= ?",
+                new String[]{Long.toString(now)}, ORDER)) {
+            while (rows != null && rows.moveToNext()) {
+                TaskInfo task = new TaskInfo(rows);
+                tasks.add(task);
+                current |= task.getId() == id && task.getNotifyNextMillis() == time;
+            }
+        }
+        return current ? tasks : java.util.Collections.emptyList();
+    }
+
+    private static boolean advance(ContentResolver resolver, TaskInfo task, long now) {
+        String[] expected = {
+                Long.toString(task.getId()), Long.toString(task.getNotifyNextMillis()),
+                Integer.toString(task.getStateId())
+        };
+        RepeatData recurrence = task.getRepeatData();
+        int repeatId = recurrence.getRepeatId();
+        if (repeatId == 25) {
+            return resolver.delete(RAW_TASKS, OCCURRENCE, expected) == 1;
+        }
+        ContentValues next = new ContentValues();
+        if (repeatId == 0) {
+            next.put(STATE, 0);
+        } else {
+            long nextTime = recurrence.calcNextMillis(task.getNotifyStartMillis(),
+                    Misc.startMinuteMillis(now) + 60_000L);
+            next.put(TIME, nextTime > now ? nextTime : 0L);
+            next.put(STATE, nextTime > now ? 1 : 0);
+        }
+        // Only the handler that actually consumed this occurrence may post its notification.
+        return resolver.update(RAW_TASKS, next, OCCURRENCE, expected) == 1;
+    }
+}

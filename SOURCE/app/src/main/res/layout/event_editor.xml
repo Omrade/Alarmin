@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Preference.ScrollView"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout android:id="@id/main_layout" style="@style/Preference.Layout.Top">
+        <LinearLayout style="@style/Preference.Layout.Row">
+            <TextView android:text="@string/name_label" style="@style/Preference.Text" />
+            <EditText
+                android:id="@id/name_edit"
+                android:inputType="textCapSentences"
+                android:singleLine="true"
+                android:maxLength="300"
+                style="@style/Preference.EditText" />
+        </LinearLayout>
+        <View style="@style/Preference.Separator" />
+        <LinearLayout android:id="@+id/event_date_row" style="@style/Preference.Layout.Row">
+            <TextView android:id="@+id/event_date_text" style="@style/Preference.Text" />
+            <TextView android:text="@string/event_date" style="@style/Preference.Summary" />
+        </LinearLayout>
+        <View style="@style/Preference.Separator" />
+        <LinearLayout style="@style/Preference.Layout.Row">
+            <CheckBox android:id="@+id/event_year_known" android:text="@string/event_year_known" style="@style/Preference.CheckBox" />
+            <CheckBox android:id="@+id/event_yearly" android:text="@string/event_yearly" style="@style/Preference.CheckBox" />
+            <CheckBox android:id="@+id/event_reminder" android:text="@string/event_reminder" style="@style/Preference.CheckBox" />
+        </LinearLayout>
+        <View style="@style/Preference.Separator" />
+        <LinearLayout android:id="@+id/event_storage_row" style="@style/Preference.Layout.Row">
+            <TextView android:id="@+id/event_storage_text" style="@style/Preference.Text" />
+            <TextView android:text="@string/event_storage" style="@style/Preference.Summary" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

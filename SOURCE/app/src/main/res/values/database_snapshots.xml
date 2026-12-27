@@ -1,0 +1,19 @@
+<resources>
+    <string name="db_backup">Backup and restore</string>
+    <string name="db_export">Save verified backup</string>
+    <string name="db_restore">Choose backup file</string>
+    <string name="db_publish">Save a copy to the working folder</string>
+    <string name="db_verified">Backup saved and verified.</string>
+    <string name="db_failure">Check the database file and storage access.</string>
+    <string name="db_choose">Switch to %s</string>
+    <string name="db_confirm">Use this copy? Alarmin will load its settings and schedules. The previous database will remain on this device.</string>
+    <string name="db_default">Return to the default database</string>
+    <string name="db_new_folder">Alarmin will keep a working copy on this device and save backups in the selected folder.</string>
+    <string name="db_empty">Create empty database</string>
+    <string name="db_clone">Copy current database</string>
+    <string name="db_recovery">The selected database is unavailable. Choose a working copy.</string>
+    <string name="db_sound">Sound</string>
+    <string name="db_vibrate">Vibration</string>
+    <string name="db_sound_and_vibrate">Sound and vibration</string>
+    <string name="db_quiet">Silent</string>
+</resources>

@@ -1,171 +1,182 @@
 package com.omrade.alarmin.database;
 
-import java.io.File;
-
-import android.content.DialogInterface;
-import android.content.SharedPreferences;
-import android.content.SharedPreferences.Editor;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
-import android.text.TextUtils;
-import android.view.Menu;
 import android.view.View;
-import android.widget.CompoundButton;
+import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.omrade.alarmin.CustomActivity;
-import com.omrade.alarmin.Misc;
 import com.omrade.alarmin.R;
-import com.omrade.alarmin.Setup;
-import com.gmail.sikambr.alib.AppUtils;
-import com.gmail.sikambr.alib.CustomDialogFragment;
-import com.gmail.sikambr.alib.FolderDialogFragment;
-import com.gmail.sikambr.alib.QuickToast;
+import com.omrade.alarmin.RouterActivity;
+import com.omrade.alarmin.database.DatabaseSnapshots.WorkingCopy;
 
+/** Classic storage screen. Both shells use the same validated working copies. */
 public class DatabaseActivity extends CustomActivity {
+    private static final int EXPORT = 600;
+    private static final int IMPORT = 601;
+    private static final int FOLDER = 602;
+    private boolean busy;
 
-	private TextView currentFolderTextView;
-	private Switch customEnabledSwitch;
-	private LinearLayout customFolderLayout;
-	private TextView customFolderTextView;
-	private String customFolderString;
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setContentView(R.layout.database);
+        displayHomeAsUp(0);
+        refresh();
+    }
 
-	@Override
-	protected void onCreate(Bundle savedInstanceState) {
+    private void refresh() {
+        String active = DatabaseSnapshots.activeName(this);
+        TextView current = findViewById(R.id.database_current_folder_summary);
+        current.setText(DatabaseSnapshots.canExport(active) ? R.string.by_default : R.string.db_recovery);
+        ((TextView)findViewById(R.id.database_current_version_summary))
+                .setText(Integer.toString(DatabaseManager.DATABASE_VERSION));
+        LinearLayout alternatives = findViewById(R.id.db_copies);
+        alternatives.removeAllViews();
+        View save = findViewById(R.id.db_export);
+        save.setEnabled(!busy && DatabaseSnapshots.canExport(active));
+        save.setOnClickListener(v -> choose(EXPORT));
+        findViewById(R.id.db_import).setOnClickListener(v -> choose(IMPORT));
+        findViewById(R.id.db_folder).setOnClickListener(v -> choose(FOLDER));
+        findViewById(R.id.db_progress).setVisibility(busy ? View.VISIBLE : View.GONE);
+        if (!DatabaseManager.DATABASE_NAME.equals(active)) {
+            Button button = new Button(this);
+            button.setText(R.string.db_default);
+            button.setOnClickListener(v -> confirm("", getString(R.string.by_default)));
+            alternatives.addView(button);
+        }
+        for (WorkingCopy copy : DatabaseSnapshots.workingCopies(this)) {
+            Button button = new Button(this);
+            if (active.equals(copy.folder + "/" + DatabaseManager.DATABASE_NAME)) {
+                current.setText(copy.label);
+                if (!copy.external) continue;
+                button.setText(R.string.db_publish);
+                button.setOnClickListener(v -> execute(() -> {
+                    DatabaseSnapshots.saveWorkingCopyToFolder(this, active, copy.folder);
+                    return () -> message(R.string.db_verified);
+                }));
+            } else {
+                button.setText(getString(R.string.db_choose, copy.label));
+                button.setOnClickListener(v -> confirm(copy.folder, copy.label));
+            }
+            alternatives.addView(button);
+        }
+    }
 
-		super.onCreate(savedInstanceState);
-		setContentView(R.layout.database);
+    private void choose(int request) {
+        if (busy) return;
+        Intent picker;
+        if (request == FOLDER) picker = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        else {
+            picker = new Intent(request == EXPORT ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(request == EXPORT ? "application/vnd.sqlite3" : "*/*");
+            if (request == EXPORT) picker.putExtra(Intent.EXTRA_TITLE, "alarmin-backup.db");
+        }
+        try {
+            startActivityForResult(picker, request);
+        } catch (ActivityNotFoundException | SecurityException error) {
+            message(R.string.db_failure);
+        }
+    }
 
-		displayHomeAsUp(R.drawable.action_database);
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri document = data.getData();
+        String active = DatabaseSnapshots.activeName(this);
+        if (request == EXPORT) execute(() -> {
+            DatabaseSnapshots.exportToDocument(this, active, document);
+            return () -> message(R.string.db_verified);
+        });
+        if (request == IMPORT) execute(() -> {
+            String folder = DatabaseSnapshots.prepareDocument(this, document);
+            return () -> prepared(folder);
+        });
+        if (request == FOLDER) execute(() -> {
+            DatabaseSnapshots.FolderChoice choice = DatabaseSnapshots.inspectFolder(this, document);
+            if (choice.exists) {
+                String folder = DatabaseSnapshots.prepareFolder(this, document, false, null);
+                return () -> prepared(folder);
+            }
+            if (!choice.writable) throw new java.io.IOException("No writable folder");
+            return () -> {
+                AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(choice.label)
+                        .setMessage(R.string.db_new_folder)
+                        .setPositiveButton(R.string.db_empty, (d, w) -> create(document, null))
+                        .setNegativeButton(android.R.string.cancel, null);
+                if (DatabaseSnapshots.canExport(active))
+                    dialog.setNeutralButton(R.string.db_clone, (d, w) -> create(document, active));
+                dialog.show();
+            };
+        });
+    }
 
-		customEnabledSwitch = (Switch) findViewById(R.id.database_custom_enabled_switch);
-		customFolderLayout = (LinearLayout) findViewById(R.id.database_custom_folder_layout);
-		customFolderTextView = (TextView) findViewById(R.id.database_custom_folder_summary);
-		currentFolderTextView = (TextView) findViewById(R.id.database_current_folder_summary);
+    private void create(Uri tree, String source) {
+        execute(() -> {
+            String folder = DatabaseSnapshots.prepareFolder(this, tree, true, source);
+            return () -> prepared(folder);
+        });
+    }
 
-		if (savedInstanceState == null) {
+    private void prepared(String folder) {
+        for (WorkingCopy copy : DatabaseSnapshots.workingCopies(this)) {
+            if (folder.equals(copy.folder)) {
+                confirm(folder, copy.label);
+                return;
+            }
+        }
+        message(R.string.db_failure);
+    }
 
-			// Current: Folder
-			String currentDatabaseName = DatabaseProvider.getCurrentDatabaseName(this);
-			currentDatabaseName = new File(currentDatabaseName).getParent();
-			if (currentDatabaseName == null) {
-				currentDatabaseName = getString(R.string.by_default);
-			}
-			currentFolderTextView.setText(currentDatabaseName);
-			// Current: Version
-			((TextView) findViewById(R.id.database_current_version_summary)).setText(String
-					.valueOf(DatabaseManager.DATABASE_VERSION));
+    private void confirm(String folder, String label) {
+        if (busy) return;
+        new AlertDialog.Builder(this).setTitle(label)
+                .setMessage(R.string.db_confirm).setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (d, w) -> execute(() -> {
+                    DatabaseSnapshots.validateWorkingDatabase(this, !folder.isEmpty(), folder);
+                    return () -> {
+                        try {
+                            DatabaseSnapshots.selectWorkingDatabase(this, !folder.isEmpty(), folder);
+                            startActivity(RouterActivity.intent(this, 0)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                            finish();
+                        } catch (java.io.IOException | RuntimeException error) {
+                            message(R.string.db_failure);
+                        }
+                    };
+                })).show();
+    }
 
-			SharedPreferences prefs = DatabaseManager.getConfig(this);
-			// Custom: Enabled
-			customEnabledSwitch.setChecked(prefs.getBoolean(
-					DatabaseManager.CONFIG_KEY_CUSTOM_ENABLED, false));
-			// Custom: Folder
-			customFolderString = prefs.getString(DatabaseManager.CONFIG_KEY_CUSTOM_FOLDER, null);
-			if (Setup.isDebug() && TextUtils.isEmpty(customFolderString))
-				customFolderString = DatabaseManager.DEFAULT_DEBUG_FOLDER;
-			if (!TextUtils.isEmpty(customFolderString))
-				customFolderTextView.setText(customFolderString);
-			else
-				customFolderTextView.setText(getText(R.string.select_folder));
+    private interface Operation { Runnable run() throws Exception; }
 
-		}
+    private void execute(Operation action) {
+        if (busy) return;
+        busy = true;
+        refresh();
+        new Thread(() -> {
+            try {
+                Runnable onSuccess = action.run();
+                runOnUiThread(() -> complete(onSuccess));
+            } catch (Exception failure) {
+                runOnUiThread(() -> complete(() -> message(R.string.db_failure)));
+            }
+        }, "Alarmin-snapshot").start();
+    }
 
-		// setOnClickListener
-		customFolderLayout.setOnClickListener(new ClickListener());
-		customEnabledSwitch.setOnCheckedChangeListener(new CheckedChangeListener());
+    private void complete(Runnable next) {
+        if (isFinishing() || isDestroyed()) return;
+        busy = false;
+        refresh();
+        next.run();
+    }
 
-	}
-
-	@Override
-	protected void onResume() {
-		super.onResume();
-		customEnabledChanged();
-	}
-
-	@Override
-	public boolean onCreateOptionsMenu(Menu menu) {
-		getMenuInflater().inflate(R.menu.modal_action_bar, menu);
-		return true;
-	}
-
-	private void customEnabledChanged() {
-		AppUtils.setEnabledView(customFolderLayout, customEnabledSwitch.isChecked());
-	}
-
-	class ClickListener implements View.OnClickListener {
-		@Override
-		public void onClick(View v) {
-			switch (v.getId()) {
-			case R.id.database_custom_folder_layout:
-				FolderDialogFragment fragment = new FolderDialogFragment();
-				fragment.setListener(DatabaseActivity.this);
-				fragment.setActiveFolder(customFolderString);
-				fragment.action = R.id.database_custom_folder_layout;
-				fragment.show(getFragmentManager());
-				break;
-			}
-		}
-	}
-
-	class CheckedChangeListener implements CompoundButton.OnCheckedChangeListener {
-		@Override
-		public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-			switch (buttonView.getId()) {
-			case R.id.database_custom_enabled_switch:
-				// customEnabledSwitch.toggle();
-				customEnabledChanged();
-				break;
-			}
-		}
-	}
-
-	// @see CustomDialogFragment.OnClickListener#onDialogClick
-	@Override
-	public boolean onDialogClick(CustomDialogFragment fragment, int which) {
-
-		if (which == DialogInterface.BUTTON_POSITIVE) {
-			switch (fragment.action) {
-			case R.id.database_custom_folder_layout:
-				if (!(fragment instanceof FolderDialogFragment))
-					break;
-				customFolderString = ((FolderDialogFragment) fragment).getActiveFolder();
-				customFolderTextView.setText(customFolderString);
-				return true;
-			}
-		}
-		return super.onDialogClick(fragment, which);
-
-	}
-
-	@Override
-	protected boolean save() {
-
-		SharedPreferences config = DatabaseManager.getConfig(this);
-		boolean newCustomEnabled = customEnabledSwitch.isChecked();
-		String newCustomFolder = customFolderString == null ? "" : customFolderString;
-
-		if (config.getBoolean(DatabaseManager.CONFIG_KEY_CUSTOM_ENABLED, false) != newCustomEnabled
-				|| !newCustomFolder.equals(config.getString(
-						DatabaseManager.CONFIG_KEY_CUSTOM_FOLDER, null))) {
-			if (newCustomEnabled) {
-				if (newCustomFolder.isEmpty()) {
-					Misc.shakeView(customFolderTextView);
-					QuickToast.show(this, getText(R.string.select_folder));
-					return false;
-				}
-				if (!DatabaseManager.checkDatabase(this, newCustomEnabled, newCustomFolder)) {
-					return false;
-				}
-			}
-			Editor editor = config.edit();
-			editor.putBoolean(DatabaseManager.CONFIG_KEY_CUSTOM_ENABLED, newCustomEnabled);
-			editor.putString(DatabaseManager.CONFIG_KEY_CUSTOM_FOLDER, newCustomFolder);
-			editor.commit();
-			DatabaseProvider.reopenDatabase(this);
-		}
-		return true;
-	}
-
+    private void message(int message) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
 }

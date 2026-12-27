@@ -14,16 +14,19 @@ import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 
 import com.omrade.alarmin.Log;
-import com.omrade.alarmin.Misc;
+import com.omrade.alarmin.AlarmTimezone;
+import com.omrade.alarmin.PlatformAlarm;
+import com.omrade.alarmin.alarms.DirectBoot;
+import com.omrade.alarmin.events.EventStore;
 import com.omrade.alarmin.Setup;
 import com.omrade.alarmin.settings.SettingsValues;
 import com.omrade.alarmin.tables.Tables;
 
 public class DatabaseProvider extends ContentProvider {
 
-	DatabaseManager database;
+	private volatile DatabaseManager database;
 
-	public static String AUTHORITY = "com.omrade.alarmin.DatabaseProvider";
+	public static final String AUTHORITY = "com.omrade.alarmin.DatabaseProvider";
 
 	private static final String TIMEZONE_CHANGED_TABLE = "timezone_changed";
 	
@@ -39,7 +42,7 @@ public class DatabaseProvider extends ContentProvider {
 	// @formatter:on
 
 	public static final Uri[] CONTENT_URI_REFRESH_AFTER_REOPEN = { CONTENT_URI_ALARMS,
-			CONTENT_URI_TASKS };
+			CONTENT_URI_TASKS, CONTENT_URI_SETTINGS, EventStore.URI };
 
 	private static final int MATCH_URI_CUSTOM = 10;
 	private static final int MATCH_URI_TIMEZONE_CHANGED = 15;
@@ -48,9 +51,9 @@ public class DatabaseProvider extends ContentProvider {
 	private static final int MATCH_URI_TASKS = 40;
 
 	public static final String MIME_TYPE_DIR = ContentResolver.CURSOR_DIR_BASE_TYPE
-			+ "/vnd.gmail.sikambr.alarmius";
+			+ "/vnd.omrade.alarmin";
 	public static final String MIME_TYPE_ITEM = ContentResolver.CURSOR_ITEM_BASE_TYPE
-			+ "/vnd.gmail.sikambr.alarmius";
+			+ "/vnd.omrade.alarmin";
 
 	private static final UriMatcher uriMatcher = buildUriMatcher();
 
@@ -82,7 +85,7 @@ public class DatabaseProvider extends ContentProvider {
 			if (provider == null)
 				throw new NullPointerException("getLocalContentProvider() returns null");
 		} finally {
-			client.release();
+			client.close();
 		}
 		return provider;
 	}
@@ -94,11 +97,19 @@ public class DatabaseProvider extends ContentProvider {
 	public static void reopenDatabase(Activity activity) {
 		DatabaseProvider provider = getProvider(activity);
 		DatabaseManager newDatabase = new DatabaseManager(provider.getContext());
-		if (provider.database != null)
-			provider.database.close();
+		// Do not discard the old connection until the new database and settings are readable.
+		try {
+			newDatabase.getWritable();
+		} catch (RuntimeException error) {
+			newDatabase.close();
+			throw error;
+		}
+		DatabaseManager previous = provider.database;
 		provider.database = newDatabase;
+		if (previous != null) previous.close();
+		PlatformAlarm.databaseReopened(activity);
 		// send to Receivers
-		activity.sendBroadcast(new Intent(Setup.INTENT_ACTION_DATABASE_REOPENED));
+		activity.sendBroadcast(new Intent(Setup.INTENT_ACTION_DATABASE_REOPENED).setPackage(activity.getPackageName()));
 		// update data
 		ContentResolver resolver = provider.getContext().getContentResolver();
 		for (Uri uri : CONTENT_URI_REFRESH_AFTER_REOPEN) {
@@ -114,9 +125,7 @@ public class DatabaseProvider extends ContentProvider {
 		case MATCH_URI_ALARMS:
 		case MATCH_URI_TASKS:
 			return MIME_TYPE_DIR;
-//		case MATCH_URI_ALARM_ID:
-//		case MATCH_URI_TASK_ID:
-//			return MIME_TYPE_ITEM;
+
 		default:
 			throw new IllegalArgumentException("Unknown Uri: " + uri);
 		}
@@ -155,11 +164,22 @@ public class DatabaseProvider extends ContentProvider {
 		}
 	}
 
-	/*
-	 * insert
-	 */
+	/** Process-local contract used by the scheduler and by the snapshot reader. */
+	public SQLiteDatabase getSchedulingDatabase() {
+		return database.getWritable();
+	}
+
 	@Override
 	public Uri insert(Uri uri, ContentValues initialValues) {
+		boolean guarded = DirectBoot.beginWrite(this, uri);
+		try {
+			return insertInternal(uri, initialValues);
+		} finally {
+			DirectBoot.endWrite(this, guarded);
+		}
+	}
+
+	private Uri insertInternal(Uri uri, ContentValues initialValues) {
 
 		if (Log.LOGD)
 			Log.d(getClass(), "insert", "[1] " + uri.getLastPathSegment());
@@ -174,7 +194,7 @@ public class DatabaseProvider extends ContentProvider {
 
 			switch (uriMatcher.match(uri)) {
 			case MATCH_URI_CUSTOM: {
-				db.insertOrThrow(uri.getLastPathSegment(), null, initialValues);
+				uri = ContentUris.withAppendedId(uri, db.insertOrThrow(uri.getLastPathSegment(), null, initialValues));
 				notifyUri = false;
 				break;
 			}
@@ -191,6 +211,7 @@ public class DatabaseProvider extends ContentProvider {
 			default:
 				throw new IllegalArgumentException("Unknown URI " + uri);
 			}
+			DirectBoot.beforeCommit(this, db);
 			db.setTransactionSuccessful();
 		} finally {
 			db.endTransaction();
@@ -213,6 +234,15 @@ public class DatabaseProvider extends ContentProvider {
 	 */
 	@Override
 	public int update(Uri uri, ContentValues values, String where, String[] whereArgs) {
+		boolean guarded = DirectBoot.beginWrite(this, uri);
+		try {
+			return updateInternal(uri, values, where, whereArgs);
+		} finally {
+			DirectBoot.endWrite(this, guarded);
+		}
+	}
+
+	private int updateInternal(Uri uri, ContentValues values, String where, String[] whereArgs) {
 
 		if (Log.LOGD)
 			Log.d(getClass(), "update", "[1] " + uri.getLastPathSegment());
@@ -237,27 +267,9 @@ public class DatabaseProvider extends ContentProvider {
 			}
 			case MATCH_URI_TIMEZONE_CHANGED: {
 				
-				int newOffset = Misc.offsetMillisUtcToLocal(System.currentTimeMillis());
-
-				StringBuilder sql = new StringBuilder(120);
-	            sql.append("UPDATE ");
-	            sql.append(Tables.Alarms.TABLE_NAME);
-	            sql.append('\n');
-	            sql.append(" SET " + Tables.Alarms.Columns.NEXT_MILLIS + '=');
-	            // UTC+6 -> UTC+4 = 6:00 -> 4:00 = 6-4=2
-	            sql.append(Tables.Alarms.Columns.NEXT_MILLIS);
-	            sql.append("+((" + Tables.Alarms.Columns.OFFSET_MILLIS_UTC_TO_LOCAL + ")-(" + newOffset + "))");
-	            sql.append(",\n");
-	            sql.append(Tables.Alarms.Columns.OFFSET_MILLIS_UTC_TO_LOCAL + '=' + newOffset);
-	            sql.append("\n");
-	            sql.append("WHERE " + Tables.Alarms.Constraints.WHERE_ACTIVE_ALARMS);
-	            sql.append(" AND (" + newOffset + "<>" + Tables.Alarms.Columns.OFFSET_MILLIS_UTC_TO_LOCAL + ")");
-
-	            db.execSQL(sql.toString());
+				AlarmTimezone.rebase(getContext(), java.time.ZoneId.systemDefault());
 				resolver.notifyChange(CONTENT_URI_ALARMS, null, false);
-
 				count = 0;
-				
 				break;
 			}
 			case MATCH_URI_SETTINGS: {
@@ -291,6 +303,7 @@ public class DatabaseProvider extends ContentProvider {
 			default:
 				throw new IllegalArgumentException("Unknown URI " + uri);
 			}
+			DirectBoot.beforeCommit(this, db);
 			db.setTransactionSuccessful();
 		} finally {
 			db.endTransaction();
@@ -310,6 +323,15 @@ public class DatabaseProvider extends ContentProvider {
 	 */
 	@Override
 	public int delete(Uri uri, String where, String[] whereArgs) {
+		boolean guarded = DirectBoot.beginWrite(this, uri);
+		try {
+			return deleteInternal(uri, where, whereArgs);
+		} finally {
+			DirectBoot.endWrite(this, guarded);
+		}
+	}
+
+	private int deleteInternal(Uri uri, String where, String[] whereArgs) {
 
 		if (Log.LOGD)
 			Log.d(getClass(), "delete", "[1] " + uri.getLastPathSegment());
@@ -326,6 +348,7 @@ public class DatabaseProvider extends ContentProvider {
 			case MATCH_URI_CUSTOM: {
 				count = db.delete(uri.getLastPathSegment(), where, whereArgs);
 				notifyUri = false;
+				break;
 			}
 			case MATCH_URI_ALARMS:
 			case MATCH_URI_TASKS: {
@@ -335,6 +358,7 @@ public class DatabaseProvider extends ContentProvider {
 			default:
 				throw new IllegalArgumentException("Unknown URI " + uri);
 			}
+			DirectBoot.beforeCommit(this, db);
 			db.setTransactionSuccessful();
 		} finally {
 			db.endTransaction();

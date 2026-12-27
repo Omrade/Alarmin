@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="events_title">Events</string>
+    <string name="events_add">Add event</string>
+    <string name="event">Event</string>
+    <string name="event_date">Event date</string>
+    <string name="event_year_known">Include year</string>
+    <string name="event_yearly">Repeat every year</string>
+    <string name="event_reminder">Remind me</string>
+    <string name="event_storage">Storage</string>
+    <string name="event_storage_local">On device</string>
+    <string name="event_storage_calendar">Calendar…</string>
+    <string name="event_calendar_linked">Calendar</string>
+    <string name="event_calendar_access">Allow calendar access to choose a calendar. Local events are still available.</string>
+    <string name="event_calendar_empty">There are no accessible writable calendars.</string>
+    <string name="event_calendar_update_failed">Saved on this device. The calendar could not be updated.</string>
+    <string name="event_calendar_unavailable">The calendar event is currently unavailable.</string>
+    <string name="event_calendar_read_only">Read-only calendar event</string>
+    <string name="event_calendar_remove">Delete from calendar only</string>
+    <string name="event_calendar_remove_confirm">Delete this Alarmin event from the calendar and keep its local copy?</string>
+    <string name="event_calendar_detach">Disconnect from calendar</string>
+    <string name="event_calendar_detach_confirm">Keep the Alarmin copy on this device and leave the calendar entry as it is?</string>
+    <string name="event_delete_local">Delete from device</string>
+    <string name="event_delete_local_confirm">Delete this event from Alarmin? Its calendar entry will stay in the calendar.</string>
+    <string name="event_delete_confirm">Delete this event?</string>
+    <string name="event_open_contact">Open contact</string>
+    <string name="event_contacts_permission">Show contact dates</string>
+    <string name="event_calendar_settings">Event calendar</string>
+    <string name="event_calendar_disable">Hide calendar entries</string>
+    <string name="event_calendar_choose">Choose an existing calendar</string>
+    <string name="event_storage_failed">Could not complete the change. Reopen the event and try again.</string>
+    <string name="event_name_required">Enter a name</string>
+    <string name="event_date_invalid">Choose a valid date</string>
+    <string name="event_enable_reminder">Enable reminder</string>
+    <string name="event_disable_reminder">Disable reminder</string>
+    <string name="event_search">Search</string>
+    <string name="event_today">Today</string>
+    <string name="event_contact_anniversary">Anniversary</string>
+    <string name="event_contact_other">Contact event</string>
+    <string name="event_day_label">Day</string>
+    <string name="event_month_label">Month</string>
+</resources>
