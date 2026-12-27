@@ -7,7 +7,7 @@
     <string name="developer_email"></string>
 	<!-- google_play -->
     <string name="google_play_label">Google Play</string>
-    <string name="google_play_url">https://play.google.com/store/apps/details?id=com.gmail.sikambr.alarmius</string>
+    <string name="google_play_url">https://play.google.com/store/apps/details?id=com.omrade.alarmin</string>
 	<!-- forum_4pda -->
     <string name="forum_4pda_url">http://4pda.ru/forum/index.php?showtopic=610308</string>
     <string name="forum_4pda_label">4PDA forum</string>

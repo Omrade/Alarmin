@@ -6,7 +6,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.text.TextUtils;
 
-import com.gmail.sikambr.alarmius.Log;
+import com.omrade.alarmin.Log;
 
 public class TableInfo {
 

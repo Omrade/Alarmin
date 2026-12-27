@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-          xmlns:tools="http://schemas.android.com/tools" package="com.gmail.sikambr.alarmius"
+          xmlns:tools="http://schemas.android.com/tools" package="com.omrade.alarmin"
           android:versionCode="4176"
           android:versionName="3.47">
 
@@ -118,7 +118,7 @@ and
                 android:taskAffinity=":AlarmAlert"
                 android:theme="@android:style/Theme.Black.NoTitleBar">
             <intent-filter>
-                <action android:name="com.gmail.sikambr.alarmius.ALARM_ALERT_ACTIVITY_FINISH"/>
+                <action android:name="com.omrade.alarmin.ALARM_ALERT_ACTIVITY_FINISH"/>
             </intent-filter>
         </activity>
         <activity
@@ -134,9 +134,9 @@ and
         <service android:name=".alarms.AlarmAlertService">
 
             <intent-filter>
-                <action android:name="com.gmail.sikambr.alarmius.DATABASE_REOPENED"/>
-                <action android:name="com.gmail.sikambr.alarmius.ALARM_ALERT_SERVICE_STOP"/>
-                <action android:name="com.gmail.sikambr.alarmius.ALARM_ALERT_SERVICE_CHECK"/>
+                <action android:name="com.omrade.alarmin.DATABASE_REOPENED"/>
+                <action android:name="com.omrade.alarmin.ALARM_ALERT_SERVICE_STOP"/>
+                <action android:name="com.omrade.alarmin.ALARM_ALERT_SERVICE_CHECK"/>
             </intent-filter>
         </service>
 
@@ -149,7 +149,7 @@ and
 
         <provider
                 android:name=".database.DatabaseProvider"
-                android:authorities="com.gmail.sikambr.alarmius.DatabaseProvider">
+                android:authorities="com.omrade.alarmin.DatabaseProvider">
         </provider>
 
         <receiver android:name=".MainReceiver">
@@ -159,26 +159,26 @@ and
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                 <action android:name="android.intent.action.TIME_SET"/>
-                <action android:name="com.gmail.sikambr.alarmius.SETTINGS_CHANGED"/>
-                <action android:name="com.gmail.sikambr.alarmius.DATABASE_REOPENED"/>
+                <action android:name="com.omrade.alarmin.SETTINGS_CHANGED"/>
+                <action android:name="com.omrade.alarmin.DATABASE_REOPENED"/>
             </intent-filter>
         </receiver>
         <receiver android:name=".alarms.AlarmReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
-                <action android:name="com.gmail.sikambr.alarmius.ALARM_ALERT_ON_TIMER"/>
-                <action android:name="com.gmail.sikambr.alarmius.ALARM_UPDATE_STATUSBAR_AND_WIDGETS"/>
+                <action android:name="com.omrade.alarmin.ALARM_ALERT_ON_TIMER"/>
+                <action android:name="com.omrade.alarmin.ALARM_UPDATE_STATUSBAR_AND_WIDGETS"/>
             </intent-filter>
         </receiver>
         <receiver android:name=".tasks.TaskReceiver">
             <intent-filter>
-                <action android:name="com.gmail.sikambr.alarmius.TASK_ALERT"/>
+                <action android:name="com.omrade.alarmin.TASK_ALERT"/>
             </intent-filter>
         </receiver>
         <receiver
                 android:name=".birthdays.BirthdayReceiver">
             <intent-filter>
-                <action android:name="com.gmail.sikambr.alarmius.BIRTHDAY_ALERT"/>
+                <action android:name="com.omrade.alarmin.BIRTHDAY_ALERT"/>
             </intent-filter>
         </receiver>
         <receiver

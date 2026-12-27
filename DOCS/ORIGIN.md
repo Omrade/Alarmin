@@ -9,3 +9,4 @@
 | Дата | Исходный коммит | Изменение |
 |---|---|---|
 | 2026-12-27 | `acab7f3229ce5917324629c14f2d3f110790a84f` | Import Sikambr Alarmius 3.47 (4176) sources without local files, ad ID or contact address |
+| 2026-12-27 | `a3e4584933117b096fd1bdf8cb446980e88b5e33` | Isolate Alarmin namespace, provider authority and action names |
