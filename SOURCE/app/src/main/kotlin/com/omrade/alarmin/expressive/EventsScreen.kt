@@ -134,8 +134,9 @@ internal fun EventsScreen(
         editorId = 0
         editorKey = ""
         editorOpen = true
-    }) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(density.listInset),
+    }) { fabClearance ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = density.listInset,
+            end = density.listInset, top = density.listInset, bottom = fabClearance),
             state = if (entries == null) remember { LazyListState() } else listState,
             verticalArrangement = Arrangement.spacedBy(density.listGap)) {
             if (busy || entries == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }

@@ -191,7 +191,7 @@ final class ClockFaceArt {
         c.restore();
     }
 
-    void draw(Canvas canvas, int size, int time, boolean minutes) {
+    void draw(Canvas canvas, int size, int time, boolean minutes, float fraction) {
         if(size<=0) return;
         if(plate==null || plate.getWidth()!=size) {
             plate=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
@@ -204,7 +204,7 @@ final class ClockFaceArt {
         canvas.save();
         canvas.scale(size/300f,size/300f);
         canvas.translate(150,150);
-        float h=(time/60%12)*30+(time%60)*.5f, m=time%60*6;
+        float h=(time%720+fraction)*.5f, m=(time%60+fraction)*6;
         float selected=(time/60%12)*30;
         selectedHour(canvas,selected,!minutes);
         canvas.save();

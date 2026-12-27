@@ -243,6 +243,8 @@ public final class AnalogAlarmPicker extends LinearLayout {
     private final class Face extends View {
         private final ClockFaceArt art;
         private int last=-1, pointer=-1;
+        private final MinuteRotation rotation = new MinuteRotation(
+                android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop());
         Face(Context context,ClockFaceArt art) {
             super(context);
             this.art=art;
@@ -260,19 +262,28 @@ public final class AnalogAlarmPicker extends LinearLayout {
             side=Math.max(0,side);
             setMeasuredDimension(side,side);
         }
-        @Override protected void onDraw(Canvas canvas) { art.draw(canvas,getWidth(),time,minuteMode); }
+        @Override protected void onDraw(Canvas canvas) { art.draw(canvas,getWidth(),time,minuteMode,rotation.fraction()); }
         private void point(float x,float y) {
             double dx=x-getWidth()*.5, dy=getHeight()*.5-y;
             // Do not jump to the opposite side when the finger crosses the spindle.
-            if (Math.hypot(dx,dy)<getWidth()*.11) return;
-            int units=minuteMode?60:12;
+            if (Math.hypot(dx,dy)<getWidth()*.11) {
+                rotation.reset();
+                invalidate();
+                return;
+            }
+            if (minuteMode) {
+                change(rotation.sample(time, dx, -dy));
+                invalidate();
+                return;
+            }
+            int units=12;
             int tick=Math.floorMod((int)Math.round(Math.atan2(dx,dy)*units/(2*Math.PI)),units);
             if (tick==last) return;
             if (last<0) {
-                change(minuteMode?time/60*60+tick:(time/720*12+tick)*60+time%60);
+                change((time/720*12+tick)*60+time%60);
             } else {
                 int delta=Math.floorMod(tick-last+units/2,units)-units/2;
-                step(!minuteMode,delta);
+                step(true,delta);
             }
             last=tick;
         }
@@ -280,13 +291,19 @@ public final class AnalogAlarmPicker extends LinearLayout {
             if (!isEnabled()) return false;
             int action=event.getActionMasked();
             if (action==MotionEvent.ACTION_DOWN) {
+                double radius = getWidth() * .5;
+                if (Math.hypot(event.getX()-radius, event.getY()-radius) > radius) return false;
                 getParent().requestDisallowInterceptTouchEvent(true);
                 last=-1;
+                rotation.reset();
+                requestUnbufferedDispatch(event);
                 pointer=event.getPointerId(0);
             }
             int index=event.findPointerIndex(pointer);
             if (action==MotionEvent.ACTION_CANCEL || index<0 || action==MotionEvent.ACTION_POINTER_DOWN) {
                 pointer=-1;
+                rotation.reset();
+                invalidate();
                 getParent().requestDisallowInterceptTouchEvent(false);
                 return true;
             }
@@ -295,8 +312,10 @@ public final class AnalogAlarmPicker extends LinearLayout {
             point(event.getX(index),event.getY(index));
             if (action==MotionEvent.ACTION_UP) {
                 pointer=-1;
+                rotation.reset();
+                invalidate();
                 getParent().requestDisallowInterceptTouchEvent(false);
-                if(last>=0) {
+                if(minuteMode || last>=0) {
                     performClick();
                 }
             }

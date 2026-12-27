@@ -10,12 +10,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.omrade.alarmin.R
 import com.omrade.alarmin.UiSettings
@@ -26,35 +26,33 @@ internal fun AddList(
     modifier: Modifier,
     label: String,
     add: () -> Unit,
-    content: @Composable () -> Unit,
+    content: @Composable (bottomPadding: Dp) -> Unit,
 ) {
     val compact = UiSettings.iconOnly(LocalContext.current)
-    Layout(modifier = modifier.fillMaxSize(), content = {
-        Box { content() }
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            val action = Modifier.semantics { contentDescription = label }
-            if (compact) {
-                FloatingActionButton(onClick = add, modifier = action, shape = CircleShape) {
-                    Icon(painterResource(R.drawable.ex_symbol_add), null)
+    SubcomposeLayout(modifier = modifier.fillMaxSize()) { constraints ->
+        // Only the scrollable tail needs clearance. Measure the actual action (including
+        // its margins) so a wrapped label or a large font also clears the last card.
+        val button = subcompose("action") {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                val action = Modifier.semantics { contentDescription = label }
+                if (compact) {
+                    FloatingActionButton(onClick = add, modifier = action, shape = CircleShape) {
+                        Icon(painterResource(R.drawable.ex_symbol_add), null)
+                    }
+                } else {
+                    ExtendedFloatingActionButton(onClick = add, modifier = action,
+                        icon = { Icon(painterResource(R.drawable.ex_symbol_add), null) },
+                        text = { Text(label) })
                 }
-            } else {
-                ExtendedFloatingActionButton(onClick = add, modifier = action,
-                    icon = { Icon(painterResource(R.drawable.ex_symbol_add), null) },
-                    text = { Text(label) })
             }
-        }
-    }) { children, constraints ->
-        // Measure the localized button first, including its margins and scaled text.
-        // On wide screens reserve a side lane when there is still room for a full card.
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        val button = children[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
-        val side = width > height && width - button.width >= 344.dp.roundToPx()
-        val list = children[0].measure(if (side) Constraints.fixed(width - button.width, height)
-            else Constraints.fixed(width, (height - button.height).coerceAtLeast(0)))
-        layout(width, height) {
+        }.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val clearance = button.height.toDp()
+        val list = subcompose("list") {
+            Box(Modifier.fillMaxSize()) { content(clearance) }
+        }.single().measure(constraints)
+        layout(list.width, list.height) {
             list.placeRelative(0, 0)
-            button.placeRelative(width - button.width, height - button.height)
+            button.placeRelative(list.width - button.width, list.height - button.height)
         }
     }
 }

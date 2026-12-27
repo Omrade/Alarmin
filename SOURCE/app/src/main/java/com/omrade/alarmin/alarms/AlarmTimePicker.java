@@ -15,7 +15,10 @@ public final class AlarmTimePicker extends TimePicker {
     private android.view.View face;
     private int portraitHeight, portraitMargin;
 
-    void fitDial(android.view.View dial) {
+    private ClassicMinuteFace minuteFace;
+
+    void fitDial(android.view.View dial, android.widget.TextView minutes) {
+        minuteFace = new ClassicMinuteFace(this, dial, minutes);
         if (dial.getLayoutParams() instanceof MarginLayoutParams lp && lp.height > 0) {
             face = dial;
             portraitHeight = lp.height;
@@ -43,11 +46,29 @@ public final class AlarmTimePicker extends TimePicker {
         super.onMeasure(width, height);
     }
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (minuteFace != null) getViewTreeObserver().addOnPreDrawListener(minuteFace);
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        if (minuteFace != null) getViewTreeObserver().removeOnPreDrawListener(minuteFace);
+        super.onDetachedFromWindow();
+    }
+
+    @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (minuteFace != null) minuteFace.draw(canvas);
+    }
+
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         // The radial face is a descendant. A listener on TimePicker itself misses
         // its DOWN. Let Android choose the target, then protect the very first MOVE.
         int action = event.getActionMasked();
-        boolean handled = super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_DOWN && minuteFace != null && minuteFace.outsideCircle(event)) {
+            return false;
+        }
+        boolean handled = (minuteFace != null && minuteFace.touch(event)) || super.dispatchTouchEvent(event);
         ViewParent parent = getParent();
         if (parent != null) {
             if (action == MotionEvent.ACTION_DOWN && handled && isEnabled()) {

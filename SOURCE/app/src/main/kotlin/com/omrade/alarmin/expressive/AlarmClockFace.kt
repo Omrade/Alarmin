@@ -17,9 +17,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.omrade.alarmin.alarms.MinuteRotation
 import java.text.DateFormatSymbols
 import java.text.NumberFormat
 import kotlin.math.*
@@ -34,6 +36,7 @@ internal fun AlarmClockFace(state: TimePickerState, wide: Boolean, room: Dp) {
     val short = remember(locale) { NumberFormat.getIntegerInstance(locale) }
     val period = remember(locale) { DateFormatSymbols(locale).amPmStrings }
     val full = state.is24hour
+    val fraction = remember { mutableFloatStateOf(0f) }
     val current = if (hours) state.hour else state.minute
     val palette = MaterialTheme.colorScheme
     val dial = palette.surfaceContainerHighest
@@ -90,22 +93,31 @@ internal fun AlarmClockFace(state: TimePickerState, wide: Boolean, room: Dp) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val center = Offset(size.width / 2f, size.height / 2f)
-                            val start = if (hours) state.hour else state.minute
+                            val start = state.hour * 60 + state.minute
+                            val rotation = MinuteRotation(viewConfiguration.touchSlop.toDouble())
                             fun mark(pos: Offset): Boolean {
                                 val v = pos - center
                                 val radius = v.getDistance() / size.width
-                                if (radius < .105f) return false
+                                if (radius < .105f) {
+                                    rotation.reset()
+                                    fraction.floatValue = 0f
+                                    return false
+                                }
+                                if (!hours) {
+                                    val time = rotation.sample(state.hour * 60 + state.minute, v.x.toDouble(), v.y.toDouble())
+                                    state.hour = time / 60
+                                    state.minute = time % 60
+                                    fraction.floatValue = rotation.fraction()
+                                    return true
+                                }
                                 val angle = atan2(v.x.toDouble(), -v.y.toDouble())
                                 val step = ((angle * steps / (2 * PI)).roundToInt() + steps) % steps
-                                if (!hours) state.minute = step
-                                else {
-                                    val high = if (full) radius < .326f else state.hour >= 12
-                                    state.hour = when {
-                                        !full -> step + (if (high) 12 else 0)
-                                        step == 0 -> if (high) 0 else 12
-                                        high -> step + 12
-                                        else -> step
-                                    }
+                                val high = if (full) radius < .326f else state.hour >= 12
+                                state.hour = when {
+                                    !full -> step + (if (high) 12 else 0)
+                                    step == 0 -> if (high) 0 else 12
+                                    high -> step + 12
+                                    else -> step
                                 }
                                 return true
                             }
@@ -116,12 +128,16 @@ internal fun AlarmClockFace(state: TimePickerState, wide: Boolean, room: Dp) {
                                 val event = awaitPointerEvent()
                                 val pointer = event.changes.firstOrNull { it.id == down.id }
                                 if (pointer == null || pointer.isConsumed || event.changes.size > 1) {
-                                    if (hours) state.hour = start else state.minute = start
+                                    state.hour = start / 60
+                                    state.minute = start % 60
+                                    fraction.floatValue = 0f
                                     break
                                 }
+                                if (!hours) for (sample in pointer.historical) mark(sample.position)
                                 valid = mark(pointer.position) || valid
                                 pointer.consume()
                                 if (!pointer.pressed) {
+                                    fraction.floatValue = 0f
                                     if (valid && hours) hours = false
                                     break
                                 }
@@ -131,14 +147,20 @@ internal fun AlarmClockFace(state: TimePickerState, wide: Boolean, room: Dp) {
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(Modifier.matchParentSize()) {
-                    val angle = current * 2 * PI / steps
+                    val offset = if (hours) 0f else fraction.floatValue
+                    val angle = (current + offset) * 2 * PI / steps
+                    if (!hours) {
+                        val h = (state.hour * 60 + state.minute + offset) * PI / 360
+                        val tip = center + Offset(sin(h).toFloat(), -cos(h).toFloat()) * (size.width * .224f)
+                        drawLine(palette.secondary, center, tip, 4.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                    }
                     val length = size.width * if (inner) .245f else .404f
                     val end = center + Offset(sin(angle).toFloat(), -cos(angle).toFloat()) * length
                     drawLine(hand, center, end, 2.dp.toPx())
                     drawCircle(hand, 4.dp.toPx(), center)
                     drawCircle(hand, size.width * .069f, end)
-                    if (!hours && current % 5 != 0) drawCircle(palette.onPrimary, 3.dp.toPx(), end)
                 }
+                val scale = (diameter.value / 285f).coerceIn(.73f, 1.05f)
                 repeat(if (hours && full) 24 else 12) { index ->
                     val inside = index >= 12
                     val tick = index % 12
@@ -163,11 +185,22 @@ internal fun AlarmClockFace(state: TimePickerState, wide: Boolean, room: Dp) {
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        val scale = (diameter.value / 285f).coerceIn(.73f, 1.05f)
-                        Text(label, maxLines = 1, softWrap = false, fontSize = ((if (inside) 14 else 17) * scale).sp,
-                            lineHeight = (19 * scale).sp,
-                            color = if (selected) palette.onPrimary else if (inside) palette.onSurfaceVariant else palette.onSurface)
+                        // Retain every accessibility target while the moving value covers a printed tick.
+                        if (hours || abs((value - current + 90) % 60 - 30) >= 3) {
+                            Text(label, maxLines = 1, softWrap = false, fontSize = ((if (inside) 14 else 17) * scale).sp,
+                                lineHeight = (19 * scale).sp,
+                                color = if (selected) palette.onPrimary else if (inside) palette.onSurfaceVariant else palette.onSurface)
+                        }
                     }
+                }
+                if (!hours) {
+                    Text(digits.format(current),
+                        Modifier.absoluteOffset {
+                            val angle = (current + fraction.floatValue) * PI / 30
+                            val radius = diameter.toPx() * .404f
+                            IntOffset((sin(angle)*radius).roundToInt(), (-cos(angle)*radius).roundToInt())
+                        }.clearAndSetSemantics { },
+                        fontSize = (17 * scale).sp, lineHeight = (19 * scale).sp, color = palette.onPrimary)
                 }
             }
         }

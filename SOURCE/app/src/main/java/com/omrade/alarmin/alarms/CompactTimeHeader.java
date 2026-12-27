@@ -60,7 +60,7 @@ final class CompactTimeHeader {
                 || !(find(header, "time_layout") instanceof LinearLayout))) return;
         int target = UiSettings.dp(picker.getContext(), 48);
         int height = UiSettings.dp(picker.getContext(), 56);
-        if (picker instanceof AlarmTimePicker alarm) alarm.fitDial(face);
+        if (picker instanceof AlarmTimePicker alarm) alarm.fitDial(face, minutes);
         owner.removeView(header);
         if (side) {
             owner.setGravity(Gravity.CENTER_HORIZONTAL);

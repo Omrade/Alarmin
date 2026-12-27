@@ -29,7 +29,6 @@ final class ClassicTimeInput extends LinearLayout {
     ClassicTimeInput(Context context, LinearLayout graphic, boolean full) {
         super(context);
         this.graphic = graphic;
-        setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER);
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
         setVisibility(GONE);
@@ -40,8 +39,16 @@ final class ClassicTimeInput extends LinearLayout {
         minute = field(R.id.manual_minute, R.string.minutes, EditorInfo.IME_ACTION_DONE);
         var open = icon(R.drawable.ex_symbol_keyboard, R.string.alarm_type_time);
         boolean dial = graphic instanceof AnalogAlarmPicker;
-        if (graphic instanceof AnalogAlarmPicker analog) analog.addKeyboardButton(open);
-        else ((AlarmTimeWheels)graphic).addKeyboardButton(open);
+        LinearLayout fields = this, controls = this;
+        if (graphic instanceof AnalogAlarmPicker analog) {
+            analog.addKeyboardButton(open);
+        } else {
+            ((AlarmTimeWheels)graphic).addKeyboardButton(open);
+            // Keep the numeric fields on the same axis when switching to and from wheels.
+            setOrientation(VERTICAL);
+            fields = centeredRow(context);
+            controls = centeredRow(context);
+        }
         open.setOnClickListener(v -> showInput(true));
         var back = icon(dial ? R.drawable.ex_symbol_alarm : R.drawable.ex_symbol_wheels,
                 dial ? R.string.time_picker_dial : R.string.time_picker_wheel);
@@ -51,13 +58,13 @@ final class ClassicTimeInput extends LinearLayout {
             setVisibility(GONE);
             graphic.setVisibility(VISIBLE);
         });
-        addView(back);
-        addView(hour);
+        controls.addView(back);
+        fields.addView(hour);
         TextView colon = new TextView(context);
         colon.setText(R.string.analog_colon);
         colon.setTextSize(26);
-        addView(colon);
-        addView(minute);
+        fields.addView(colon);
+        fields.addView(minute);
         if (full) period = null;
         else {
             period = new ToggleButton(context);
@@ -68,8 +75,16 @@ final class ClassicTimeInput extends LinearLayout {
             period.setChecked(false);
             period.setMinWidth(dp(48));
             period.setMinimumWidth(dp(48));
-            addView(period, new LayoutParams(LayoutParams.WRAP_CONTENT, dp(52)));
+            controls.addView(period, new LayoutParams(LayoutParams.WRAP_CONTENT, dp(52)));
         }
+    }
+
+    private LinearLayout centeredRow(Context context) {
+        var row = new LinearLayout(context);
+        row.setGravity(Gravity.CENTER);
+        row.setBaselineAligned(false);
+        addView(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        return row;
     }
 
     private int dp(int value) { return UiSettings.dp(getContext(), value); }

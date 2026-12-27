@@ -40,3 +40,4 @@
 | 2026-12-27 | `e1d267a57f665e39f6e2e9d0a016a3ff0220959e` | Exercise dial transitions, keyboard entry, in-place upgrades and notification artwork on physical phones |
 | 2026-12-28 | `e4230d46124dfb2d11ae8056612fea74e513e178` | Check the original upcoming reminder across observed Android reboots in the QA harness |
 | 2026-12-28 | `0d3c72a0fc8d50694b7f5ca6131685683e88b527` | Document alpha.3 controls, upgrade checks and results on Sony and Lenovo |
+| 2026-12-28 | `a3f135dc3e7e8638496b6906748e884791d35643` | Center Classic time inputs, float Expressive add buttons and carry hours on minute drags |

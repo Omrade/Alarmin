@@ -92,8 +92,9 @@ internal fun TasksScreen(modifier: Modifier, editor: MutableState<EditorRoute?>)
 
     val rows = tasks?.getOrNull().orEmpty()
     val density = interfaceDensity()
-    AddList(modifier, featureLabel("Add task", "Добавить задачу"), { open(ActionKind.ADD, -1) }) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(density.listInset),
+    AddList(modifier, featureLabel("Add task", "Добавить задачу"), { open(ActionKind.ADD, -1) }) { fabClearance ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = density.listInset,
+            end = density.listInset, top = density.listInset, bottom = fabClearance),
             state = if (tasks == null) remember { LazyListState() } else listState,
             verticalArrangement = Arrangement.spacedBy(density.listGap)) {
             if (error || tasks?.isFailure == true) {

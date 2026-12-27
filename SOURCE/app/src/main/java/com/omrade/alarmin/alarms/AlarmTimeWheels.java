@@ -39,7 +39,7 @@ public final class AlarmTimeWheels extends LinearLayout {
     private final Button period;
     private final String[] periods;
     private IntConsumer listener;
-    private int keyboardWidth;
+    private final LinearLayout controls;
 
     public AlarmTimeWheels(Context context) {
         this(context, android.text.format.DateFormat.is24HourFormat(context));
@@ -72,7 +72,7 @@ public final class AlarmTimeWheels extends LinearLayout {
         this.highlight = highlight;
         mechanical = UiSettings.wheelStyle(context) == 1;
         row = dp(mechanical ? 40 : modern ? 58 : 54);
-        setOrientation(HORIZONTAL);
+        setOrientation(modern ? HORIZONTAL : VERTICAL);
         setGravity(Gravity.CENTER);
         setBaselineAligned(false);
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
@@ -80,6 +80,21 @@ public final class AlarmTimeWheels extends LinearLayout {
         periods = DateFormatSymbols.getInstance(locale).getAmPmStrings();
         hours = new Column(context, true, locale);
         minutes = new Column(context, false, locale);
+        // Classic centers the pair as a unit. Neither the keyboard nor a localized
+        // AM/PM label participates in the horizontal measurement of the columns.
+        LinearLayout pair = this;
+        if (modern) {
+            controls = this;
+        } else {
+            pair = new LinearLayout(context);
+            pair.setBaselineAligned(false);
+            pair.setGravity(Gravity.CENTER);
+            addView(pair, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            controls = new LinearLayout(context);
+            controls.setGravity(Gravity.CENTER);
+            controls.setBaselineAligned(false);
+            addView(controls, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        }
         if (mechanical) {
             LinearLayout frame = new LinearLayout(context);
             int inset = dp(modern ? 5 : 3);
@@ -92,17 +107,18 @@ public final class AlarmTimeWheels extends LinearLayout {
             LayoutParams right = new LayoutParams(0, height, 1);
             right.leftMargin = dp(modern ? 5 : 4);
             frame.addView(minutes, right);
-            addView(frame, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+            pair.addView(frame, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         } else {
-            addView(hours, new LayoutParams(0, 3 * row, 1));
+            pair.addView(hours, new LayoutParams(0, 3 * row, 1));
             TextView colon = new TextView(context);
+            colon.setId(R.id.alarm_wheel_colon);
             colon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             colon.setText(":");
             colon.setGravity(Gravity.CENTER);
             colon.setTextSize(modern ? 32 : 28);
             colon.setTextColor(secondary);
-            addView(colon, new LayoutParams(dp(24), row));
-            addView(minutes, new LayoutParams(0, 3 * row, 1));
+            pair.addView(colon, new LayoutParams(dp(24), row));
+            pair.addView(minutes, new LayoutParams(0, 3 * row, 1));
         }
         if (full) {
             period = null;
@@ -122,7 +138,7 @@ public final class AlarmTimeWheels extends LinearLayout {
             period.setOnClickListener(v -> hours.select((hours.value + 12) % 24));
             LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
             params.leftMargin = dp(8);
-            addView(period, params);
+            controls.addView(period, params);
             updatePeriod();
         }
     }
@@ -130,13 +146,12 @@ public final class AlarmTimeWheels extends LinearLayout {
     private int dp(int size) { return UiSettings.dp(getContext(), size); }
 
     void addKeyboardButton(View button) {
-        keyboardWidth = button.getLayoutParams().width;
-        addView(button, 0);
+        button.setId(R.id.alarm_wheel_keyboard);
+        controls.addView(button, 0);
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        int wanted = dp((mechanical ? 292 : 244) + (full ? 0 : 66));
-        wanted += keyboardWidth;
+        int wanted = dp((mechanical ? 292 : 244) + (modern && !full ? 66 : 0));
         super.onMeasure(MeasureSpec.makeMeasureSpec(resolveSize(wanted, widthSpec),
                 MeasureSpec.EXACTLY), heightSpec);
     }

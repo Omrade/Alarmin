@@ -302,7 +302,7 @@ internal fun AlarmsScreen(
         .minWithOrNull(compareBy<AlarmRow> { it.next }.thenBy { it.id }) else null
     val density = interfaceDensity()
     val add = { route = EditorRoute(CustomInfo.ActionKind.ADD, 0) }
-    AddList(modifier, tr("Add alarm", "Добавить будильник"), add) {
+    AddList(modifier, tr("Add alarm", "Добавить будильник"), add) { fabClearance ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // Reserve space for both full-size controls, then adapt only the text layout.
             val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -313,7 +313,7 @@ internal fun AlarmsScreen(
                 modifier = Modifier.fillMaxSize(),
                 state = if (loadedRows == null) remember { LazyListState() } else listState,
                 contentPadding = PaddingValues(start = density.listInset, end = density.listInset,
-                    top = density.listTop, bottom = density.listInset),
+                    top = density.listTop, bottom = fabClearance),
                 verticalArrangement = Arrangement.spacedBy(density.listGap),
             ) {
                 if (showNearest && loadedRows != null) item(key = "next") {
@@ -346,7 +346,7 @@ internal fun AlarmsScreen(
                     onStopOrDispose { messageJob?.cancel() }
                 }
                 SnackbarHost(messages, Modifier.align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+                    .padding(start = 16.dp, end = 16.dp, bottom = fabClearance))
             }
         }
     }
