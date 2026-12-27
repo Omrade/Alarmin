@@ -15,6 +15,7 @@ import android.widget.RemoteViews;
 import com.omrade.alarmin.Log;
 import com.omrade.alarmin.MainActivity;
 import com.omrade.alarmin.Misc;
+import com.omrade.alarmin.PlatformAlarm;
 import com.omrade.alarmin.R;
 import com.omrade.alarmin.database.DatabaseProvider;
 import com.omrade.alarmin.tables.Tables;
@@ -72,16 +73,13 @@ public class AlarmWidgetProvider extends AppWidgetProvider implements Tables.Ala
 		String dateText = null;
 		long alertMillis = 0;
 
-		Cursor cursor =
-				resolver.query(DatabaseProvider.CONTENT_URI_ALARMS, new String[] {
-						Columns.STATE_ID, Columns.TIME_MINUTES, Columns.NEXT_MILLIS },
-						Constraints.WHERE_ACTIVE_ALARMS, null,
-						Constraints.ORDER_ACTIVE_ALARMS);
-		if (cursor != null) {
-			if (cursor.moveToFirst()) {
-				int stateId = cursor.getInt(0);
-				int timeMinutes = cursor.getInt(1);
-				alertMillis = cursor.getLong(2);
+		try (Cursor cursor = resolver.query(DatabaseProvider.CONTENT_URI_ALARMS, new String[] {
+				Columns.ID, Columns.NEXT_MILLIS, Columns.STATE_ID, Columns.TIME_MINUTES },
+				"_id>0 AND state_id IN (1,2) AND next_millis>0", null, "next_millis,_id")) {
+			if (cursor != null && PlatformAlarm.findNext(cursor)) {
+				int stateId = cursor.getInt(2);
+				int timeMinutes = cursor.getInt(3);
+				alertMillis = cursor.getLong(1);
 				Constraints.StateParam stateParam = Constraints.StateParam.getParam(stateId);
 				color = stateParam.color;
 				timeText =
@@ -93,7 +91,6 @@ public class AlarmWidgetProvider extends AppWidgetProvider implements Tables.Ala
 				dateText = Misc.getFriendlyDateText(context, alertMillis);
 				drawableResId = stateParam.drawableId;
 			}
-			cursor.close();
 		}
 
 		if (timeText == null)

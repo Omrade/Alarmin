@@ -33,6 +33,8 @@ public class AlarmReceiver extends CustomReceiver implements Tables.Alarms {
                     for (long id : PlatformAlarm.coincidentAlarmIds(context, TABLE_CONTENT_URI, intent, primary)) {
                         dispatch(context, intent, id);
                     }
+                    // Delivery claims change the nearest card before the service writes the row.
+                    context.getContentResolver().notifyChange(TABLE_CONTENT_URI, null, false);
                 } finally {
                     updateAll(context, action);
                 }

@@ -272,7 +272,7 @@ public class AlarmCursorAdapter extends ResourceCursorAdapter implements OnClick
         }
 
         AlarmInfo info = AlarmInfo.createById(context, getItemId(position));
-        if (info == null)
+        if (info == null || info.getLockFlag())
             return;
         v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         info.toggleState();

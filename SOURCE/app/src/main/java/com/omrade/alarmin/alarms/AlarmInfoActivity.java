@@ -37,6 +37,8 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
     private long alarmId;
     private static final int RHYTHM = 0x324;
     private int strength, ramp;
+    private String originalPattern;
+    private int originalStrength, originalRamp;
     private boolean lockFlag;
     private TimePicker timePicker;
     private long startDateMillisUTC;
@@ -259,6 +261,9 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
             alarmId = savedInstanceState.getLong(Columns.ID);
             strength = savedInstanceState.getInt("strength");
             ramp = savedInstanceState.getInt("ramp");
+            originalPattern = savedInstanceState.getString("originalPattern", "");
+            originalStrength = savedInstanceState.getInt("originalStrength");
+            originalRamp = savedInstanceState.getInt("originalRamp");
             lockFlag = savedInstanceState.getBoolean(Columns.LOCK_FLAG);
             startDateMillisUTC = savedInstanceState.getLong(Columns.STARTDATE_MILLIS_UTC);
             repeatController.readFromBundle(savedInstanceState);
@@ -308,6 +313,9 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
             vibrateFlagCheckBox.setChecked(info.getVibrateFlag());
             setExact(vibrateDelaySeekBar, info.getVibrateDelaySeconds());
             vibratePatternEdit.setText(info.getVibratePatternText());
+            originalPattern = vibratePatternEdit.getText().toString();
+            originalStrength = strength;
+            originalRamp = ramp;
             {
                 vibratePatternEdit.setHint(Constraints.VIBRATE_PATTERN_TEXT_DEFAULT);
             }
@@ -407,6 +415,9 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         outState.putLong(Columns.ID, alarmId);
         outState.putInt("strength", strength);
         outState.putInt("ramp", ramp);
+        outState.putString("originalPattern", originalPattern);
+        outState.putInt("originalStrength", originalStrength);
+        outState.putInt("originalRamp", originalRamp);
         outState.putBoolean(Columns.LOCK_FLAG, lockFlag);
         outState.putLong(Columns.STARTDATE_MILLIS_UTC, startDateMillisUTC);
         repeatController.writeToBundle(outState);
@@ -431,7 +442,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {
             case ACTION_PREVIEW: {
-                AlarmAlertService.startAlertExternal(this, createInfoForTest());
+                if (validRhythm()) AlarmAlertService.startAlertExternal(this, createInfoForTest());
                 return true;
             }
             case ACTION_SAVE_AS_TEMPLATE: {
@@ -611,6 +622,7 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         if (which == DialogInterface.BUTTON_POSITIVE) {
             switch (fragment.action) {
                 case ACTION_SAVE_AS_TEMPLATE: {
+                    if (!validRhythm()) return true;
                     AlarmInfo info = createInfo();
                     info.setTemplating(true);
                     info.saveEditor(this, ActionKind.TEMPLATE, strength, ramp);
@@ -710,9 +722,26 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
         return alarmInfo;
     }
 
+    private boolean validRhythm() {
+        String text = vibratePatternEdit.getText().toString();
+        // Leave unchanged legacy patterns playable when editing unrelated options.
+        if (text.equals(originalPattern) && strength == originalStrength && ramp == originalRamp) return true;
+        int problem;
+        if (AlarmVibrationPattern.validate(text) == null) problem = R.string.invalid_rhythm;
+        else if (ramp > 0 && !AlarmVibrationPattern.canRamp(text, ramp)) problem = R.string.invalid_ramp;
+        else return true;
+        if (vibratePatternEdit.isShown()) {
+            vibratePatternEdit.requestFocus();
+            vibratePatternEdit.setError(getText(problem));
+        } else {
+            Toast.makeText(this, problem, Toast.LENGTH_LONG).show();
+        }
+        return false;
+    }
+
     @Override
     protected boolean save() {
-        return createInfo().saveEditor(this, actionKind, strength, ramp);
+        return validRhythm() && createInfo().saveEditor(this, actionKind, strength, ramp);
     }
 
     public int getSoundSourceId() {

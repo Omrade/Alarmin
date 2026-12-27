@@ -483,7 +483,7 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 	}
 
 	public boolean deleteFromUI(Context context) {
-		return deleteEx(context, true, CONTENT_URI);
+		return !lockFlag && deleteEx(context, true, CONTENT_URI);
 	}
 
 	private void includeChangeField(ColumnEnum column) {
@@ -524,6 +524,17 @@ public class AlarmInfo extends CustomInfo implements Tables.Alarms {
 
 	public boolean isActive() {
 		return (stateId != Constraints.STATE_OFF);
+	}
+
+	/** Recheck the selected occurrence before changing the schedule from either list. */
+	public boolean canReschedule(long expectedTime, boolean shift) {
+		return !lockFlag && isActive() && nextMillis == expectedTime
+				&& (!shift || isSnoozeValid()) && PlatformAlarm.isPending(getId(), nextMillis);
+	}
+
+	public void rescheduleFromCard(boolean shift) {
+		if (shift) setForcedNextMillis(nextMillis + snoozeMinutes * DateUtils.MINUTE_IN_MILLIS);
+		setStateId(Constraints.STATE_ON);
 	}
 
 	public void toggleState() {

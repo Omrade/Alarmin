@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.omrade.alarmin.AlarmVibrationPattern
 import com.omrade.alarmin.CustomInfo
+import com.omrade.alarmin.PlatformAlarm
 import com.omrade.alarmin.alarms.AlarmAlertService
 import com.omrade.alarmin.alarms.AlarmInfo
 import com.omrade.alarmin.database.DatabaseProvider.CONTENT_URI_ALARMS as alarmUri
@@ -100,7 +101,6 @@ import java.util.Calendar
 import java.util.Date
 import kotlin.math.roundToInt
 
-private const val SLOT = 60_000L
 private const val SINGLE_FILE = 1
 private const val DIRECTORY = 50
 
@@ -268,9 +268,9 @@ internal fun AlarmsScreen(
     val loadedRows by produceState<List<AlarmRow>?>(null, context, revision.intValue) {
         value = withContext(Dispatchers.IO) { alarmRows(context.applicationContext) }
     }
-    fun change(row: AlarmRow, operation: (AlarmInfo) -> Unit) {
+    fun change(row: AlarmRow, enabled: (AlarmInfo) -> Boolean, operation: (AlarmInfo) -> Unit) {
         val alarm = AlarmInfo.createFor(context, CustomInfo.ActionKind.EDIT, row.id)
-        if (alarm == null) {
+        if (alarm == null || !enabled(alarm)) {
             revision.intValue++
             return
         }
@@ -278,6 +278,9 @@ internal fun AlarmsScreen(
             error = tr("Could not save this alarm.", "Не удалось сохранить будильник.")
         }
         revision.intValue++
+    }
+    fun reschedule(row: AlarmRow, shift: Boolean) {
+        change(row, { it.canReschedule(row.next, shift) }) { it.rescheduleFromCard(shift) }
     }
     fun toggleLock(row: AlarmRow) {
         // Locking is a card action only. It must not re-arm a skipped occurrence.
@@ -290,6 +293,9 @@ internal fun AlarmsScreen(
     }
     val rows = loadedRows.orEmpty()
     val showNearest = UiSettings.nearest(context)
+    val nearest = if (showNearest) rows.asSequence()
+        .filter { it.state in 1..2 && PlatformAlarm.isPending(it.id, it.next) }
+        .minWithOrNull(compareBy<AlarmRow> { it.next }.thenBy { it.id }) else null
     val density = interfaceDensity()
     val standard = density == InterfaceDensity.STANDARD
     val add = { route = EditorRoute(CustomInfo.ActionKind.ADD, 0) }
@@ -307,7 +313,6 @@ internal fun AlarmsScreen(
             verticalArrangement = Arrangement.spacedBy(density.listGap),
         ) {
             if (showNearest && loadedRows != null) item(key = "next") {
-                val nearest = rows.firstOrNull { it.state > 0 && it.next > 0 }
                 NextAlarm(nearest, density, besideTime) {
                     if (nearest == null) add()
                     else route = EditorRoute(CustomInfo.ActionKind.EDIT, nearest.id)
@@ -348,18 +353,16 @@ internal fun AlarmsScreen(
             }
             items(rows, key = AlarmRow::id) { row ->
                 AlarmCard(row, clock, density, besideTime, wide, onOpen = { route = EditorRoute(CustomInfo.ActionKind.EDIT, row.id) },
-                    onToggle = { change(row) { it.toggleState() } },
+                    onToggle = { change(row, { !it.lockFlag && it.stateId == row.state }) { it.toggleState() } },
                     onCopy = { route = EditorRoute(CustomInfo.ActionKind.CLONE, row.id) },
                     onLock = { toggleLock(row) },
-                    onRestart = { change(row) { it.setStateId(1) } },
-                    onSkip = { change(row) {
-                        if (System.currentTimeMillis() < it.nextMillis) it.setCurrentMillisForNext(it.nextMillis + 2 * SLOT)
-                        it.setStateId(1)
-                    } },
-                    onShift = { change(row) {
-                        it.setForcedNextMillis(it.nextMillis + it.snoozeMinutes * SLOT)
-                        it.setStateId(1)
-                    } },
+                    onRestart = { reschedule(row, shift = false) },
+                    onSkip = {
+                        if (!PlatformAlarm.skipSelected(context, row.id, row.next))
+                            error = tr("Could not skip this occurrence.", "Не удалось пропустить срабатывание.")
+                        revision.intValue++
+                    },
+                    onShift = { reschedule(row, shift = true) },
                     onDelete = { delete = row })
             }
         }
@@ -440,7 +443,7 @@ private fun AlarmCard(row: AlarmRow, clock: LongState?, density: InterfaceDensit
             else MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)) {
         val actions: @Composable () -> Unit = {
-            Switch(checked = active, onCheckedChange = { onToggle() },
+            Switch(checked = active, onCheckedChange = { onToggle() }, enabled = !row.locked,
                 modifier = Modifier.semantics { contentDescription = tr("Activate", "Активировать") + " " + label })
             Box {
                 IconButton(onClick = { expanded = true }) {
@@ -450,11 +453,12 @@ private fun AlarmCard(row: AlarmRow, clock: LongState?, density: InterfaceDensit
                     fun close(action: () -> Unit): () -> Unit = { expanded = false; action() }
                     DropdownMenuItem(text = { Text(tr("Edit", "Изменить")) }, onClick = close(onOpen))
                     DropdownMenuItem(text = { Text(tr("Duplicate", "Копировать")) }, onClick = close(onCopy))
-                    if (active && row.repeat > 25) DropdownMenuItem(
+                    val pending = active && !row.locked && PlatformAlarm.isPending(row.id, row.next)
+                    if (pending) DropdownMenuItem(
                         text = { Text(tr("Skip next occurrence", "Пропустить следующий")) }, onClick = close(onSkip))
-                    if (active && row.snoozeMinutes > 0) DropdownMenuItem(text = { Text(tr("Shift next occurrence", "Сдвинуть следующий")) },
+                    if (pending && row.snoozeMinutes > 0) DropdownMenuItem(text = { Text(tr("Shift next occurrence", "Сдвинуть следующий")) },
                         onClick = close(onShift))
-                    if (row.state != 1) DropdownMenuItem(text = { Text(tr("Restart schedule", "Возобновить график")) },
+                    if (pending) DropdownMenuItem(text = { Text(tr("Restart schedule", "Возобновить график")) },
                         onClick = close(onRestart))
                     DropdownMenuItem(text = { Text(if (row.locked) tr("Unlock", "Снять защиту") else tr("Lock", "Защитить")) },
                         onClick = close(onLock))

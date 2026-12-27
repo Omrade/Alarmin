@@ -82,14 +82,15 @@ public final class PlatformAlarm {
 
     private PlatformAlarm() {}
 
+    /** Call with an active row. A claimed occurrence stays in SQLite until the service completes it. */
+    public static boolean isPending(long id, long time) {
+        return id > 0 && time > 0 && !Long.valueOf(time).equals(activeDeliveries.get(id))
+                && !Long.valueOf(time).equals(rejectedDeliveries.get(id)) && !DirectBoot.ownsOriginal(id, time);
+    }
+
     public static boolean findNext(Cursor cursor) {
         while (cursor.moveToNext()) {
-            long id = cursor.getLong(0);
-            Long time = cursor.getLong(1);
-            if (time > 0 && !time.equals(activeDeliveries.get(id)) && !time.equals(rejectedDeliveries.get(id))
-                    && !DirectBoot.ownsOriginal(id, time)) {
-                return true;
-            }
+            if (isPending(cursor.getLong(0), cursor.getLong(1))) return true;
         }
         return false;
     }
@@ -497,8 +498,25 @@ public final class PlatformAlarm {
         manager.notify(UPCOMING_NOTIFICATION, card.build());
     }
 
-    /** Compare and update just the row represented by the displayed notification. */
-    private static boolean skipUpcoming(Context context, Cursor cursor) {
+    /** Card actions select a specific occurrence, which need not be the earliest one. */
+    public static boolean skipSelected(Context context, long id, long due) {
+        synchronized (AlarmReceiver.class) {
+            if (!isPending(id, due)) return false;
+            try (Cursor cursor = context.getContentResolver().query(DatabaseProvider.CONTENT_URI_ALARMS,
+                    UPCOMING_COLUMNS, "_id=? AND next_millis=? AND lock_flag=0",
+                    new String[]{Long.toString(id), Long.toString(due)}, null)) {
+                if (cursor == null || !cursor.moveToFirst() || !skipUpcoming(context, cursor, true)) return false;
+            } catch (RuntimeException error) {
+                Log.w(LOG, "Could not skip the selected occurrence", error);
+                return false;
+            }
+            AlarmReceiver.updateAll(context, "skipSelected");
+            return true;
+        }
+    }
+
+    /** Compare and update just the occurrence selected on a card or notification. */
+    private static boolean skipUpcoming(Context context, Cursor cursor, boolean fromCard) {
         long due = cursor.getLong(1);
         int state = cursor.getInt(2);
         int repeat = cursor.getInt(3);
@@ -532,6 +550,7 @@ public final class PlatformAlarm {
             predicate.append(UPCOMING_COLUMNS[i]).append(" IS ?");
             expected[i] = cursor.getString(i);
         }
+        if (fromCard) predicate.append(" AND lock_flag=0");
         // claimDelivery accepts up to 500 ms early. Leave that interval to it.
         if (due <= System.currentTimeMillis() + 500) return false;
         return context.getContentResolver().update(DatabaseProvider.CONTENT_URI_ALARMS, change,
@@ -568,7 +587,7 @@ public final class PlatformAlarm {
                                 manager.cancel(UPCOMING_NOTIFICATION);
                                 return;
                             }
-                            if (!skipUpcoming(context, cursor)) {
+                            if (!skipUpcoming(context, cursor, false)) {
                                 refreshUpcoming(context);
                                 return;
                             }

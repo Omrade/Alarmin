@@ -25,6 +25,7 @@ import com.omrade.alarmin.Log;
 import com.omrade.alarmin.UiSettings;
 import com.omrade.alarmin.Misc;
 import com.omrade.alarmin.PageFragment;
+import com.omrade.alarmin.PlatformAlarm;
 import com.omrade.alarmin.R;
 import com.omrade.alarmin.tables.Tables;
 import com.gmail.sikambr.alib.CustomDialogFragment;
@@ -37,6 +38,7 @@ public class AlarmListFragment extends ListFragment implements PageFragment,
 	
 	private AlarmCursorAdapter mAdapter;
     private Button nearest;
+    private long menuTime;
     private final Runnable tick = new Runnable() {
         public void run() {
             if (!isResumed()) return;
@@ -68,8 +70,11 @@ public class AlarmListFragment extends ListFragment implements PageFragment,
             cursor.moveToPosition(-1);
             while (cursor.moveToNext()) {
                 long t = cursor.getLong(ColumnEnum.NEXT_MILLIS.columnIndex);
-                if (t <= 0 || t >= time || !Constraints.StateParam.getParam(cursor.getInt(ColumnEnum.STATE_ID.columnIndex)).isActive()) continue;
-                id = cursor.getLong(ColumnEnum.ID.columnIndex);
+                long candidate = cursor.getLong(ColumnEnum.ID.columnIndex);
+                if (t > time || (t == time && candidate >= id)
+                        || !Constraints.StateParam.getParam(cursor.getInt(ColumnEnum.STATE_ID.columnIndex)).isActive()
+                        || !PlatformAlarm.isPending(candidate, t)) continue;
+                id = candidate;
                 time = t;
                 title = cursor.getString(ColumnEnum.NAME.columnIndex);
             }
@@ -146,11 +151,12 @@ public class AlarmListFragment extends ListFragment implements PageFragment,
 			if (info != null) {
 				menu.setHeaderTitle(info.getDisplayName(context));
 				getActivity().getMenuInflater().inflate(R.menu.alarm_list_context, menu);
-				// 
-				menu.findItem(R.id.restart).setEnabled(info.isActive());
-				menu.findItem(R.id.skip_next).setEnabled(info.isActive());
+				menuTime = info.getNextMillis();
+				boolean pending = info.canReschedule(menuTime, false);
+				menu.findItem(R.id.restart).setEnabled(pending);
+				menu.findItem(R.id.skip_next).setEnabled(pending);
 				{  // Shift
-					boolean valid = info.isActive() && info.isSnoozeValid();
+					boolean valid = pending && info.isSnoozeValid();
 					MenuItem item = menu.findItem(R.id.shift);
 					item.setEnabled(valid);
 					if (valid) {
@@ -181,20 +187,17 @@ public class AlarmListFragment extends ListFragment implements PageFragment,
 		Context context = getActivity();
 
 		switch (item.getItemId()) {
-		case R.id.restart:
 		case R.id.skip_next:
+			if (!PlatformAlarm.skipSelected(context, recId, menuTime))
+				android.widget.Toast.makeText(context, R.string.error, android.widget.Toast.LENGTH_SHORT).show();
+			return true;
+		case R.id.restart:
 		case R.id.shift: {
 			AlarmInfo info = AlarmInfo.createById(getActivity(), recId);
-			if (info == null)
+			boolean shift = item.getItemId() == R.id.shift;
+			if (info == null || !info.canReschedule(menuTime, shift))
 				return true;
-			if (item.getItemId() == R.id.skip_next) {
-				long currentMillis = System.currentTimeMillis();
-				if (currentMillis < info.getNextMillis())
-					info.setCurrentMillisForNext(info.getNextMillis() + 2 * DateUtils.MINUTE_IN_MILLIS);
-			} else if (item.getItemId() == R.id.shift) {
-				info.setForcedNextMillis(info.getNextMillis() + info.getSnoozeMinutes() * DateUtils.MINUTE_IN_MILLIS);
-			}
-			info.setStateId(Constraints.STATE_ON);
+			info.rescheduleFromCard(shift);
 			info.saveFromUI(getActivity());
 			return true;
 		}

@@ -3,6 +3,8 @@
     <string name="no_next">Нет активных будильников · Добавить</string>
     <string name="remaining">через %1$d ч %2$02d мин</string>
     <string name="rhythm_editor">Ритм и сила вибрации</string>
+    <string name="invalid_rhythm">Укажите миллисекунды без знака через пробел или запятую. Нужен хотя бы один импульс. Предел — 512 чисел и один час.</string>
+    <string name="invalid_ramp">Для этого ритма сократите нарастание вибрации или установите 0.</string>
     <string name="audio_file">Аудиофайл</string>
     <string name="system_sound">Системный звук</string>
     <string name="credits">Оригинальное приложение Alarmius — Андрей (Sikambr)\nAlarmin · Classic + Material 3 Expressive\nModified by Omåde</string>
