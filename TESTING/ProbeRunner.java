@@ -49,6 +49,8 @@ public final class ProbeRunner extends Instrumentation {
         check(matches.get(0).activityInfo.name.equals(APP + (expected ? ".ExpressiveLauncher" : ".ClassicLauncher")), "launcher name");
         var launchers = app.getSystemService(android.content.pm.LauncherApps.class)
             .getActivityList(APP,android.os.Process.myUserHandle());
+        int primary = app.getResources().getIdentifier("ex_launcher","mipmap",APP);
+        check(primary!=0 && app.getApplicationInfo().icon==primary, "Expressive package icon");
         int icon = app.getResources().getIdentifier(expected ? "ex_launcher" : "classic_launcher","mipmap",APP);
         check(launchers.size()==1 && icon!=0 && matches.get(0).activityInfo.getIconResource()==icon
             && launchers.get(0).getComponentName().getClassName().equals(matches.get(0).activityInfo.name)
@@ -578,6 +580,23 @@ public final class ProbeRunner extends Instrumentation {
             case "simpleClassic": case "simpleModern":
                 result.putString("details", SimpleProbe.run(this, app, test.equals("simpleModern"))); break;
             case "counts": result.putString("details", UpgradeProbe.counts(app)); break;
+            case "classic4": result.putString("details", ClassicTasksProbe.run(this, app)); break;
+            case "widgets4": case "widgetsBoot": case "widgetsAfter": case "widgetsClean":
+                result.putString("details", WidgetProbe.run(this, app, test)); break;
+            case "systemIcon": launcher(prefs().getBoolean("expressive", false)); Shots.settingsIcon(app); break;
+            case "nav4": case "navQuick4": case "navClean4": case "navResume4":
+            case "order4": case "orderResume4": case "orderBoot4": case "orderAfterBoot4":
+                result.putString("details", NavigationProbe.run(this, app, test)); break;
+            case "faces4": result.putString("details", FaceThemeProbe.run(this, app)); break;
+            case "chrono4": result.putString("details", ChronoProbe.run(this, app)); break;
+            case "tools4": result.putString("details", ModeProbe.clocks(this, app)); break;
+            case "world4": result.putString("details", WorldTimeProbe.run(this, app)); break;
+            case "watch4": case "watch4Resume": case "watch4Clean":
+                result.putString("details", StopwatchProbe.run(this, app, test)); break;
+            case "timer": case "timerPrepare": case "timerVerify": case "timerClean":
+                result.putString("details", TimerProbe.run(this, app, test)); break;
+            case "labels4": result.putString("details", ModeProbe.labels(this, app)); break;
+            case "tasks4": result.putString("details", ExpressiveTasksProbe.run(this, app)); break;
             case "dial": case "dialFire": result.putString("details", DialProbe.run(this, app, test.equals("dialFire"))); break;
             case "comparePublication": result.putString("details", UpgradeProbe.comparePublication(app)); break;
             case "beforeUpgrade": case "afterUpgrade":

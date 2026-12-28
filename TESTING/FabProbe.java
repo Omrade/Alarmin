@@ -40,7 +40,7 @@ public final class FabProbe {
     private static final String[] SECTION = {"alarm", "task", "event"};
     private static final String[] TAB = {"Будильники", "Задачи", "События"};
     private static final String[] ADD = {"Добавить будильник", "Добавить задачу", "Добавить событие"};
-    private static final String[] EDITOR = {"Будильник", "Параметры задачи", "Новое событие"};
+    private static final String[] EDITOR = {"Настройки будильника", "Параметры задачи", "Новое событие"};
     private static final String[] EMPTY = {"Добавьте первый будильник.", "Задач пока нет", "Событий пока нет"};
     private static final String[][] TITLES = {
             {"Подъём", "Завтрак", "Прогулка", "Поездка", "Перерыв", "Тренировка", "Чтение", "Отдых"},
@@ -93,14 +93,14 @@ public final class FabProbe {
             String stamp = "QA-Fab-" + UUID.randomUUID();
             ContentValues row = new ContentValues();
             if (page == 2) {
-                LocalDate date = LocalDate.now().plusDays(2 + 5L * i);
+                LocalDate date = LocalDate.now().plusDays(35 + 5L * i);
                 row.put("title", title);
                 row.put("event_key", stamp);
                 row.put("day", date.getDayOfMonth());
                 row.put("month", date.getMonthValue());
                 row.put("year", date.getYear());
                 row.put("yearly", 0);
-                row.put("reminder", 0);
+                row.put("reminder", i == 0 ? 1 : 0); // Keep the first reminder beyond the maximum lead time.
             } else {
                 row.put("name", title);
                 row.put("insert_datetime", stamp);
@@ -305,11 +305,30 @@ public final class FabProbe {
                         + " fab=" + fab + " scrolls=" + step);
                 return;
             }
+            // The accessibility scroll action can disappear before the final
+            // animated frame. Re-read the same geometry after settling.
+            if (!scroll.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+                    && step > 0) {
+                SystemClock.sleep(650);
+                runner.announceHost(ui);
+                SystemClock.sleep(250);
+                Shots.show("fab-tail-" + SECTION[index] + (landscape ? "-landscape" : "-portrait"));
+                all = await("settled list", a -> control(a, ADD[index]) != null);
+                check(fab.equals(verify(all,index,icon,landscape)), "FAB moved during settle");
+                last = finalCard(all, index);
+                Shots.report("Settled " + SECTION[index] + " last=" + last + " fab=" + fab);
+                check(last.width() >= view.width() - 40 * scale && last.height() >= 46 * scale
+                        && view.contains(last) && last.bottom <= fab.top - 6 * scale,
+                        "Last card not clear of FAB after settle " + SECTION[index] + " last=" + last + " fab=" + fab);
+                return;
+            }
             check(scroll.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD),
                     "Last card not clear of FAB " + SECTION[index] + " last=" + last + " fab=" + fab);
             String before = cards(all, index);
             act(scroll, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
-            SystemClock.sleep(480);
+            SystemClock.sleep(600);
+            runner.announceHost(ui);
+            SystemClock.sleep(200);
             all = await("scroll " + SECTION[index], a -> !cards(a, index).isEmpty()
                     && !cards(a, index).equals(before) && control(a, ADD[index]) != null);
             check(fab.equals(verify(all, index, icon, landscape)), "FAB moved with list");
@@ -385,11 +404,12 @@ public final class FabProbe {
         click(TEMPLATE);
         await("template editor", a -> has(a, "Шаблон задачи") && has(a, "Сохранить") && !has(a, TEMPLATE));
         Shots.show("task-template");
-        click("Отмена");
+        back();
         list(1);
 
         click(TAB[2]);
         list(2);
+        verifyBells();
         Shots.show("events");
         click(MENU);
         await("event menu", a -> has(a, CALENDAR) && has(a, "Показать даты контактов") && has(a, "Об Alarmin"));
@@ -428,6 +448,53 @@ public final class FabProbe {
         Log.i(LOG, "PASS context actions, task template, calendar picker, event filter, reset and Back");
     }
 
+    private void verifyBells() {
+        int status;
+        try {
+            var reminders = Class.forName(APP + ".birthdays.EventReminders", true, app.getClassLoader());
+            status = (int) reminders.getMethod("statusLabel", Context.class).invoke(null, app);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+        String enabled = app.getString(status);
+        String disabled = app.getString(app.getResources().getIdentifier("event_reminder_off", "string", APP));
+        var all = await("bell descriptions", a -> a.stream().anyMatch(n ->
+                String.valueOf(n.getContentDescription()).contains(enabled))
+                && a.stream().anyMatch(n -> String.valueOf(n.getContentDescription()).contains(disabled)));
+        for (var n : all) {
+            String text = String.valueOf(n.getText());
+            check(!text.contains(enabled) && !text.contains(disabled), "Repeated event status text");
+        }
+        Shots.report("PASS compact event reminder states and accessible descriptions");
+    }
+
+    private Rect saveButton(List<AccessibilityNodeInfo> all, Rect add) {
+        check(!has(all, "Отмена"), "Unexpected editor cancel button");
+        var save = new HashSet<Rect>();
+        for (var node : all) {
+            check(!"Сохранить".contentEquals(String.valueOf(node.getText())), "Text save button");
+            if ("Сохранить".contentEquals(String.valueOf(node.getContentDescription()))) save.add(bounds(node));
+        }
+        check(save.size() == 1, "Expected a single accessible save icon");
+        Rect rect = save.iterator().next();
+        check(rect.height() >= 46 * scale && Math.abs(rect.width() - rect.height()) <= 3 * scale
+                && Math.abs(rect.right - add.right) <= 4 * scale && Math.abs(rect.bottom - add.bottom) <= 4 * scale,
+                "Save position " + rect + ", add " + add);
+        for (var node : all) if (node.isEditable() || node.isCheckable()) {
+            // Accessibility reports the entire switch even for a sliver at the edge of a
+            // scroll viewport. Check both the viewport and the visible portion of the node.
+            Rect visible = bounds(node);
+            for (var parent = node.getParent(); ours(parent); parent = parent.getParent()) {
+                if (!parent.isScrollable()) continue;
+                Rect viewport = bounds(parent);
+                check(!Rect.intersects(rect, viewport), "Editor viewport " + viewport + " under Save " + rect);
+                if (!visible.intersect(viewport)) visible.setEmpty();
+            }
+            check(!Rect.intersects(rect, visible), "Editor control " + visible + " hidden by Save "+rect);
+        }
+        return rect;
+    }
+
     private void page(int index, int pass) {
         boolean landscape = pass >= 2;
         boolean icon = pass % 2 == 1;
@@ -444,9 +511,22 @@ public final class FabProbe {
         }
         if (capture) {
             click(ADD[index]);
-            await(EDITOR[index], a -> has(a, EDITOR[index]) && has(a, "Сохранить") && !has(a, ADD[index]));
-            click(index == 0 ? "Назад" : "Отмена");
+            var form = await(EDITOR[index], a -> has(a, EDITOR[index]) && has(a, "Сохранить") && !has(a, ADD[index]));
+            SystemClock.sleep(450);
+            form = await("settled editor", a -> has(a, EDITOR[index]) && has(a, "Сохранить") && !has(a, ADD[index]));
+            String frame = "editor-" + SECTION[index] + (landscape ? "-landscape" : "-portrait");
+            Shots.show(frame);
+            Rect save = saveButton(form, position);
+            if (index == 0) {
+                act(scrollList(form), AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+                SystemClock.sleep(600);
+                var scrolled = await("scrolled editor", a -> has(a, "Сохранить") && !has(a, EDITOR[index]));
+                check(save.equals(saveButton(scrolled, position)), "Save moved with the form");
+                Shots.show(frame + "-scrolled");
+            }
+            back();
             list(index);
+            if (!full) empty();
         }
         Log.i(LOG, "PASS fab " + SECTION[index] + " pass=" + pass + " rect=" + position);
     }

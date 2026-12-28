@@ -45,3 +45,4 @@
 | 2026-12-28 | `54c312fb7f1bf671610b34198c071af1ca94aade` | Document minute gestures and physical acceptance on Sony and Lenovo |
 | 2026-12-28 | `0d960c8c198af8e8e8f7549cd7cae80b5529fbd6` | Build Alarmin alpha.4 with six direct tabs, clock tools and widgets, adaptive dials and task recovery |
 | 2026-12-28 | `7368357aeccebdd4f09cffd64f3c8f901775ed78` | Save section order, visibility and stable selection per shell with drag handles and accessible moves |
+| 2026-12-28 | `d45574b9630112e117132e6382b96e82486a4a01` | Exercise migrations, reminders, navigation gestures, process recovery and live clock widgets on physical phones |

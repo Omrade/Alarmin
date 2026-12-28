@@ -92,7 +92,7 @@ public final class Shots {
     }
 
     public static void icon(Context app, Notification n, String kind) {
-        int small = app.getResources().getIdentifier("status_"+shell(app),"drawable",APP);
+        int small = app.getResources().getIdentifier("status_expressive","drawable",APP);
         if (n == null || small == 0 || n.getSmallIcon() == null || n.icon != small
                 || n.getLargeIcon() != null || n.largeIcon != null
                 || n.extras.get(Notification.EXTRA_LARGE_ICON) != null)
@@ -198,6 +198,53 @@ public final class Shots {
             report("QA notification parents "+ids);
         }
         return null;
+    }
+
+    static void settingsIcon(Context app) {
+        if (!enabled) throw new AssertionError("Isolated profile required");
+        UiAutomation ui = host.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        var config = ui.getServiceInfo();
+        config.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                | AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
+        ui.setServiceInfo(config);
+        var launcher = app.getSystemService(android.content.pm.LauncherApps.class)
+                .getActivityList(APP, android.os.Process.myUserHandle());
+        var icon = launcher.get(0).getIcon(0);
+        Bitmap resolved = Bitmap.createBitmap(180, 180, Bitmap.Config.ARGB_8888);
+        icon.setBounds(0,0,180,180);
+        icon.draw(new android.graphics.Canvas(resolved));
+        send("launcher-api-"+shell(app),resolved);
+        var details = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:"+APP)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        app.startActivity(details);
+        try {
+            for(int i=0;i<30;i++) {
+                SystemClock.sleep(350);
+                var root = ui.getRootInActiveWindow();
+                if (root == null || !"com.android.settings".contentEquals(root.getPackageName())) continue;
+                var title = findLabel(root, "Alarmin", 0);
+                if (title == null) continue;
+                var bounds = new Rect();
+                title.getBoundsInScreen(bounds);
+                SystemClock.sleep(650);
+                var image = ui.takeScreenshot();
+                if (image == null) continue;
+                int margin = Math.round(app.getResources().getDisplayMetrics().density * 112);
+                int y = Math.max(bounds.top - margin, margin / 3);
+                int bottom = Math.min(image.getHeight(), bounds.bottom + margin/2);
+                if (bottom <= y) { image.recycle(); continue; }
+                Bitmap header = Bitmap.createBitmap(image, 0, y, image.getWidth(), bottom - y);
+                image.recycle();
+                send("android-settings-"+shell(app), header);
+                report("PASS Alarmin details via Android Settings and single LauncherApps icon");
+                return;
+            }
+            throw new AssertionError("Alarmin app details missing");
+        } finally {
+            var root = ui.getRootInActiveWindow();
+            if (root != null && "com.android.settings".contentEquals(root.getPackageName()))
+                ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+        }
     }
 
     public static void verifyUpcoming(Context app) {

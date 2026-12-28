@@ -1,0 +1,77 @@
+-- Schema from Alarmin 54c312f. Dynamic defaults fixed to 2026-12-28 00:00 UTC.
+CREATE TABLE tasks (
+  _id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  state_id INTEGER NOT NULL DEFAULT 0,
+  lock_flag INTEGER NOT NULL DEFAULT 0,
+  name TEXT,
+  notify_flag INTEGER NOT NULL DEFAULT 1,
+  notify_start_millis LONG NOT NULL DEFAULT 1798416000000,
+  notify_next_millis LONG NOT NULL DEFAULT 0,
+  notify_sound_flag INTEGER NOT NULL DEFAULT 1,
+  notify_vibrate_flag INTEGER NOT NULL DEFAULT 1,
+  repeat_id INTEGER NOT NULL DEFAULT 0,
+  everyweek_exclude_mask INTEGER NOT NULL DEFAULT 65,
+  everymonth_include_mask INTEGER NOT NULL DEFAULT 1,
+  schedule_workdays INTEGER NOT NULL DEFAULT 5,
+  schedule_holidays INTEGER NOT NULL DEFAULT 2,
+  insert_datetime DATETIME NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE TABLE settings (
+  _id INTEGER PRIMARY KEY NOT NULL CHECK(_id=1) DEFAULT 1,
+  theme_id INTEGER NOT NULL DEFAULT 0,
+  show_tabs_menu INTEGER NOT NULL DEFAULT 1,
+  show_tabs_panel INTEGER NOT NULL DEFAULT 1,
+  ignore_screen_rotation INTEGER NOT NULL DEFAULT 0,
+  use_device_sound_profiles INTEGER NOT NULL DEFAULT 0,
+  alarm_icon_in_statusbar INTEGER NOT NULL DEFAULT 1,
+  alarm_notify_in_statusbar INTEGER NOT NULL DEFAULT 0,
+  alarm_shake_to_stop INTEGER NOT NULL DEFAULT 1,
+  alarm_flip_to_stop INTEGER NOT NULL DEFAULT 1,
+  alarm_long_click_to_stop INTEGER NOT NULL DEFAULT 1,
+  widget_transp_percent BYTE NOT NULL DEFAULT 50,
+  voice_tts_engine TEXT,
+  birthdays_notify_enabled INTEGER NOT NULL DEFAULT 1,
+  birthdays_notify_time_minutes INTEGER NOT NULL DEFAULT 660,
+  birthdays_notify_sound_flag INTEGER NOT NULL DEFAULT 1,
+  birthdays_notify_vibrate_flag INTEGER NOT NULL DEFAULT 1,
+  birthdays_notify_before_days INTEGER NOT NULL DEFAULT 0,
+  birthdays_notify_before_days_everyday INTEGER NOT NULL DEFAULT 1,
+  log_enabled INTEGER NOT NULL DEFAULT 0,
+  log_folder TEXT,
+  log_filename TEXT,
+  insert_datetime DATETIME NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE TABLE alarms (
+  _id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  state_id INTEGER NOT NULL DEFAULT 0,
+  lock_flag INTEGER NOT NULL DEFAULT 0,
+  name TEXT,
+  time_minutes INTEGER NOT NULL DEFAULT 720,
+  startdate_millis_utc LONG NOT NULL DEFAULT 1798416000000,
+  next_millis LONG NOT NULL DEFAULT 0,
+  offset_millis_utc_to_local INTEGER NOT NULL DEFAULT 0,
+  snooze_minutes INTEGER NOT NULL DEFAULT 0,
+  autostop_seconds INTEGER NOT NULL DEFAULT 900,
+  repeat_id INTEGER NOT NULL DEFAULT 0,
+  everyweek_exclude_mask INTEGER NOT NULL DEFAULT 65,
+  everymonth_include_mask INTEGER NOT NULL DEFAULT 1,
+  schedule_workdays INTEGER NOT NULL DEFAULT 5,
+  schedule_holidays INTEGER NOT NULL DEFAULT 2,
+  voice_flag INTEGER NOT NULL DEFAULT 0,
+  voice_text TEXT,
+  vibrate_flag INTEGER NOT NULL DEFAULT 1,
+  vibrate_delay_seconds INTEGER NOT NULL DEFAULT 0,
+  vibrate_pattern_text TEXT,
+  sound_flag INTEGER NOT NULL DEFAULT 1,
+  sound_source_id INTEGER NOT NULL DEFAULT 1,
+  sound_file_uri TEXT,
+  sound_folder TEXT,
+  sound_delay_seconds INTEGER NOT NULL DEFAULT 0,
+  fade_in_seconds INTEGER NOT NULL DEFAULT 30,
+  volume_percent BYTE NOT NULL DEFAULT 100,
+  insert_datetime DATETIME NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE TABLE IF NOT EXISTS events (_id INTEGER PRIMARY KEY AUTOINCREMENT, event_key TEXT NOT NULL UNIQUE,title TEXT NOT NULL CHECK(length(trim(title)) > 0),month INTEGER NOT NULL CHECK(month BETWEEN 1 AND 12),day INTEGER NOT NULL CHECK(day BETWEEN 1 AND 31),year INTEGER NOT NULL CHECK(year = 0 OR year BETWEEN 1 AND 9999),yearly INTEGER NOT NULL CHECK(yearly IN (0, 1)),reminder INTEGER NOT NULL CHECK(reminder IN (0, 1)),calendar_id INTEGER NOT NULL DEFAULT 0 CHECK(calendar_id >= 0),calendar_event_id INTEGER NOT NULL DEFAULT 0 CHECK(calendar_event_id >= 0),calendar_dirty INTEGER NOT NULL DEFAULT 0 CHECK(calendar_dirty IN (0, 1)),CHECK(yearly = 1 OR year > 0), CHECK(calendar_event_id = 0 OR calendar_id > 0));
+ALTER TABLE alarms ADD COLUMN vibration_strength_percent INTEGER DEFAULT 0;
+ALTER TABLE alarms ADD COLUMN vibration_ramp_seconds INTEGER DEFAULT 0;
+PRAGMA user_version=35;

@@ -36,6 +36,11 @@ final class UpgradeProbe {
                 require(rows != null, path);
                 while (rows.moveToNext()) {
                     for (int i = 0; i < rows.getColumnCount(); i++) {
+                        // Schema 36 appends four task columns. Compare migrated defaults to absence
+                        // on alpha.3, retaining non-default values when checking later restores.
+                        if (path.equals("tasks") && rows.getType(i)==android.database.Cursor.FIELD_TYPE_INTEGER
+                                && rows.getLong(i)==0 && java.util.Arrays.asList(
+                                "parent_id","due_day","trashed_at","trashed_by").contains(rows.getColumnName(i))) continue;
                         digest.update((byte)rows.getType(i));
                         if (!rows.isNull(i)) digest.update(rows.getString(i).getBytes(StandardCharsets.UTF_8));
                         digest.update((byte)0);
@@ -87,8 +92,18 @@ final class UpgradeProbe {
         var ui = app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", 0);
         String session = STORE + "_work";
         var saved = app.getSharedPreferences(session, 0);
-        String[] keys = {"tasks","events","nearest","settings_advanced","add_icon_only","wheel_time"};
-        String[] styles = {"classic_dial_style","classic_wheel_style","expressive_dial_style","expressive_wheel_style"};
+        String[] keys = {"tasks","events","nearest","settings_advanced","add_icon_only","wheel_time","section_labels","show_timer","show_stopwatch","show_world","subtasks","task_swipes","classic_section_labels"};
+        var flags = new java.util.ArrayList<>(java.util.Arrays.asList(keys));
+        var navigation = new java.util.ArrayList<String>();
+        for (String shell : new String[]{"classic_", "expressive_"}) {
+            for (String id : new String[]{"alarms","tasks","events","stopwatch","timer","world"})
+                flags.add(shell + "visible_" + id);
+            navigation.add(shell + "order");
+            navigation.add(shell + "selected");
+        }
+        keys = flags.toArray(new String[0]);
+        String[] styles = {"classic_dial_style","classic_wheel_style","expressive_dial_style","expressive_wheel_style","task_swipe_left","task_swipe_right","classic_tab","expressive_tab",
+                "classic_timer_style","classic_stopwatch_style","expressive_timer_style","expressive_stopwatch_style","drum_theme","dial_theme"};
         String path = saved.getString("path", "");
         if (test.equals("isolate")) {
             require(path.isEmpty() && !config.getBoolean("custom_enabled",false), "Existing work area");
@@ -106,6 +121,7 @@ final class UpgradeProbe {
             var store = saved.edit().putString("path", path).putBoolean("initialModern",initialModern)
                     .putInt("initialBoot",boot(app)).putString("digest", snapshot(app));
             for (String key : keys) if (ui.contains(key)) store.putBoolean(key,ui.getBoolean(key,false));
+            for (String key : navigation) if (ui.contains(key)) store.putString(key, ui.getString(key,null));
             for (String key : styles) if (ui.contains(key)) store.putInt(key,ui.getInt(key,0));
             if (config.contains("custom_enabled")) store.putBoolean("custom_enabled",false);
             if (config.contains("custom_folder")) store.putString("custom_folder",config.getString("custom_folder", ""));
@@ -113,6 +129,7 @@ final class UpgradeProbe {
             var edit = ui.edit();
             for (String key : keys) edit.remove(key);
             for (String key : styles) edit.remove(key);
+            for (String key : navigation) edit.remove(key);
             require(edit.commit() && config.edit().putString("custom_folder",path).putBoolean("custom_enabled",true)
                     .commit(), "Select QA work area");
             return "PASS prepared independent working database for next process";
@@ -171,6 +188,7 @@ final class UpgradeProbe {
             if (saved.contains(key)) edit.putBoolean(key,saved.getBoolean(key,false));
             else edit.remove(key);
         }
+        for (String key : navigation) edit.putString(key, saved.getString(key,null));
         for (String key : styles) {
             if (saved.contains(key)) edit.putInt(key,saved.getInt(key,0));
             else edit.remove(key);
@@ -187,7 +205,7 @@ final class UpgradeProbe {
     static String comparePublication(Context app) throws Exception {
         var info = app.getPackageManager().getPackageInfo(APP, 0);
         var state=app.getSharedPreferences(STORE,0);
-        require(info.versionName.equals("1.0.0-alpha.3") &&
+        require(info.versionName.equals("1.0.0-alpha.4") &&
                 info.firstInstallTime==state.getLong("installed",0),"Install identity");
         String raw=snapshot(app,true), stable=snapshot(app);
         boolean hasKey=!raw.equals(stable);
@@ -204,7 +222,7 @@ final class UpgradeProbe {
 
     static String run(Context app, boolean before) throws Exception {
         var info = app.getPackageManager().getPackageInfo(APP, 0);
-        require(info.versionName.equals("1.0.0-alpha.3") || (before && info.versionName.equals("1.0.0-alpha.2")), "Version");
+        require(info.versionName.equals("1.0.0-alpha.4") || (before && info.versionName.equals("1.0.0-alpha.3")), "Version");
         var state=app.getSharedPreferences(STORE,0);
         if (before) {
             require(state.getAll().isEmpty(), "Snapshot already present");
@@ -217,7 +235,7 @@ final class UpgradeProbe {
         require(snapshot(app).equals(state.getString(repeat?"repeat":"before","")), "Data mismatch");
         String previous = state.getString("version","alpha.2");
         require(app.deleteSharedPreferences(STORE), "Snapshot cleanup");
-        return "PASS " + (repeat?"alpha.3 repeat install":"in-place " + previous + " -> alpha.3") + ", install time, prefs, settings, alarms, tasks, events";
+        return "PASS " + (repeat?"alpha.4 repeat install":"in-place " + previous + " -> alpha.4") + ", install time, prefs, settings, alarms, tasks, events";
     }
 
     private static void checkWindow(Context app, Uri uri, String field, String where) {

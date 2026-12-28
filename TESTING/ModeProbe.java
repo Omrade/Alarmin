@@ -32,7 +32,7 @@ final class ModeProbe {
     private final SharedPreferences appearance, options;
     private Boolean voiceAvailable;
 
-    private ModeProbe(Instrumentation runner, Context app) throws Exception {
+    ModeProbe(Instrumentation runner, Context app) throws Exception {
         this.app = app;
         this.runner = runner;
         ui = runner.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
@@ -48,7 +48,7 @@ final class ModeProbe {
         if (n.isVisibleToUser()) all.add(n);
         for (int i=0; i<n.getChildCount(); i++) collect(n.getChild(i), all, depth+1);
     }
-    private List<AccessibilityNodeInfo> nodes() {
+    List<AccessibilityNodeInfo> nodes() {
         if (Build.VERSION.SDK_INT >= 34) ui.clearCache();
         var result = new ArrayList<AccessibilityNodeInfo>();
         var root = ui.getRootInActiveWindow();
@@ -63,12 +63,12 @@ final class ModeProbe {
         }
         return false;
     }
-    private static AccessibilityNodeInfo find(List<AccessibilityNodeInfo> nodes, String label) {
+    static AccessibilityNodeInfo find(List<AccessibilityNodeInfo> nodes, String label) {
         for (var n : nodes)
             if (matches(n.getText(), label) || matches(n.getContentDescription(), label)) return n;
         return null;
     }
-    private AccessibilityNodeInfo await(String label, boolean up, boolean clickable) {
+    AccessibilityNodeInfo await(String label, boolean up, boolean clickable) {
         long end = SystemClock.elapsedRealtime() + 7800;
         int attempts = 0;
         while (SystemClock.elapsedRealtime() < end) {
@@ -94,13 +94,13 @@ final class ModeProbe {
         for (var n : nodes()) if (n.getText() != null) state.append(" [").append(n.getText()).append("]");
         throw new AssertionError("Missing " + label + state);
     }
-    private void press(String label) { press(label,false); }
+    void press(String label) { press(label,false); }
     private void press(String label, boolean up) {
         var n = await(label,up,true);
         check(ours(n) && n.performAction(AccessibilityNodeInfo.ACTION_CLICK), "Click " + label);
         SystemClock.sleep(650);
     }
-    private void back() {
+    void back() {
         long end = SystemClock.elapsedRealtime() + 5000;
         while (!ours(ui.getRootInActiveWindow()) && SystemClock.elapsedRealtime() < end) {
             ((ProbeRunner)runner).announceHost(ui);
@@ -110,13 +110,14 @@ final class ModeProbe {
         runner.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         SystemClock.sleep(700);
     }
-    private void openClassicOverflow() {
+    private void openClassicOverflow() { openClassicOverflow("Настройки"); }
+    void openClassicOverflow(String titleText) {
         // The framework, not the app locale, supplies this button's accessible name.
         Rect title = new Rect(), candidate = new Rect();
         long end = SystemClock.elapsedRealtime() + 5000;
         while (SystemClock.elapsedRealtime() < end) {
             var all = nodes();
-            var heading = find(all, "Настройки");
+            var heading = find(all, titleText);
             if (heading != null) {
                 heading.getBoundsInScreen(title);
                 for (var n : all) {
@@ -341,6 +342,15 @@ final class ModeProbe {
         }
         check(find(nodes(),label) != null,"End of " + name);
         Shots.show(name);
+    }
+
+    // Legacy QA entry points now exercise primary navigation and the shared label selector.
+    static String clocks(Instrumentation runner, Context app) throws Exception {
+        return NavigationProbe.run((ProbeRunner) runner, app, "navQuick4");
+    }
+
+    static String labels(Instrumentation runner, Context app) throws Exception {
+        return NavigationProbe.run((ProbeRunner) runner, app, "navQuick4");
     }
 
     static String persisted(Instrumentation runner, Context app, boolean capture) throws Exception {

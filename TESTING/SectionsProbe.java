@@ -269,6 +269,7 @@ public final class SectionsProbe {
 
     private AccessibilityNodeInfo reminder(boolean requireOff) {
         long end = SystemClock.elapsedRealtime() + TIMEOUT;
+        int scans = 0;
         do {
             // Compose can put the switch's content description in a child
             // of the checkable semantics node. Never use an unrelated toggle.
@@ -278,6 +279,13 @@ public final class SectionsProbe {
                 for (int i=0; i<4 && ours(n); i++,n=n.getParent()) {
                     if (n.isCheckable() && n.isVisibleToUser() && n.isEnabled()
                             && (!requireOff || !n.isChecked())) return n;
+                }
+            }
+            if (++scans % 5 == 0) {
+                for (var n : all) if (n.isVisibleToUser() && n.isScrollable() && !n.isEditable()
+                        && act(n, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)) {
+                    SystemClock.sleep(450);
+                    break;
                 }
             }
             SystemClock.sleep(160);
@@ -298,8 +306,35 @@ public final class SectionsProbe {
             check(act(notify, AccessibilityNodeInfo.ACTION_CLICK, null), "Cannot disable Expressive reminder");
             reminder(true);
         }
-        click("Сохранить");
+        var save = find("save checkmark", n -> "Сохранить".equals(String.valueOf(n.getContentDescription()))
+                && !n.isEditable(), false);
+        for (int i = 0; i < 4 && ours(save) && !save.isClickable(); i++) save = save.getParent();
+        check(ours(save) && save.isClickable() && !save.isCheckable(), "Missing save action");
+        check(nodes().stream().noneMatch(n -> n.isVisibleToUser()
+                && ("Сохранить".equals(String.valueOf(n.getText())) || "Отмена".equals(String.valueOf(n.getText())))),
+                "Visible text actions in editor");
+        check(act(save, AccessibilityNodeInfo.ACTION_CLICK, null), "Could not save with checkmark");
+        // Repeat on the same accessible element only. A stale node may have been removed already.
+        if (previous == null && save.refresh() && "Сохранить".equals(String.valueOf(save.getContentDescription())))
+            act(save, AccessibilityNodeInfo.ACTION_CLICK, null);
         text(add, false);
+    }
+
+    private void discardDraft() {
+        click(add);
+        var field = find("editor name", AccessibilityNodeInfo::isEditable, false);
+        var args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, first);
+        check(act(field, AccessibilityNodeInfo.ACTION_SET_TEXT, args), "Draft input failed");
+        find("unsaved name", n -> n.isEditable() && label(n, first), false);
+        check(ours(ui.getRootInActiveWindow()), "Editor lost focus");
+        runner.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        SystemClock.sleep(600);
+        if (ours(ui.getRootInActiveWindow()) && nodes().stream().anyMatch(n -> n.isEditable() && label(n, first)))
+            runner.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); // IME consumed first Back.
+        text(add, false);
+        localOnly();
+        Shots.report("PASS Back discarded unsaved " + section + " draft");
     }
 
     private void finish(Activity a) throws Exception {
@@ -325,6 +360,7 @@ public final class SectionsProbe {
             if (modern) {
                 ui = runner.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
                 runner.waitForIdleSync();
+                discardDraft();
             }
             if (modern) modernSave(null, first); else classicSave(null, first);
             String key = verify(first);

@@ -5,6 +5,7 @@ import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
@@ -57,7 +58,8 @@ public final class DatabaseProbe {
             probe.exercise(33, false);
             probe.exercise(34, false);
             probe.exercise(34, true);
-            return "DB PASS 33/34/34+extensions -> 35 -> 35, settings, rows, integrity, rejection";
+            probe.exercise(35, true);
+            return "DB PASS 33/34/34+extensions/35 -> 36 -> 36, migration, task tree, settings, rows, integrity, rejection";
         } finally {
             probe.context.dispose();
         }
@@ -100,7 +102,7 @@ public final class DatabaseProbe {
             Object[] tables = (Object[])load("tables.Tables").getField("TABLE_INFO_LIST").get(null);
             for (Object table : tables)
                 table.getClass().getMethod("createTable", SQLiteDatabase.class).invoke(table, db);
-            if (version == 34) {
+            if (version >= 34) {
                 load("events.EventStore").getMethod("createSchema", SQLiteDatabase.class).invoke(null, db);
                 db.execSQL("INSERT INTO events(_id,event_key,title,month,day,year,yearly,reminder,calendar_id,calendar_event_id,calendar_dirty)"
                         + " VALUES(1,'897f3b61-7fb7-4266-8ded-168a08469f4b','QA',2,29,0,1,1,2,7,1)");
@@ -132,7 +134,7 @@ public final class DatabaseProbe {
 
     private static void inspect(Path file, int version, boolean extras) {
         try (SQLiteDatabase db = SQLiteDatabase.openDatabase(file.toString(), null, SQLiteDatabase.OPEN_READONLY)) {
-            check(db.getVersion() == 35, "Version");
+            check(db.getVersion() == 36, "Version");
             row(db, "PRAGMA integrity_check", "ok");
             row(db, "SELECT count(*) FROM alarms", "2");
             row(db, "SELECT seq FROM sqlite_sequence WHERE name='alarms'", "90");
@@ -140,8 +142,9 @@ public final class DatabaseProbe {
             row(db, "SELECT insert_datetime FROM alarms WHERE _id=1 AND state_id=2 AND next_millis=1900000000123 AND repeat_id=25", STAMP);
             row(db, "SELECT vibration_strength_percent || '/' || vibration_ramp_seconds FROM alarms WHERE _id=1", extras ? "72/21" : "0/0");
             row(db, "SELECT name FROM tasks WHERE _id=3 AND notify_sound_flag=1 AND notify_vibrate_flag=1", "QA");
+            row(db, "SELECT name FROM tasks WHERE _id=3 AND parent_id=0 AND due_day=0 AND trashed_at=0 AND trashed_by=0", "QA");
             row(db, "SELECT count(*) FROM events", version == 33 ? "0" : "1");
-            if (version == 34)
+            if (version >= 34)
                 row(db, "SELECT title FROM events WHERE year=0 AND month=2 AND day=29 AND reminder=1 "
                         + "AND calendar_id=2 AND calendar_event_id=7 AND calendar_dirty=1", "QA");
             if (extras) row(db, "SELECT alarm_shake_to_stop FROM settings WHERE _id=1", "1");
@@ -154,15 +157,40 @@ public final class DatabaseProbe {
                 context, file.getParent().toString());
     }
 
+    private void checkUpgrade(Path input, Path upgraded) throws Exception {
+        Files.copy(input, upgraded);
+        var constructor = load("database.DatabaseManager$DatabaseHelper")
+                .getDeclaredConstructor(Context.class, String.class);
+        constructor.setAccessible(true);
+        // Invoke the production migration directly, without onOpen changing the live app's SettingsValues.
+        try (SQLiteOpenHelper helper = (SQLiteOpenHelper)constructor.newInstance(context, upgraded.toString());
+             SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(upgraded.toFile(), null)) {
+            db.beginTransaction();
+            try {
+                helper.onUpgrade(db, db.getVersion(), 36);
+                db.setVersion(36);
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+            row(db, "PRAGMA integrity_check", "ok");
+            row(db, "SELECT name FROM tasks WHERE _id=3 AND parent_id=0 AND due_day=0 AND trashed_at=0 AND trashed_by=0", "QA");
+            row(db, "SELECT name FROM alarms WHERE _id=1 AND state_id=2 AND next_millis=1900000000123", "snooze");
+        }
+        verify(upgraded);
+    }
+
     private void exercise(int version, boolean extras) throws Exception {
         Path folder = Files.createTempDirectory(context.getCacheDir().toPath(), "alarmin-qa-");
         Path input = folder.resolve("source.db");
         Path work = folder.resolve("work.db");
+        Path upgraded = folder.resolve("upgraded.db");
         Path backup = folder.resolve("export.db");
         Path restored = folder.resolve("restored.db");
         try {
             seed(input, version, extras);
             byte[] pristine = Files.readAllBytes(input);
+            checkUpgrade(input, upgraded);
             copy(input, work, false);
             inspect(work, version, extras);
             SharedPreferences incoming = staged(input);
@@ -181,9 +209,24 @@ public final class DatabaseProbe {
                     .putBoolean("tasks", true).putBoolean("events", false).putBoolean("nearest", true).apply();
             context.getSharedPreferences("alarmin_expressive", 0).edit().putString("appearance_mode", "dark")
                     .putBoolean("wallpaper_colors", false).apply();
+            try (SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(work.toFile(), null)) {
+                db.execSQL("INSERT INTO tasks(_id,parent_id,due_day,trashed_at,trashed_by) "
+                        + "VALUES (4,3,20000,0,0),(5,3,20001,1800000000000,5),"
+                        + "(6,0,0,1800000000001,6),(7,6,0,1800000000001,6)");
+            }
             copy(work, backup, true);
             copy(backup, restored, false);
             inspect(restored, version, extras);
+            try (SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(restored.toFile(), null)) {
+                row(db, "SELECT count(*) FROM tasks WHERE parent_id=3 AND due_day=20000 AND trashed_at=0", "1");
+                row(db, "SELECT count(*) FROM tasks WHERE parent_id=3 AND due_day=20001 AND trashed_by=5", "1");
+                row(db, "SELECT count(*) FROM tasks WHERE trashed_at=1800000000001 AND trashed_by=6", "2");
+                db.execSQL("UPDATE tasks SET parent_id=4 WHERE _id=5");
+            }
+            try {
+                verify(restored);
+                throw new AssertionError("A nested subtask was accepted");
+            } catch (IOException expected) { /* Rejected before activation. */ }
             SharedPreferences result = staged(backup);
             check(result.getBoolean("alarm_auto_new", false) && !result.getBoolean("alarm_auto_edit", true), "Auto activation");
             check(result.getBoolean("alarm_skip_upcoming", false) && !result.getBoolean("alarm_wake_screen", true), "Skip and wake");
@@ -206,7 +249,7 @@ public final class DatabaseProbe {
                 throw new AssertionError("Unexpected view was accepted");
             } catch (IOException expected) { /* Rejected before activation. */ }
         } finally {
-            for (Path testFile : new Path[]{input, work, backup, restored})
+            for (Path testFile : new Path[]{input, work, backup, restored, upgraded})
                 SQLiteDatabase.deleteDatabase(testFile.toFile());
             Files.deleteIfExists(folder);
         }

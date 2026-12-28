@@ -306,7 +306,7 @@ final class WheelProbe {
         SystemClock.sleep(650);
         require(value(true) == 8 && value(false) == 37, "Typed 08:37 lost on return to " + back);
         click("Отмена");
-        await("draft after cancel", n -> matches(n, "Сохранить"));
+        await("draft after cancel", n -> "Сохранить".equals(String.valueOf(n.getContentDescription())));
         require(before.equals(String.valueOf(draftTime().getText())), "Time changed by cancellation");
         openTime();
         require(value(true) == oldHour && value(false) == oldMinute, "Cancelled value persisted on reopen");
@@ -413,7 +413,7 @@ final class WheelProbe {
     private void open(boolean existing) throws Exception {
         if (modern) {
             click(existing ? label : "Добавить будильник");
-            await("alarm editor", n -> matches(n, "Сохранить"));
+            await("alarm editor", n -> "Сохранить".equals(String.valueOf(n.getContentDescription())));
             if (existing && dial == 0 && !drum) {
                 require(prefs.edit().putBoolean(KEY, false).commit(), "Dial selection");
                 openTime();
@@ -456,7 +456,7 @@ final class WheelProbe {
                 act(field, AccessibilityNodeInfo.ACTION_SET_TEXT, args);
                 await("typed name", n -> n.isEditable() && matches(n,label));
             }
-            click("Сохранить");
+            click(await("editor save icon", n -> "Сохранить".equals(String.valueOf(n.getContentDescription()))));
             await("list", n -> !n.isEditable() && matches(n,label));
         } else {
             Activity a = editor();
@@ -713,7 +713,7 @@ final class WheelProbe {
             if (modern && !drum) {
                 require(prefs.edit().putBoolean(KEY,false).commit(),"Switch to Material dial");
                 click(label);
-                await("alarm editor", n -> matches(n, "Сохранить"));
+                await("alarm editor", n -> "Сохранить".equals(String.valueOf(n.getContentDescription())));
                 openTime();
                 await("dial keyboard toggle", n -> matches(n, "Ввести время"));
                 tapNode(dialField("Минуты, ", 0),"minute field");
@@ -731,7 +731,7 @@ final class WheelProbe {
                 require(save(false, 445) == id, "Same record after Material dial edit");
                 Shots.report("PASS standard dial auto-advance 07:25");
                 click(label);
-                await("alarm editor", n -> matches(n, "Сохранить"));
+                await("alarm editor", n -> "Сохранить".equals(String.valueOf(n.getContentDescription())));
                 openTime();
                 typeTime("Циферблат", 25);
                 click("Циферблат");

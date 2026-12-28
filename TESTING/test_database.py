@@ -33,21 +33,25 @@ def events_ddl():
     return "CREATE TABLE" + "".join(re.findall(r'"([^"]*)"', '"' + body + '"'))
 
 
+def migrate_tasks(db):
+    ddl = re.search(r'db.execSQL\("(ALTER TABLE tasks ADD COLUMN )" \+ column \+ "(.*?)"\);', SNAPSHOTS)
+    for field in array("TASK_METADATA"):
+        db.execute(ddl[1] + field + ddl[2])
+    db.execute("PRAGMA user_version=36")
+
+
 def schema(db, version, extensions=False):
-    for table in ("alarms", "tasks", "settings"):
-        fields = []
-        for name, kind in columns(table):
-            constraint = ""
-            if name == "_id":
-                constraint = " PRIMARY KEY" + (" CHECK(_id=1)" if table == "settings" else " AUTOINCREMENT")
-            fields.append(name + " " + kind + constraint)
-        db.execute(f"CREATE TABLE {table} ({','.join(fields)})")
+    # Alpha 3 kept the same base table definitions as 33/34, plus events and two extensions.
+    frozen = Path(__file__).with_name("alpha3_schema.sql").read_text(encoding="utf-8-sig")
+    db.executescript(frozen.split("CREATE TABLE IF NOT EXISTS events", 1)[0])
     if version >= 34:
         db.execute(events_ddl())
     if extensions or version >= 35:
         for field in ("STRENGTH", "RAMP"):
             db.execute("ALTER TABLE alarms ADD COLUMN " + LITERALS[field] + " INTEGER DEFAULT 0")
     db.execute(f"PRAGMA user_version={version}")
+    if version >= 36:
+        migrate_tasks(db)
 
 
 class SnapshotContract(unittest.TestCase):
@@ -56,15 +60,15 @@ class SnapshotContract(unittest.TestCase):
             actual = [name for name, _ in columns(table)]
             self.assertEqual(len(actual), size)
             self.assertEqual(actual, array(field + "_COLUMNS"))
-        self.assertIn("DATABASE_VERSION = 35", source("database/DatabaseManager"))
+        self.assertIn("DATABASE_VERSION = 36", source("database/DatabaseManager"))
         self.assertIn("mode", LITERALS["MODE"])
 
     def test_legacy_to_current_fields(self):
-        for version, extended in ((33, False), (34, False), (34, True), (35, True)):
+        for version, extended in ((33, False), (34, False), (34, True), (35, True), (36, True)):
             with self.subTest(version=version, extended=extended), closing(sqlite3.connect(":memory:")) as src, \
                     closing(sqlite3.connect(":memory:")) as dst:
                 schema(src, version, extended)
-                schema(dst, 35)
+                schema(dst, 36)
                 src.execute("INSERT INTO alarms(_id,name,vibrate_pattern_text) VALUES (0,'Template','0 250 200 321')")
                 src.execute("INSERT INTO alarms(_id,state_id,repeat_id,next_millis,insert_datetime) "
                             "VALUES (9,2,25,1900000000123,'2026-12-27T07:01:02.321000000+00:00')")
@@ -73,6 +77,9 @@ class SnapshotContract(unittest.TestCase):
                 if extended:
                     src.execute("UPDATE alarms SET vibration_strength_percent=72,vibration_ramp_seconds=23 WHERE _id=9")
                 src.execute("INSERT INTO tasks(_id,name,notify_next_millis) VALUES (1,'Запись',1900000100789)")
+                if version >= 36:
+                    src.execute("INSERT INTO tasks(_id,name,parent_id,due_day,trashed_at,trashed_by) "
+                                "VALUES (2,'Подзадача',1,20000,1900000000000,2)")
                 if version >= 34:
                     src.execute("INSERT INTO events(_id,event_key,title,month,day,year,yearly,reminder,calendar_dirty) "
                                 "VALUES (1,'fixture','Test',2,29,0,1,1,1)")
@@ -92,6 +99,71 @@ class SnapshotContract(unittest.TestCase):
                     dst.execute(statement, args)
                 self.assertEqual(dst.execute("INSERT INTO alarms(name) VALUES ('next')").lastrowid, 96)
                 self.assertEqual(dst.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
+
+    def test_alpha3_migration_and_rollback(self):
+        with closing(sqlite3.connect(":memory:")) as src, closing(sqlite3.connect(":memory:")) as dst, \
+                closing(sqlite3.connect(":memory:")) as failure:
+            schema(src, 35)
+            src.execute("INSERT INTO tasks(_id,name) VALUES (0,'Шаблон')")
+            src.execute("INSERT INTO tasks(_id,name,state_id,repeat_id,lock_flag,notify_next_millis) "
+                        "VALUES (3,'Активная',1,25,1,1900000000001),(4,'Готово',0,0,0,0)")
+            src.execute("INSERT INTO tasks(_id) VALUES (94)")
+            src.execute("DELETE FROM tasks WHERE _id=94")
+            src.commit()
+            src.backup(dst)
+            src.backup(failure)
+            before = list(src.execute("SELECT * FROM tasks ORDER BY _id"))
+            with dst:
+                dst.execute("BEGIN")
+                migrate_tasks(dst)
+            self.assertEqual(list(dst.execute("SELECT * FROM tasks ORDER BY _id")),
+                             [row + (0, 0, 0, 0) for row in before])
+            self.assertEqual(dst.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+            self.assertEqual(dst.execute("PRAGMA user_version").fetchone(), (36,))
+            self.assertEqual(dst.execute("INSERT INTO tasks(name) VALUES ('next')").lastrowid, 95)
+            failure.execute("ALTER TABLE tasks ADD COLUMN trashed_at INTEGER DEFAULT 0")
+            with self.assertRaisesRegex(sqlite3.OperationalError, "duplicate column name"), failure:
+                failure.execute("BEGIN")
+                migrate_tasks(failure)
+            self.assertEqual(list(failure.execute("SELECT * FROM tasks ORDER BY _id")), [row + (0,) for row in before])
+            self.assertEqual(failure.execute("PRAGMA user_version").fetchone(), (35,))
+            self.assertEqual(src.execute("PRAGMA user_version").fetchone(), (35,))
+            self.assertEqual(list(src.execute("SELECT * FROM tasks ORDER BY _id")), before)
+
+    def test_task_hierarchy(self):
+        # Exercise the actual production snapshot validator, not a duplicate Python predicate.
+        body = SNAPSHOTS.split("String INVALID_TASK =", 1)[1].split(";", 1)[0]
+        invalid = "".join(re.findall(r'"([^"]+)"', body))
+        with closing(sqlite3.connect(":memory:")) as db:
+            schema(db, 36)
+            db.execute("INSERT INTO tasks(_id,parent_id) VALUES (0,0),(1,0),(2,1),(3,1),(4,1),(5,0)")
+            db.commit()
+            for mutation in ("parent_id=1 WHERE _id=1", "parent_id=2 WHERE _id=3", "parent_id=9 WHERE _id=2",
+                             "trashed_at=1,trashed_by=1 WHERE _id=1", "trashed_at=1,trashed_by=1 WHERE _id=2",
+                             "trashed_at=3,trashed_by=0 WHERE _id=0", "due_day=20000 WHERE _id=0",
+                             "trashed_by=2 WHERE _id=2", "due_day=3000000 WHERE _id=3", "due_day=1.5 WHERE _id=3"):
+                with self.subTest(mutation=mutation):
+                    db.execute("UPDATE tasks SET " + mutation)
+                    self.assertEqual(db.execute(invalid).fetchone(), (1,))
+                    db.rollback()
+            db.execute("UPDATE tasks SET trashed_at=7,trashed_by=2 WHERE _id=2")
+            db.execute("UPDATE tasks SET trashed_at=8,trashed_by=1 WHERE trashed_at=0 AND (_id=1 OR parent_id=1)")
+            self.assertIsNone(db.execute(invalid).fetchone())
+            db.commit()
+            db.execute("UPDATE tasks SET trashed_at=0,trashed_by=0 WHERE trashed_by=1")
+            self.assertEqual(list(db.execute("SELECT _id FROM tasks WHERE trashed_at>0")), [(2,)])
+            self.assertIsNone(db.execute(invalid).fetchone())
+            db.rollback()
+            db.execute("UPDATE tasks SET trashed_at=0,trashed_by=0 WHERE _id=1")
+            db.execute("UPDATE tasks SET trashed_by=_id WHERE trashed_by=1")
+            db.execute("UPDATE tasks SET trashed_at=0,trashed_by=0 WHERE _id=3")
+            self.assertEqual(list(db.execute("SELECT _id FROM tasks WHERE trashed_at>0 ORDER BY _id")), [(2,), (4,)])
+            self.assertIsNone(db.execute(invalid).fetchone())
+            condition = re.search(r'"( AND lock_flag=0 AND NOT EXISTS [^"]+)"', source("tasks/TaskReminders"))[1]
+            db.execute("UPDATE tasks SET lock_flag=1 WHERE _id=5")
+            db.execute("UPDATE tasks SET state_id=0,trashed_at=9,trashed_by=_id WHERE _id>0 AND trashed_at=0" + condition)
+            self.assertEqual(list(db.execute("SELECT _id FROM tasks WHERE trashed_at=9")), [(3,)])
+            self.assertIsNone(db.execute(invalid).fetchone())
 
     def test_events(self):
         with closing(sqlite3.connect(":memory:")) as db:
