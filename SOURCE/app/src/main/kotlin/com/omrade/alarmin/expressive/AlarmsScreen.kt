@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
@@ -73,7 +72,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -858,9 +856,7 @@ private fun AlarmSwitch(label: String, checked: Boolean, enabled: Boolean, onCha
 @Composable
 private fun NumberOption(label: String, value: Int, enabled: Boolean,
                          maximum: Int = AlarmInfo.MAX_DURATION_SECONDS, onChange: (Int) -> Unit) {
-    OutlinedTextField(value.toString(), { raw ->
-        if (raw.isEmpty()) onChange(0) else raw.toIntOrNull()?.takeIf { it in 0..maximum }?.let(onChange)
-    }, enabled = enabled, modifier = Modifier.fillMaxWidth(), singleLine = true,
-        supportingText = { Text("0–$maximum") },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text(label) })
+    DurationDigits(value.toString(), maximum, Modifier.fillMaxWidth(), enabled, label, hint = "0–$maximum") { raw ->
+        onChange(raw.toIntOrNull() ?: 0)
+    }
 }

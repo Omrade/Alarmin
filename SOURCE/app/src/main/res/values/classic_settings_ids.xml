@@ -11,6 +11,7 @@
     <item type="id" name="classic_channels" />
     <item type="id" name="classic_contacts" />
     <item type="id" name="classic_countdown" />
+    <item type="id" name="classic_alarm_wear" />
     <item type="id" name="classic_data" />
     <item type="id" name="classic_database" />
     <item type="id" name="classic_density" />

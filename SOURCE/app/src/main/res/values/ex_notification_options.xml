@@ -1,5 +1,8 @@
 <resources>
     <string name="ex_notification_options">Notifications</string>
+    <string name="alarm_wear">Share alarm notifications with Wear OS watches</string>
+    <string name="alarm_wear_summary">Allow notifications for ringing alarms to be shared with paired Wear OS watches</string>
+    <string name="alarm_wear_channel">Alarms for Wear OS</string>
     <string name="ex_alarm_message">Time until alarm notification</string>
     <string name="ex_alarm_message_summary">Show the time left when you enable or change an alarm and in the notification shade</string>
     <string name="ex_alarm_countdown">Time left on alarm cards</string>

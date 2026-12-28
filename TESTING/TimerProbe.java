@@ -224,6 +224,20 @@ public final class TimerProbe {
         check(edit.commit() && marker.edit().clear().commit(), "Restore idle timer draft");
     }
 
+    /** Start a long input-test countdown and restore the idle timer before it can ring. */
+    static void verifyEnteredDuration(ProbeRunner runner, Context app, long expected) throws Exception {
+        var probe = new TimerProbe(runner, app);
+        probe.isolate();
+        try {
+            probe.click("start");
+            long actual = probe.timer.getLong("duration", -1);
+            probe.track(actual);
+            check(actual == expected, "Timer expected " + expected + " ms, got " + actual);
+        } finally {
+            probe.restore();
+        }
+    }
+
     static String run(ProbeRunner runner, Context app, String test) throws Exception {
         var probe = new TimerProbe(runner, app);
         if (test.equals("timer") || test.equals("timerPrepare")) probe.isolate();

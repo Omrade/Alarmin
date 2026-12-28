@@ -572,6 +572,12 @@ public final class ProbeRunner extends Instrumentation {
             check(APP.equals(app.getPackageName()), "Target mismatch");
             Shots.start(this, app, "yes".equals(args.getString("capture")));
             switch (test) {
+            case "widgets101": case "widgetsBoot101": case "widgetsAfter101": case "widgetsClean101":
+                result.putString("details", WidgetInfoProbe.run(this, app, test)); break;
+            case "wearSave101": case "wearRead101":
+                result.putString("details", com.omrade.alarmin.WearProbe.persist(app, test)); break;
+            case "wear101": result.putString("details", com.omrade.alarmin.WearProbe.run(app)); break;
+            case "durationInput": result.putString("details", DurationInputProbe.run(this, app)); break;
             case "dialsClassic": case "dialsModern":
                 result.putString("details", WheelProbe.dials(this, app, test.endsWith("Modern"), value -> qaOrientation = value)); break;
             case "wheelClassic": case "wheelModern": case "drumClassic": case "drumModern":

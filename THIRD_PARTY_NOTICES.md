@@ -1,4 +1,4 @@
-# Сторонние материалы Alarmin 1.0.0
+# Сторонние материалы Alarmin 1.0.1
 
 ## Основа и условия распространения
 
@@ -26,7 +26,7 @@
 
 При обычной сборке пакеты загружаются из репозиториев Gradle и Maven. [Версии плагинов](SOURCE/build.gradle) и [настройки модуля](SOURCE/app/build.gradle) зафиксированы в проекте. Android Gradle Plugin 9.4.1 и плагин Kotlin Compose 2.5.0 распространяются по Apache-2.0. То же условие указано в POM перечисленных библиотек, для `listenablefuture:1.0` оно унаследовано от `guava-parent:26.0-android`.
 
-| Семейство | Версии, установленные для 1.0.0 Stable |
+| Семейство | Версии, установленные для 1.0.1 |
 |---|---|
 | Jetpack Compose | BOM 2026.12.00. Animation, Foundation, Runtime, UI и Material Ripple 1.13.1. Material 3 и Material 3 Ripple 1.5.0 |
 | Classic и общие представления | ViewPager 1.1.0, CustomView и CustomView PoolingContainer 1.0.0, Core и Core KTX 1.19.0, Core ViewTree 1.0.0, Interpolator 1.0.0 |

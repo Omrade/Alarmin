@@ -1,10 +1,10 @@
 # Alarmin
 
-**1.0.0 Stable · Android 8.0+ · Classic и Material 3 Expressive**
+**1.0.1 · Android 8.0+ · Classic и Material 3 Expressive**
 
 Alarmin объединяет будильники, задачи, события и инструменты для измерения времени. Это самостоятельный форк Alarmius. Приложение устанавливается рядом с оригиналом и хранит свои данные на телефоне. Для работы не нужна учётная запись. В манифесте нет разрешения `INTERNET`.
 
-[Скачать Alarmin 1.0.0 Stable](https://github.com/Omrade/Alarmin/releases/tag/v1.0.0) · [Руководство](DOCS/USAGE.md) · [Что входит в 1.0.0](CHANGELOG.md) · [Архитектура](RESEARCH/ARCHITECTURE.md) · [Условия распространения](THIRD_PARTY_NOTICES.md)
+[Предыдущий выпуск 1.0.0](https://github.com/Omrade/Alarmin/releases/tag/v1.0.0) · [Руководство](DOCS/USAGE.md) · [Что входит в 1.0.1](CHANGELOG.md) · [Архитектура](RESEARCH/ARCHITECTURE.md) · [Условия распространения](THIRD_PARTY_NOTICES.md)
 
 При чистой установке открывается Material 3 Expressive. На панели доступны будильники, задачи и события. В настройках можно выбрать Classic, включить инструменты времени и изменить состав панели. После перезапуска сохраняются выбранная оболочка и видимость разделов.
 
@@ -25,7 +25,7 @@ Alarmin объединяет будильники, задачи, события 
 
 ## Исходный выпуск
 
-Исходники версии 1.0.0 доступны по [тегу `v1.0.0`](https://github.com/Omrade/Alarmin/tree/v1.0.0) и в архиве `Alarmin-1.0.0-source.zip`. Основа выпуска — ревизия `26814a15052e386dd7cf05f91f47a9a736ccef08` от 28 декабря 2026 года. Архивы сохраняют документацию на дату выпуска. Уточнения к ней публикуются в ветке `main`.
+Исходники этой редакции входят в `Alarmin-1.0.1-source.zip`. Контрольные суммы файлов приложения записаны в `SOURCE_FILES.sha256`.
 
 [Происхождение и изменения](DOCS/ORIGIN.md) · [Модули и контрольные суммы](DOCS/dependencies/DEPENDENCIES.md) · [Состав исходников](SOURCE_FILES.sha256).
 
@@ -36,7 +36,7 @@ Alarmin объединяет будильники, задачи, события 
 | Параметр | Значение |
 | --- | --- |
 | Пакет | `com.omrade.alarmin` |
-| Версия | `1.0.0`, versionCode `6` |
+| Версия | `1.0.1`, versionCode `7` |
 | Android | minSdk 26, targetSdk 34, compileSdk 37.1 |
 | ABI | ARM64 (`arm64-v8a`), ARMv7 (`armeabi-v7a`), x86, x86_64 |
 | Инструменты контрольной сборки | JDK 21.0.11+10, Android SDK Platform 37.1, Build Tools 36.0.0, Gradle 9.6.0 |
@@ -48,7 +48,7 @@ Alarmin объединяет будильники, задачи, события 
    sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
    ```
 
-2. Начните со свежей копии Git либо распакуйте в пустой каталог `Alarmin-1.0.0-source.zip`, предварительно сверив его SHA-256 по `SHA256SUMS.txt`. Из каталога этого README проверьте `sha256sum -c SOURCE_FILES.sha256` или сверьте хеши через PowerShell `Get-FileHash -Algorithm SHA256`. Перейдите в `SOURCE`. Если при распаковке в Unix пропал бит исполнения, выполните `chmod +x gradlew`.
+2. Начните со свежей копии Git либо распакуйте в пустой каталог `Alarmin-1.0.1-source.zip`, предварительно сверив его SHA-256 по `SHA256SUMS.txt`. Из каталога этого README проверьте `sha256sum -c SOURCE_FILES.sha256` или сверьте хеши через PowerShell `Get-FileHash -Algorithm SHA256`. Перейдите в `SOURCE`. Если при распаковке в Unix пропал бит исполнения, выполните `chmod +x gradlew`.
 
 3. Запустите включённый в проект Gradle Wrapper. Для первой загрузки дистрибутива и зависимостей нужен доступ к Gradle, Google Maven, Maven Central и Gradle Plugin Portal. Дополнительные параметры, локальные AAR и закрытые ключи для сборки не требуются.
 
@@ -68,9 +68,11 @@ Alarmin объединяет будильники, задачи, события 
 
 ### Проверка результата
 
-Для файла `app-release-unsigned.apk` в журнале контрольной сборки этой редакции записан SHA-256 `fe9ecf21acc35b99b5b1fa3d16cc0e5cb7ad0c3f5fad2413d676b2ec0543dd2a`, для подписанного APK — `c8192a6e78e46934d3ae14f5bd643a7a20941d7b18f92cbd78c3656449793970`. Это разные файлы. Сравнить содержимое можно командой `python -B SCRIPTS/Compare-Payload.py path/to/app-release-unsigned.apk path/to/Alarmin-1.0.0-Stable.apk` из каталога README. Проверяются имена и содержимое 402 записей без трёх файлов подписи. Проверяйте подпись отдельно с помощью `apksigner verify --verbose --print-certs`.
+Для файла `app-release-unsigned.apk` в журнале контрольной сборки этой редакции записан SHA-256 `ed2aacc4474e3f55b7a3e377a33fb9b2b26d3f3a727b85c80b3b60076a7a7324`, для подписанного APK — `6a722f4d7af58588463f26006bde357adfdf8be5c2f2c04f81730fa0be2fb9b8`. Это разные файлы. Сравнить содержимое можно командой `python -B SCRIPTS/Compare-Payload.py path/to/app-release-unsigned.apk path/to/Alarmin-1.0.1.apk` из каталога README. Проверяются имена и содержимое 410 записей без трёх файлов подписи. Проверяйте подпись отдельно с помощью `apksigner verify --verbose --print-certs`.
 
-В комплекте зафиксированы версии Gradle, AGP, Compose, схема 37 и зависимости приложения. Используйте указанный SDK, 64-разрядный JDK 21, свежий каталог сборки и стандартное разрешение зависимостей без локальных подстановок. При заполненном кэше можно добавить `--offline`. Не меняйте параметры R8, версии или пути зависимостей при сравнении. См. [инвентарь](DOCS/dependencies/DEPENDENCIES.md). Различия окружения, профиля или упаковки могут повлиять на хеш. Контрольная сборка в чистом каталоге без пользовательских настроек Gradle воспроизвела неподписанный APK побайтно. С эталонной подписанной сборкой совпали все 402 записи приложения, включая три DEX, 319 файлов res, четыре нативные библиотеки, манифест и таблицу ресурсов. Проверка охватывает указанное окружение Windows.
+Контрольная сборка из отдельной копии `SOURCE` в Windows воспроизвела неподписанный APK побайтно. Все 410 записей приложения совпали с подписанным APK. Версии инструментов и расположение зависимостей могут влиять на результат. См. [инвентарь](DOCS/dependencies/DEPENDENCIES.md).
+
+При обычной сборке используйте стандартные репозитории. Для повторения нашей автономной сборки с уже загруженными AAR к команде Gradle добавьте `--offline --max-workers=2 -PlocalPager=/path/to/viewpager-1.1.0.aar -PlocalCustomView=/path/to/customview-1.0.0.aar`. Подставьте абсолютные пути. SHA-256 этих AndroidX AAR соответственно `809f12e2cc3cdd4f9537bcae1824d5617a747b43a73d56f6e8f80a9873520807` и `20e5b8f6526a34595a604f56718da81167c0b40a7a94a57daa355663f2594df2`.
 
 При первой сборке необходим сетевой доступ к стандартным репозиториям. Для изолированного прогона задайте новые каталоги `GRADLE_USER_HOME` и `ANDROID_USER_HOME`. Сохраните `JAVA_HOME` и `ANDROID_HOME`. В команде сборки дополнительно укажите `--no-daemon --no-build-cache --no-configuration-cache --no-scan`. Порядок узлов в отчёте Gradle может зависеть от источника AAR. Зафиксированы [координаты и хеши библиотек](DOCS/dependencies/dependencies.json). Их можно проверить с помощью [verify_dependencies.py](DOCS/dependencies/verify_dependencies.py).
 

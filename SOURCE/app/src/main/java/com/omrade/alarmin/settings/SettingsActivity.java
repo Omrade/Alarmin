@@ -321,6 +321,11 @@ public class SettingsActivity extends CustomActivity {
                     set("alarm_time_message", on ? 1 : 0);
                     if (on && !allowed && enabled("alarm_time_message")) notificationAccess();
                 });
+        toggle(R.id.classic_alarm_wear, R.string.alarm_wear,
+                getString(R.string.alarm_wear_summary), enabled(PlatformAlarm.WEAR), on -> {
+                    set(PlatformAlarm.WEAR, on ? 1 : 0);
+                    if (on && !allowed && enabled(PlatformAlarm.WEAR)) notificationAccess();
+                });
     }
 
     final Uri appUri() { return Uri.fromParts("package", getPackageName(), null); }

@@ -1,4 +1,4 @@
-"""Verify the bundled Alarmin 1.0.0 inventory. Python 3.10+ and local inputs only."""
+"""Verify the bundled Alarmin 1.0.1 inventory. Python 3.10+ and local inputs only."""
 import argparse
 from collections import Counter
 import hashlib

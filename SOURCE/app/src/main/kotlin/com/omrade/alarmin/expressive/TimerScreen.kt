@@ -4,7 +4,6 @@ import android.app.NotificationManager
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,7 +18,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -132,7 +130,7 @@ private fun TimerMessage(id: Int) {
 private fun TimerInput(lastDuration: Long, start: (Long) -> Unit) {
     val focus = LocalFocusManager.current
     val classic = LocalClassicClock.current
-    fun initial(value: Long) = if (value == 0L) "" else value.toString()
+    fun initial(value: Long) = value.toString().padStart(2, '0')
     val duration = lastDuration / 1000
     var hours by rememberSaveable(lastDuration) { mutableStateOf(initial(duration / 3600)) }
     var minutes by rememberSaveable(lastDuration) { mutableStateOf(initial(duration / 60 % 60)) }
@@ -142,7 +140,12 @@ private fun TimerInput(lastDuration: Long, start: (Long) -> Unit) {
     val s = seconds.toIntOrNull() ?: 0
     val valid = h < 100 && m < 60 && s < 60
     val millis = (h * 3600 + m * 60 + s) * 1000L
-    ChronoReadout(if (valid) millis else 0L, countdown = true)
+    // Keep the last complete preview while a digit is pending. Start explicitly accepts
+    // a valid single digit, just like moving focus to another field.
+    var preview by rememberSaveable(lastDuration) { mutableLongStateOf(lastDuration) }
+    val complete = valid && hours.length == 2 && minutes.length == 2 && seconds.length == 2
+    if (complete) SideEffect { preview = millis }
+    ChronoReadout(if (complete) millis else preview, countdown = true)
     Text(stringResource(R.string.timer_duration), style = MaterialTheme.typography.titleLarge)
     Row(Modifier.widthIn(max = 420.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(if (classic) 6.dp else 10.dp)) {
@@ -168,14 +171,11 @@ private fun RowScope.TimerField(value: String, unit: Int, invalid: Boolean, done
     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val style = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center)
-        OutlinedTextField(value, onValueChange = { input ->
-            if (input.length <= 2 && input.all { it.isDigit() }) update(input)
-        }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        DurationDigits(value, maximum = 99, clockPart = true, isError = invalid,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
             shape = if (classic) MaterialTheme.shapes.small else MaterialTheme.shapes.extraLarge,
-            singleLine = true, textStyle = style, isError = invalid,
-            placeholder = { Text("00", Modifier.fillMaxWidth(), style = style) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number,
-                imeAction = if (done) ImeAction.Done else ImeAction.Next))
+            textStyle = style, imeAction = if (done) ImeAction.Done else ImeAction.Next,
+            onChange = update)
         Text(label, Modifier.clearAndSetSemantics {}, textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelLarge)
     }

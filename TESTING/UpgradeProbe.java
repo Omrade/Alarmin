@@ -259,7 +259,9 @@ final class UpgradeProbe {
 
     static String run(Context app, boolean before) throws Exception {
         var info = app.getPackageManager().getPackageInfo(APP, 0);
-        require(info.versionName.equals("1.0.0-alpha.5") || (before && info.versionName.equals("1.0.0-alpha.4")), "Version");
+        require(info.versionName.equals("1.0.0-alpha.5") || (before && info.versionName.equals("1.0.0-alpha.4"))
+                || (before && info.versionName.equals("1.0.0") && info.versionCode == 6)
+                || (info.versionName.equals("1.0.1") && info.versionCode == 7), "Version");
         var state=app.getSharedPreferences(STORE,0);
         if (before) {
             require(state.getAll().isEmpty(), "Snapshot already present");
@@ -272,7 +274,7 @@ final class UpgradeProbe {
         require(snapshot(app).equals(state.getString(repeat?"repeat":"before","")), "Data mismatch");
         String previous = state.getString("version","alpha.2");
         require(app.deleteSharedPreferences(STORE), "Snapshot cleanup");
-        return "PASS " + (repeat?"alpha.5 repeat install":"in-place " + previous + " -> alpha.5") + ", install time, prefs, settings, alarms, tasks, events";
+        return "PASS " + (repeat?info.versionName + " repeat install":"in-place " + previous + " -> " + info.versionName) + ", install time, prefs, settings, alarms, tasks, events";
     }
 
     private static void checkWindow(Context app, Uri uri, String field, String where) {

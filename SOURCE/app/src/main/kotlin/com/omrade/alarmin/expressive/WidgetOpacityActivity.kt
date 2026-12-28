@@ -173,7 +173,8 @@ class WidgetOpacityActivity : ComponentActivity() {
                         val preview = if (item.face < 0) AlarmWidgetProvider.preview(ctx, published)
                             else ClockWidgetProvider.preview(ctx, item.face, width, height,
                                 ClockWidgetProvider.seconds(ctx, item.id, item.face),
-                                published, ClockWidgetProvider.city(ctx, item.id))
+                                published, ClockWidgetProvider.city(ctx, item.id),
+                                com.omrade.alarmin.clock.WidgetInfo.read(ctx, item.id))
                         preview.apply(ctx, null)
                     }, modifier = Modifier.size(width.dp, height.dp).clearAndSetSemantics {})
                 }

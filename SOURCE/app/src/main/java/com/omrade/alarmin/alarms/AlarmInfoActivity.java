@@ -400,6 +400,10 @@ public class AlarmInfoActivity extends CustomPreferencesActivity implements View
             input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
             input.setText(Integer.toString(exact(bar)));
             input.selectAll();
+            if (bar != volumeSeekBar) {
+                input.setSelectAllOnFocus(true);
+                input.setOnClickListener(ignored -> input.selectAll());
+            }
             boolean ru = "ru".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
             String unit = bar == volumeSeekBar ? "%" : bar == snoozeSeekBar ? (ru ? "мин" : "min") : (ru ? "с" : "s");
             String range = "0–" + limit + " " + unit;

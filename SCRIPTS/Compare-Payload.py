@@ -4,7 +4,7 @@ from pathlib import Path
 from sys import argv
 from zipfile import ZipFile
 
-SIGNED = "c8192a6e78e46934d3ae14f5bd643a7a20941d7b18f92cbd78c3656449793970"
+SIGNED = "6a722f4d7af58588463f26006bde357adfdf8be5c2f2c04f81730fa0be2fb9b8"
 V1 = {"META-INF/MANIFEST.MF", "META-INF/OMRADE-R.SF", "META-INF/OMRADE-R.RSA"}
 
 
@@ -26,6 +26,6 @@ if __name__ == "__main__":
     ref = payload(argv[2], True)
     new = payload(argv[1], False)
     changed = sorted(k for k in set(ref) | set(new) if ref.get(k) != new.get(k))
-    if changed or len(ref) != 402:
+    if changed or len(ref) != 410:
         raise SystemExit("Payload mismatch " + str(changed))
-    print("PASS 402 matching entries. Check the signature separately with apksigner.")
+    print("PASS 410 matching entries. Check the signature separately with apksigner.")

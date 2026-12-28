@@ -8,6 +8,7 @@ internal object NotificationOptions {
     const val MESSAGE = "alarm_time_message"
     const val COUNTDOWN = "alarm_card_countdown"
     const val SWIPE = "alarm_swipe_to_stop"
+    const val WEAR = com.omrade.alarmin.PlatformAlarm.WEAR
     const val SKIP = "alarm_skip_upcoming"
     const val WAKE = "alarm_wake_screen"
     const val AUTO_NEW = "alarm_auto_new"
@@ -15,7 +16,7 @@ internal object NotificationOptions {
     const val LEAD = "alarm_notice_lead"
     const val AFTER = "alarm_notice_after"
     const val MAX_MINUTES = 999 * 60 + 59
-    private val keys = listOf(MESSAGE, COUNTDOWN, SWIPE, SKIP, WAKE)
+    private val keys = listOf(MESSAGE, COUNTDOWN, SWIPE, SKIP, WAKE, WEAR)
 
     fun showMessage(context: Context) =
         DatabaseSnapshots.notificationPreferences(context).getBoolean(MESSAGE, false)

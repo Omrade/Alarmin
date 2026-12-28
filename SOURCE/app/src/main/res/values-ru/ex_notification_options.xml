@@ -1,5 +1,8 @@
 <resources>
     <string name="ex_notification_options">Уведомления</string>
+    <string name="alarm_wear">Передавать уведомления на часы Wear OS</string>
+    <string name="alarm_wear_summary">Разрешить передачу уведомлений срабатывающего будильника на подключённые часы Wear OS</string>
+    <string name="alarm_wear_channel">Будильники для Wear OS</string>
     <string name="ex_alarm_message">Уведомление о времени до будильника</string>
     <string name="ex_alarm_message_summary">Показывать оставшееся время до сигнала при включении или изменении будильника и в системной шторке</string>
     <string name="ex_alarm_countdown">Время до сигнала на карточке</string>

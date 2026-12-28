@@ -1,11 +1,11 @@
 {
   "app": "Alarmin",
   "application_id": "com.omrade.alarmin",
-  "version": "1.0.0",
-  "version_code": 6,
-  "source_revision": "26814a15052e386dd7cf05f91f47a9a736ccef08",
+  "version": "1.0.1",
+  "version_code": 7,
+  "source_revision": "SOURCE_FILES.sha256:c614b86026d9e3646eeda2e4971a02bde4af3504b53263f50ff36e08402b3e1c",
   "report_sha256": "cd09af0e404d80bd58c11163de34f4e9b833f1dc2fcf7eb27e8cfff178d024cb",
-  "apk_sha256": "c8192a6e78e46934d3ae14f5bd643a7a20941d7b18f92cbd78c3656449793970",
+  "apk_sha256": "6a722f4d7af58588463f26006bde357adfdf8be5c2f2c04f81730fa0be2fb9b8",
   "source_review_date": "2026-12-28",
   "native": {
     "coordinate": "androidx.graphics:graphics-path:1.1.0",

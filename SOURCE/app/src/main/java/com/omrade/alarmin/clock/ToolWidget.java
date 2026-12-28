@@ -58,7 +58,7 @@ final class ToolWidget {
         return views;
     }
 
-    private static String zone(String city) {
+    static String zone(String city) {
         int alias = city.indexOf('#');
         return alias < 0 ? city : city.substring(0, alias);
     }

@@ -125,6 +125,7 @@ public final class RingControl {
 
     public static final class Item {
         public final long id, time;
+        public final int autostopSeconds;
         public final String name;
         public final boolean ringing, snoozeAllowed;
         private final AlertInfo entry;
@@ -136,6 +137,7 @@ public final class RingControl {
             AlarmInfo alarm = entry.getAlarmInfo();
             id = alarm.getId();
             time = alarm.getNextMillis();
+            autostopSeconds = alarm.getAutostopSeconds();
             name = row.isNull(0) ? "" : row.getString(0);
             inserted = row.getString(1);
             snoozeMinutes = row.getInt(2);

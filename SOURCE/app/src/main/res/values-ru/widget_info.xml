@@ -1,0 +1,22 @@
+<resources>
+    <string name="widget_info_title">Дополнительная информация</string>
+    <string name="widget_info_date">Показывать дату и день недели</string>
+    <string name="widget_info_date_format">Формат даты</string>
+    <string name="widget_info_alarm">Показывать ближайший будильник</string>
+    <string name="widget_info_alarm_format">Формат ближайшего будильника</string>
+    <string name="widget_info_style">Стиль дополнительных подписей</string>
+    <string name="widget_info_hint">Будильник появится, когда есть активный сигнал. Время сигнала местное.</string>
+    <string-array name="widget_info_styles">
+        <item>Авто</item>
+        <item>Material</item>
+        <item>Классический</item>
+        <item>Римский</item>
+        <item>Механический</item>
+    </string-array>
+    <string-array name="widget_info_alarms">
+        <item>08:16</item>
+        <item>Сегодня / завтра · 08:16</item>
+        <item>Вт 08:16</item>
+        <item>31.12 08:16</item>
+    </string-array>
+</resources>

@@ -33,7 +33,7 @@ public final class WidgetOpacity {
             if (new ComponentName(context, ClockWidgetProvider.class).equals(info.provider)) {
                 if (!ClockWidgetProvider.publish(context, manager, id, opacity)) return false;
             } else if (new ComponentName(context, AlarmWidgetProvider.class).equals(info.provider)) {
-                manager.updateAppWidget(id, AlarmWidgetProvider.preview(context, opacity));
+                manager.updateAppWidget(id, AlarmWidgetProvider.forHost(context, id, opacity));
             } else return false;
             // Do not advance the slider's saved value if preparing or sending RemoteViews failed.
             prefs(context).edit().putInt(key(id), opacity).apply();

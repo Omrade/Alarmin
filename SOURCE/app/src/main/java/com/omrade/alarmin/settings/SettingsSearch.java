@@ -237,6 +237,7 @@ public final class SettingsSearch {
                 add(R.string.cs_skip, R.string.cs_skip_detail,
                         "пропуск будильника смахиванием уведомления свайп пропустить skip swipe");
             }
+            add(R.string.alarm_wear, R.string.alarm_wear_summary, "часы уведомления будильник watch wear os");
             add(R.string.ex_alarm_countdown, R.string.ex_alarm_countdown_summary, "обратный отсчет countdown");
             add(R.string.cs_channels, 0, "каналы уведомлений разрешения android notification channels");
         }

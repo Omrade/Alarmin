@@ -1,0 +1,22 @@
+<resources>
+    <string name="widget_info_title">Additional information</string>
+    <string name="widget_info_date">Show date and day of week</string>
+    <string name="widget_info_date_format">Date format</string>
+    <string name="widget_info_alarm">Show next alarm</string>
+    <string name="widget_info_alarm_format">Next alarm format</string>
+    <string name="widget_info_style">Caption style</string>
+    <string name="widget_info_hint">The next alarm is shown when active, in the local time of the phone.</string>
+    <string-array name="widget_info_styles">
+        <item>Auto</item>
+        <item>Material</item>
+        <item>Classic</item>
+        <item>Roman</item>
+        <item>Mechanical</item>
+    </string-array>
+    <string-array name="widget_info_alarms">
+        <item>08:16</item>
+        <item>Today / tomorrow · 08:16</item>
+        <item>Tue 08:16</item>
+        <item>31.12 08:16</item>
+    </string-array>
+</resources>

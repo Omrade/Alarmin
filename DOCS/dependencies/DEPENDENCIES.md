@@ -1,13 +1,13 @@
-# Alarmin 1.0.0 · Зависимости / Dependencies
+# Alarmin 1.0.1 · Зависимости / Dependencies
 
 [Машинный перечень / Machine-readable inventory](dependencies.json) · [Проверка / Verifier](verify_dependencies.py)
 
-**Android · com.omrade.alarmin · versionCode 6 · 2026-12-28**
+**Android · com.omrade.alarmin · versionCode 7 · 2026-12-28**
 
 | Вход / Input | Идентификатор / Identifier |
 |---|---|
-| Исходная ревизия / Source revision | `26814a15052e386dd7cf05f91f47a9a736ccef08` |
-| `Alarmin-1.0.0-Stable.apk` · SHA-256 | `c8192a6e78e46934d3ae14f5bd643a7a20941d7b18f92cbd78c3656449793970` |
+| SHA-256 SOURCE_FILES.sha256 | `c614b86026d9e3646eeda2e4971a02bde4af3504b53263f50ff36e08402b3e1c` |
+| `Alarmin-1.0.1.apk` · SHA-256 | `6a722f4d7af58588463f26006bde357adfdf8be5c2f2c04f81730fa0be2fb9b8` |
 | AGP 9.4.1 · `release/collectReleaseDependencies/dependencies.pb` · SHA-256 | `cd09af0e404d80bd58c11163de34f4e9b833f1dc2fcf7eb27e8cfff178d024cb` |
 
 ## Область проверки
@@ -68,8 +68,8 @@ Run the appropriate command from this directory. The first checks internal consi
 
 ```sh
 python verify_dependencies.py
-python verify_dependencies.py --apk Alarmin-1.0.0-Stable.apk
-python verify_dependencies.py --report dependencies.pb --cache files-2.1 --apk Alarmin-1.0.0-Stable.apk
+python verify_dependencies.py --apk Alarmin-1.0.1.apk
+python verify_dependencies.py --report dependencies.pb --cache files-2.1 --apk Alarmin-1.0.1.apk
 python verify_dependencies.py --sources sources --cpp graphics/graphics-path/src/main/cpp
 ```
 

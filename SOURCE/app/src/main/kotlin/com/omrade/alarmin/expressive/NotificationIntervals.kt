@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,7 +35,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -179,24 +176,18 @@ private fun CustomInterval(lead: Boolean, selected: Int, stack: Boolean, onChang
     val empty = hours.isEmpty() && minutes.isEmpty()
     val missing = !empty && !invalidMinute && positiveInterval(hours, minutes) == null
     val field: @Composable (Boolean, Modifier) -> Unit = { hour, modifier ->
-        OutlinedTextField(
-            if (hour) hours else minutes,
-            { value ->
-                val limit = if (hour) 3 else 2
-                if (value.length <= limit && value.all { it in '0'..'9' }) {
-                    if (hour) hours = value else minutes = value
-                    positiveInterval(hours, minutes)?.let(onChange)
-                }
-            },
+        DurationDigits(
+            value = if (hour) hours else minutes,
+            maximum = if (hour) 999 else 99,
             modifier = modifier,
-            label = { Text(if (hour) settingsCopy("Hours", "Часы") else settingsCopy("Minutes", "Минуты")) },
-            placeholder = { Text("0") },
-            singleLine = true,
+            label = if (hour) settingsCopy("Hours", "Часы") else settingsCopy("Minutes", "Минуты"),
+            placeholder = "0",
             isError = missing || !hour && invalidMinute,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number, imeAction = if (hour) ImeAction.Next else ImeAction.Done,
-            ),
-        )
+            imeAction = if (hour) ImeAction.Next else ImeAction.Done,
+        ) { value ->
+            if (hour) hours = value else minutes = value
+            positiveInterval(hours, minutes)?.let(onChange)
+        }
     }
     if (stack) {
         field(true, Modifier.fillMaxWidth())

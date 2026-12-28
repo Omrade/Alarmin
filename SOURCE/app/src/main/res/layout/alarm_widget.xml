@@ -1,73 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/alarm_widget_layout"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@android:color/black"
-    android:gravity="center"
-    android:orientation="vertical" >
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        tools:ignore="UselessParent" >
-
-        <ImageView
-            android:id="@+id/alarm_widget_state_image"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingBottom="12dip"
-            android:paddingLeft="8dip"
-            android:paddingRight="8dip"
-            android:paddingTop="12dip"
-            android:src="@drawable/alarm_state"
-            tools:ignore="ContentDescription" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" >
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal" >
-                
-                <TextView
-                    android:id="@+id/alarm_widget_time_text"
-                    style="@style/AlarmTimeText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:singleLine="true"
-                    android:text="00:00"
-                    android:textSize="26sp"
-                    tools:ignore="HardcodedText" />
-
-                <TextView
-                    android:id="@+id/alarm_widget_time_ampm"
-                    style="@style/AlarmTimeText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:singleLine="true"
-                    android:text="AM"
-                    android:textSize="16sp"
-                    tools:ignore="HardcodedText" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/alarm_widget_date_text"
-                style="@style/ListItemDetailText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:singleLine="true"
-                android:text="@string/app_name"
-                android:textSize="16sp"
-                tools:ignore="HardcodedText" />
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@android:color/black" android:gravity="center_vertical"
+    android:orientation="horizontal" android:baselineAligned="false"
+    android:paddingHorizontal="3dp">
+    <ImageView
+        android:id="@+id/alarm_widget_state_image"
+        android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:scaleType="centerInside" android:importantForAccessibility="no"
+        android:src="@drawable/alarm_state"/>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="3"
+        android:layout_height="match_parent" android:paddingStart="2dp"
+        android:orientation="vertical" android:gravity="center_vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="3" android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:id="@+id/alarm_widget_time_text" style="@style/WidgetAlarmTime"
+                android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="3" android:gravity="start|bottom"/>
+            <TextView android:id="@+id/alarm_widget_time_ampm" style="@style/WidgetAlarmTime"
+                android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1" android:gravity="start|bottom" android:autoSizeMaxTextSize="16sp"/>
         </LinearLayout>
+        <TextView android:id="@+id/alarm_widget_date_text" style="@style/WidgetAlarmTime"
+            android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="2" android:gravity="start|top"
+            android:autoSizeMaxTextSize="16sp" android:fontFamily="sans-serif"/>
     </LinearLayout>
-
 </LinearLayout>

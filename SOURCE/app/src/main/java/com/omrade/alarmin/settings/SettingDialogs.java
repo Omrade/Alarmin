@@ -48,6 +48,7 @@ final class SettingDialogs {
         EditText field = new EditText(row.getContext());
         field.setInputType(InputType.TYPE_CLASS_NUMBER);
         field.setSelectAllOnFocus(true);
+        field.setOnClickListener(v -> field.selectAll());
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(digits)});
         field.setText(Integer.toString(value));
         field.setContentDescription(row.getContext().getString(unit));

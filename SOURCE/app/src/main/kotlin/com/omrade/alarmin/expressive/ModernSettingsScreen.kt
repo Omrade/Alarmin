@@ -528,8 +528,10 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 if (active != null && current.getInt(NotificationOptions.MESSAGE) != 0) {
                     UpcomingSettings(current, ::patch) { dialog = it }
                 }
+                if (active == null) WearAlarmSetting(current, ::patch, hasNotification, ::requestNotifications)
             }
             if (active != null) SettingsGroup(settingsCopy("Display", "Отображение")) {
+                WearAlarmSetting(current, ::patch, hasNotification, ::requestNotifications)
                 NotificationToggle(NotificationOptions.COUNTDOWN, R.string.ex_alarm_countdown,
                     R.string.ex_alarm_countdown_summary, current, ::patch)
                 SettingsLink(settingsCopy("Notification channels", "Каналы уведомлений"),
@@ -1133,6 +1135,14 @@ private fun InterfaceDensity.label(): String = when (this) {
     InterfaceDensity.STANDARD -> settingsCopy("Standard", "Стандартный")
     InterfaceDensity.MODERATE -> settingsCopy("Moderate", "Умеренный")
     InterfaceDensity.COMPACT -> settingsCopy("Compact", "Компактный")
+}
+
+@Composable
+private fun WearAlarmSetting(values: Bundle, patch: (String, Int) -> Unit, allowed: Boolean, request: () -> Unit) {
+    NotificationToggle(NotificationOptions.WEAR, R.string.alarm_wear, R.string.alarm_wear_summary, values) { key, value ->
+        patch(key, value)
+        if (value != 0 && !allowed) request()
+    }
 }
 
 @Composable

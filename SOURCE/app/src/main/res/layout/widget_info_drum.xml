@@ -1,0 +1,3 @@
+<TextClock xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_info_date" style="@style/WidgetCaption"
+    android:fontFamily="monospace" android:textStyle="bold" android:letterSpacing="0"/>

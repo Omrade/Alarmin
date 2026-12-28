@@ -30,6 +30,7 @@ public class AlarmWidgetProvider extends AppWidgetProvider implements Tables.Ala
 		Intent update = new Intent(context, AlarmWidgetProvider.class);
 		update.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds);
 		update.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+        update.putExtra("refreshClockCaptions", true);
 		context.sendBroadcast(update);
 	}
 
@@ -44,7 +45,16 @@ public class AlarmWidgetProvider extends AppWidgetProvider implements Tables.Ala
 				}
 			}
 		}
-		super.onReceive(context, intent);
+		// AppWidgetProvider skips onUpdate for an empty ID array. Clock-only hosts still need this.
+        if (AppWidgetManager.ACTION_APPWIDGET_UPDATE.equals(intent.getAction())
+                && intent.getBooleanExtra("refreshClockCaptions", false)) {
+            try {
+                com.omrade.alarmin.clock.ClockWidgetProvider.refreshAlarms(context);
+            } catch (RuntimeException error) {
+                android.util.Log.w("AlarminClocks", "Could not refresh alarm labels", error);
+            }
+        }
+        super.onReceive(context, intent);
 	}
 
     @Override public void onDeleted(Context context, int[] ids) {
@@ -72,8 +82,22 @@ public class AlarmWidgetProvider extends AppWidgetProvider implements Tables.Ala
 
         int fallback = defaultOpacity(context);
         for (int id : appWidgetIds) {
-            appWidgetManager.updateAppWidget(id, preview(context, WidgetOpacity.read(context, id, fallback)));
+            appWidgetManager.updateAppWidget(id, forHost(context, id, WidgetOpacity.read(context, id, fallback)));
         }
+    }
+
+    @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+        onUpdate(context, manager, new int[]{id});
+    }
+
+    public static RemoteViews forHost(Context context, int id, int opacity) {
+        Bundle options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id);
+        int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+        var views = preview(context, opacity);
+        boolean tiny = width > 0 && width < 82;
+        views.setViewVisibility(R.id.alarm_widget_state_image, tiny ? android.view.View.GONE : android.view.View.VISIBLE);
+        views.setViewVisibility(R.id.alarm_widget_date_text, tiny ? android.view.View.GONE : android.view.View.VISIBLE);
+        return views;
     }
 
     public static RemoteViews preview(Context context, int opacity) {
@@ -126,11 +150,17 @@ public class AlarmWidgetProvider extends AppWidgetProvider implements Tables.Ala
 		// time_text
 		views.setTextViewText(R.id.alarm_widget_time_text, timeText);
 		views.setTextViewText(R.id.alarm_widget_time_ampm, timeAMPM);
-		// views.setTextColor(R.id.alarm_widget_time_text, color);
+		// Both surfaces are dark, independent of the host theme. Keep state colours on the icon.
+        int ink = modern ? context.getColor(R.color.widget_alarm_time) : context.getColor(R.color.widget_alarm_classic);
+        views.setTextColor(R.id.alarm_widget_time_text, ink);
+        views.setTextColor(R.id.alarm_widget_time_ampm, ink);
+        views.setViewVisibility(R.id.alarm_widget_time_ampm,
+                android.text.TextUtils.isEmpty(timeAMPM) ? android.view.View.GONE : android.view.View.VISIBLE);
 		// alert_time_text
 		views.setTextViewText(R.id.alarm_widget_date_text, dateText != null ? dateText
 				: context.getString(R.string.app_name));
-		views.setTextColor(R.id.alarm_widget_date_text, color);
+		views.setTextColor(R.id.alarm_widget_date_text,
+                modern || Color.luminance(color) > .27f ? color : 0xffdedede);
         return views;
     }
 }

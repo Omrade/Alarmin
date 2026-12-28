@@ -212,6 +212,7 @@ internal fun applySetting(context: Context, key: String) {
         NotificationOptions.MESSAGE, NotificationOptions.SKIP,
         NotificationOptions.LEAD, NotificationOptions.AFTER -> PlatformAlarm.refreshUpcoming(context)
         NotificationOptions.WAKE -> DatabaseSnapshots.syncWakePreference(context)
+        NotificationOptions.WEAR -> PlatformAlarm.refreshWear(context)
         "widget_transp_percent" -> AlarmWidgetProvider.updateAllWidgets(context)
         "birthdays_notify_enabled", "birthdays_notify_time_minutes", "birthdays_notify_before_days",
         "birthdays_notify_before_days_everyday", "birthdays_notify_sound_flag",

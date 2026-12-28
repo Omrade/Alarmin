@@ -44,6 +44,7 @@ import java.util.Map;
 /** Android adapter shared by the two shells and the alert service. */
 public final class PlatformAlarm {
     private static final String LOG = "AlarminPlatform";
+    public static final String WEAR = "alarm_wear_os";
     private static final String RING_CHANNEL = "alarm";
     private static final String STATUS_CHANNEL = "alarmin_alarm_status";
     private static final String DELIVERY_TIME = "scheduled_at";
@@ -699,6 +700,7 @@ public final class PlatformAlarm {
         } catch (RuntimeException ignored) {
             // A vendor diagnostic failure must not interrupt playback.
         }
+        if (!preview) WearAlarm.publish(service, currentStop);
         if (currentSwipe != null) currentSwipe.showControl(service, name, show);
 
         var process = new ActivityManager.RunningAppProcessInfo();
@@ -738,11 +740,21 @@ public final class PlatformAlarm {
         }
     }
 
+    // Both settings screens persist changes on a worker. Queue identity belongs to the main thread.
+    public static void refreshWear(Context context) {
+        Context app = context.getApplicationContext();
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            WearAlarm.refresh(app, currentStop);
+            if (currentSwipe != null) currentSwipe.refreshLocalOnly(app);
+        });
+    }
+
     public static void finishAlertActivity(Context context) {
         Uri key = currentStop;
         currentStop = null;
         SwipeStop swipe = currentSwipe;
         currentSwipe = null;
+        WearAlarm.clear(context);
         if (swipe != null) swipe.clear(context);
         if (key != null) sendInternal(context, new Intent(FINISH_ACTION).putExtra(STOP_TOKEN, key.toString()));
     }
@@ -867,11 +879,31 @@ public final class PlatformAlarm {
                 boolean ru = "ru".equals(context.getResources().getConfiguration().getLocales().get(0).getLanguage());
                 manager.notify(SWIPE_CONTROL, controlId, statusNotification(context)
                         .setCategory(Notification.CATEGORY_ALARM)
+                        .setLocalOnly(WearAlarm.posted())
                         .setContentTitle(name).setContentText(ru ? "Смахните, чтобы остановить сигнал" : "Swipe to stop alarm")
                         .setVisibility(Notification.VISIBILITY_PRIVATE)
                         .setContentIntent(show).setDeleteIntent(delete).build());
             } catch (RuntimeException error) {
                 Log.w(LOG, "Optional swipe control unavailable", error);
+            }
+        }
+
+        // While the watch has its own actions, keep the separate swipe target on the phone.
+        // Only update a still-visible card. Reposting a dismissed card could race StopReceiver.
+        void refreshLocalOnly(Context context) {
+            try {
+                var manager = context.getSystemService(NotificationManager.class);
+                for (var entry : manager.getActiveNotifications()) {
+                    if (entry.getId() != controlId || !SWIPE_CONTROL.equals(entry.getTag())) continue;
+                    Notification control = entry.getNotification();
+                    if (((control.flags & Notification.FLAG_LOCAL_ONLY) != 0) != WearAlarm.posted()) {
+                        manager.notify(SWIPE_CONTROL, controlId, Notification.Builder.recoverBuilder(context, control)
+                                .setLocalOnly(WearAlarm.posted()).setOnlyAlertOnce(true).build());
+                    }
+                    return;
+                }
+            } catch (RuntimeException unavailable) {
+                Log.w(LOG, "Could not update swipe control routing", unavailable);
             }
         }
 
@@ -890,6 +922,7 @@ public final class PlatformAlarm {
         public void onReceive(Context context, Intent intent) {
             Uri key = intent.getData();
             if (key == null || !key.equals(currentStop)) return;
+            if (WearAlarm.handle(context, intent)) return;
             Intent command = new Intent(STOP_ACTION).putExtra(STOP_TOKEN, key.toString());
             if (DELETE_ACTION.equals(intent.getAction())) {
                 SwipeStop swipe = currentSwipe;
