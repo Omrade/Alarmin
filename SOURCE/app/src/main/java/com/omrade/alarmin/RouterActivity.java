@@ -14,13 +14,15 @@ public final class RouterActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         UiSettings.applyIcon(this);
-        int page = 0;
-        if (getComponentName().getClassName().equals(RouterActivity.class.getName())) {
+        int page = -1;
+        if (getComponentName().getClassName().equals(RouterActivity.class.getName()) && getIntent().hasExtra("tab")) {
             int requested = getIntent().getIntExtra("tab", 0);
+            page = 0;
             if ((requested == 1 && UiSettings.tasks(this)) || (requested == 2 && UiSettings.events(this))) page = requested;
         }
         Intent next = new Intent(this, UiSettings.expressive(this) ? ExpressiveMainActivity.class : MainActivity.class);
-        startActivity(next.putExtra("tab", page).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        if (page >= 0) next.putExtra("tab", page);
+        startActivity(next.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         finish();
     }
 }

@@ -1,0 +1,13 @@
+<resources>
+    <item type="id" name="classic_tabs" />
+    <item type="id" name="classic_tab_alarms" />
+    <item type="id" name="classic_tab_tasks" />
+    <item type="id" name="classic_tab_events" />
+    <item type="id" name="classic_tab_stopwatch" />
+    <item type="id" name="classic_tab_timer" />
+    <item type="id" name="classic_tab_world" />
+    <!-- Also used by each tool's visibility preference in Classic settings. -->
+    <item type="id" name="a4_timer" />
+    <item type="id" name="a4_stopwatch" />
+    <item type="id" name="a4_world" />
+</resources>

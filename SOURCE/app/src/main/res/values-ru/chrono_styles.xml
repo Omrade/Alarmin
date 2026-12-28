@@ -1,0 +1,12 @@
+<resources>
+    <string name="chrono_style">Стиль часов</string>
+    <string name="chrono_timer_style">Стиль таймера</string>
+    <string name="chrono_stopwatch_style">Стиль секундомера</string>
+    <string-array name="chrono_styles">
+        <item>Современный</item>
+        <item>Классические часы</item>
+        <item>Римские часы</item>
+        <item>Колесо</item>
+        <item>Механические барабаны</item>
+    </string-array>
+</resources>

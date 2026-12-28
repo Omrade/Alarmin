@@ -76,6 +76,10 @@ public final class DatabaseSnapshots {
         "notify_sound_flag", "notify_vibrate_flag", "repeat_id", "everyweek_exclude_mask",
         "everymonth_include_mask", "schedule_workdays", "schedule_holidays", "insert_datetime"
     };
+    // Separate from the original projection: snapshots 33–35 have no task metadata.
+    private static final String[] TASK_METADATA = {
+        "parent_id", "due_day", "trashed_at", "trashed_by"
+    };
     private static final String[] SETTINGS_COLUMNS = {
         "_id", "theme_id", "show_tabs_menu", "show_tabs_panel", "ignore_screen_rotation",
         "use_device_sound_profiles", "alarm_icon_in_statusbar", "alarm_notify_in_statusbar",
@@ -597,6 +601,24 @@ public final class DatabaseSnapshots {
         addInteger(db, "alarms", RAMP, 0);
     }
 
+    // SQLiteOpenHelper wraps onCreate/onUpgrade, including user_version, in one transaction.
+    // Avoid rebuilding any table. A conflicting extension or I/O failure rolls back the migration.
+    static void addTaskColumns(SQLiteDatabase db) {
+        for (String column : TASK_METADATA)
+            db.execSQL("ALTER TABLE tasks ADD COLUMN " + column + " INTEGER NOT NULL DEFAULT 0");
+    }
+
+    private static final String INVALID_TASK =
+            "SELECT 1 FROM tasks t LEFT JOIN tasks p ON t.parent_id=p._id WHERE "
+            + "typeof(t.parent_id)<>'integer' OR typeof(t.due_day)<>'integer' OR "
+            + "typeof(t.trashed_at)<>'integer' OR typeof(t.trashed_by)<>'integer' OR "
+            + "t.parent_id<0 OR t.trashed_at<0 OR t.due_day NOT BETWEEN -719162 AND 2932896 OR "
+            + "(t._id=0 AND (t.parent_id<>0 OR t.due_day<>0 OR t.trashed_at<>0)) OR "
+            + "(t.parent_id<>0 AND (p._id IS NULL OR p.parent_id<>0 OR (t.trashed_at=0 AND p.trashed_at<>0))) OR "
+            + "(t.trashed_at=0 AND t.trashed_by<>0) OR "
+            + "(t.trashed_at<>0 AND t.trashed_by<>t._id AND "
+            + "(t.parent_id=0 OR t.trashed_by<>t.parent_id OR p.trashed_at<>t.trashed_at)) LIMIT 1";
+
     private static final String[] UI_OPTIONS = {"expressive", "tasks", "events", "nearest"};
     private static final String APPEARANCE = "alarmin_expressive";
     private static final String MODE = "appearance_mode";
@@ -677,7 +699,7 @@ public final class DatabaseSnapshots {
                 edit.putBoolean(key, snapshotOption(row, key, 0, 1, WAKE.equals(key) ? 1 : 0) == 1);
             edit.putInt(LEAD, snapshotOption(row, LEAD, 0, 59999, 0));
             edit.putInt(AFTER, snapshotOption(row, AFTER, -1, 59999, -1));
-            if (database.getVersion() == SCHEMA_VERSION && row.getColumnIndex(MODE) >= 0) {
+            if (database.getVersion() >= 35 && row.getColumnIndex(MODE) >= 0) {
                 String mode = row.getString(row.getColumnIndexOrThrow(MODE));
                 if (!"light".equals(mode) && !"dark".equals(mode) && !"system".equals(mode))
                     throw new IOException("Invalid appearance mode");
@@ -930,6 +952,8 @@ public final class DatabaseSnapshots {
     private static void copyTable(Context context, SQLiteDatabase from, SQLiteDatabase to, String table,
             String[] required, boolean export) throws IOException {
         List<String> projection = new ArrayList<>(Arrays.asList(required));
+        if ("tasks".equals(table) && from.getVersion() >= 36)
+            projection.addAll(Arrays.asList(TASK_METADATA));
         if ("alarms".equals(table)) {
             for (String column : new String[]{STRENGTH, RAMP})
                 if (hasColumn(from, table, column)) projection.add(column);
@@ -1093,7 +1117,7 @@ public final class DatabaseSnapshots {
         try (SQLiteDatabase database = openReadOnly(file)) {
             int version = database.getVersion();
             if (version < LEGACY_SCHEMA_VERSION || version > SCHEMA_VERSION) {
-                throw new IOException("The snapshot requires schema version 33, 34 or 35");
+                throw new IOException("The snapshot requires schema version 33 to 36");
             }
             try (Cursor metadata = database.rawQuery("SELECT type, name, sql FROM sqlite_master", null)) {
                 while (metadata.moveToNext()) {
@@ -1113,6 +1137,11 @@ public final class DatabaseSnapshots {
             }
             verifyColumns(database, "alarms", ALARM_COLUMNS);
             verifyColumns(database, "tasks", TASK_COLUMNS);
+            if (version >= 36) {
+                try (Cursor invalid = database.rawQuery(INVALID_TASK, null)) {
+                    if (invalid.moveToFirst()) throw new IOException("Invalid task metadata or hierarchy");
+                }
+            }
             verifyColumns(database, "settings", SETTINGS_COLUMNS);
             if (version >= 34) verifyColumns(database, "events", EVENT_COLUMNS);
             try (Cursor check = database.rawQuery("PRAGMA integrity_check", null)) {
@@ -1135,10 +1164,12 @@ public final class DatabaseSnapshots {
             }
         }
         Set<String> known = new HashSet<>(Arrays.asList(expected));
+        if ("tasks".equals(table) && database.getVersion() >= 36)
+            known.addAll(Arrays.asList(TASK_METADATA));
         if (!columns.containsAll(known)) throw new IOException("Missing required columns in " + table);
         if ("alarms".equals(table)) known.addAll(Arrays.asList(STRENGTH, RAMP));
         if ("settings".equals(table)) {
-            known.addAll(Arrays.asList(EXPORTED_OPTIONS).subList(0, database.getVersion() < SCHEMA_VERSION
+            known.addAll(Arrays.asList(EXPORTED_OPTIONS).subList(0, database.getVersion() < 35
                     ? 7 : EXPORTED_OPTIONS.length));
         }
         if (!known.containsAll(columns)) throw new IOException("Unsupported extension in " + table);

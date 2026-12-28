@@ -4,20 +4,6 @@
       tools:context="com.omrade.alarmin.AlarmActivity">
 
     <item
-            android:id="@+id/action_pager"
-            android:icon="@drawable/action_birthday"
-            android:orderInCategory="100"
-            android:showAsAction="always|withText"
-            android:title="@string/birthdays">
-        <menu>
-            <item
-                    android:id="@+id/dummy"
-                    android:title="@string/settings">
-                <!-- Не убирай, иначе MenuItem.getSubMenu() вернет false -->
-            </item>
-        </menu>
-    </item>
-    <item
             android:id="@+id/action_test"
             android:visible="false"
             android:title="Test odnako!"/>

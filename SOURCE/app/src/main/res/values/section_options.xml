@@ -1,0 +1,31 @@
+<resources>
+    <item type="id" name="a4_subtasks"/>
+    <item type="id" name="a4_task_swipes"/>
+    <item type="id" name="a4_task_swipe_left"/>
+    <item type="id" name="a4_task_swipe_right"/>
+    <string name="a4_section_labels">Section labels</string>
+    <string name="a4_subtasks">Subtasks</string>
+    <string name="a4_task_swipes">Swipe tasks</string>
+    <string name="a4_task_swipe_left">Swipe left</string>
+    <string name="a4_task_swipe_right">Swipe right</string>
+    <string name="a4_trash">Trash</string>
+    <string-array name="a4_swipe_actions">
+        <item>Do nothing</item>
+        <item>Move to trash</item>
+        <item>Set due date to today</item>
+    </string-array>
+    <string-array name="a4_label_modes">
+        <item>Show names</item>
+        <item>Icons only</item>
+    </string-array>
+    <string name="a4_dial_theme">Clock face appearance</string>
+    <string name="a4_drum_theme">Mechanical drum appearance</string>
+    <string-array name="a4_face_modes">
+        <item>Automatic</item>
+        <item>Light</item>
+        <item>Dark</item>
+    </string-array>
+    <item type="id" name="a4_section_labels"/>
+    <item type="id" name="a4_dial_theme"/>
+    <item type="id" name="a4_drum_theme"/>
+</resources>

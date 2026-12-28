@@ -13,6 +13,7 @@
 
         <RelativeLayout
                 android:id="@+id/state_layout"
+                android:focusable="false"
                 android:layout_width="56dp"
                 android:layout_height="56dp">
 
@@ -59,6 +60,14 @@
                     android:textSize="22sp"
                     tools:ignore="HardcodedText"/>
 
+            <TextView
+                    android:id="@+id/task_due_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="15sp"
+                    android:visibility="gone" />
+
             <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -86,6 +95,16 @@
                         tools:ignore="HardcodedText"/>
             </LinearLayout>
         </LinearLayout>
+
+        <ImageButton
+                android:id="@+id/task_child_action"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/task_add_child"
+                android:focusable="false"
+                android:tint="?android:attr/textColorPrimary"
+                android:visibility="gone" />
 
         <TextView
                 android:id="@+id/id_textview"

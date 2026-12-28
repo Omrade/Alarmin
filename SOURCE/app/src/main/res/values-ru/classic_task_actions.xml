@@ -1,0 +1,22 @@
+<resources>
+    <string name="task_due">Срок выполнения</string>
+    <string name="task_no_due">Без срока</string>
+    <string name="task_due_fmt">Срок — %s</string>
+    <string name="task_set_today">Срок на сегодня</string>
+    <string name="task_cleared">Срок установлен на сегодня</string>
+    <string name="task_move_bin">В корзину</string>
+    <string name="task_moved_undo">В корзине · Отменить</string>
+    <string name="task_blocked_change">Сначала разблокируйте задачу и её подзадачи.</string>
+    <string name="task_restore_bin">Восстановить</string>
+    <string name="task_empty_bin">Очистить корзину</string>
+    <string name="task_bin_empty">Корзина пуста</string>
+    <string name="task_empty_bin_confirm">Все задачи в корзине будут удалены безвозвратно.</string>
+    <string name="task_purge_bin">Удалить навсегда</string>
+    <string name="task_purge_confirm">Задача и все её подзадачи из корзины будут удалены безвозвратно.</string>
+    <string name="task_add_child">Добавить подзадачу</string>
+    <string name="task_expand">Показать подзадачи</string>
+    <string name="task_collapse">Свернуть подзадачи</string>
+    <string name="task_child_fmt">Подзадача · %s</string>
+    <string name="task_complete">Завершить задачу</string>
+    <string name="task_reopen">Вернуть в работу</string>
+</resources>

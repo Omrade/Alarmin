@@ -1,0 +1,96 @@
+<resources>
+    <string name="world_add">Add city</string>
+    <string name="world_local">Local time</string>
+    <string name="world_difference">%1$s from local time</string>
+    <string name="world_search">City, country or zone</string>
+    <string name="world_empty">No matching cities</string>
+    <string name="world_remove">Remove %1$s</string>
+    <string name="world_up">Move %1$s up</string>
+    <string name="world_down">Move %1$s down</string>
+    <string name="world_utc">Coordinated Universal Time</string>
+    <string name="world_unknown">Time zone unavailable on this device</string>
+    <string name="world_clear">Clear search</string>
+    <string name="world_close">Close search</string>
+    <string name="world_choose">Add %1$s · %2$s</string>
+    <!-- Shared IANA rules for populous cities without a separate zone record. -->
+    <string-array name="world_alias_ids" translatable="false">
+        <item>Europe/Moscow#saint_petersburg</item>
+        <item>Europe/Moscow#kazan</item>
+        <item>Europe/Moscow#nizhny_novgorod</item>
+        <item>Europe/Moscow#rostov_on_don</item>
+        <item>Europe/Moscow#sochi</item>
+        <item>Europe/Moscow#murmansk</item>
+        <item>Asia/Yekaterinburg#ufa</item>
+        <item>Asia/Yekaterinburg#chelyabinsk</item>
+        <item>Asia/Yekaterinburg#perm</item>
+        <item>Asia/Yekaterinburg#tyumen</item>
+        <item>Asia/Shanghai#beijing</item>
+        <item>Asia/Shanghai#shenzhen</item>
+        <item>Asia/Tokyo#osaka</item>
+        <item>Asia/Kolkata#delhi</item>
+        <item>Asia/Kolkata#mumbai</item>
+        <item>Asia/Dubai#abu_dhabi</item>
+        <item>Asia/Riyadh#mecca</item>
+        <item>Asia/Jerusalem#tel_aviv</item>
+        <item>Europe/Istanbul#ankara</item>
+        <item>America/New_York#washington</item>
+        <item>America/New_York#miami</item>
+        <item>America/New_York#boston</item>
+        <item>America/Los_Angeles#san_francisco</item>
+        <item>America/Los_Angeles#seattle</item>
+        <item>America/Los_Angeles#las_vegas</item>
+        <item>America/Chicago#dallas</item>
+        <item>America/Chicago#houston</item>
+        <item>America/Toronto#ottawa</item>
+        <item>America/Toronto#montreal</item>
+        <item>America/Sao_Paulo#rio_de_janeiro</item>
+        <item>Europe/Berlin#munich</item>
+        <item>Europe/Berlin#frankfurt</item>
+        <item>Europe/London#edinburgh</item>
+        <item>Europe/Zurich#geneva</item>
+        <item>Europe/Madrid#barcelona</item>
+        <item>Europe/Rome#milan</item>
+        <item>Australia/Sydney#canberra</item>
+        <item>Africa/Johannesburg#cape_town</item>
+    </string-array>
+    <string-array name="world_alias_names">
+        <item>Saint Petersburg</item>
+        <item>Kazan</item>
+        <item>Nizhny Novgorod</item>
+        <item>Rostov-on-Don</item>
+        <item>Sochi</item>
+        <item>Murmansk</item>
+        <item>Ufa</item>
+        <item>Chelyabinsk</item>
+        <item>Perm</item>
+        <item>Tyumen</item>
+        <item>Beijing</item>
+        <item>Shenzhen</item>
+        <item>Osaka</item>
+        <item>New Delhi</item>
+        <item>Mumbai</item>
+        <item>Abu Dhabi</item>
+        <item>Mecca</item>
+        <item>Tel Aviv</item>
+        <item>Ankara</item>
+        <item>Washington</item>
+        <item>Miami</item>
+        <item>Boston</item>
+        <item>San Francisco</item>
+        <item>Seattle</item>
+        <item>Las Vegas</item>
+        <item>Dallas</item>
+        <item>Houston</item>
+        <item>Ottawa</item>
+        <item>Montreal</item>
+        <item>Rio de Janeiro</item>
+        <item>Munich</item>
+        <item>Frankfurt</item>
+        <item>Edinburgh</item>
+        <item>Geneva</item>
+        <item>Barcelona</item>
+        <item>Milan</item>
+        <item>Canberra</item>
+        <item>Cape Town</item>
+    </string-array>
+</resources>

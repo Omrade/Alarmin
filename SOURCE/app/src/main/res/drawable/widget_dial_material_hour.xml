@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="320dp"
+    android:viewportWidth="24" android:viewportHeight="160">
+    <group android:translateX="12" android:translateY="80">
+        <path android:strokeColor="@color/widget_dial_primary" android:strokeWidth="18"
+            android:strokeLineCap="round" android:pathData="M0,-63 L0,6" />
+    </group>
+</vector>

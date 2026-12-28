@@ -2,6 +2,16 @@ package com.omrade.alarmin.tasks;
 
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import android.view.ViewGroup;
+import android.widget.ImageButton;
+import com.omrade.alarmin.UiSettings;
 
 import android.app.ListFragment;
 import android.content.Context;
@@ -30,6 +40,11 @@ public class TaskCursorAdapter extends ResourceCursorAdapter implements OnClickL
     private final static int LIST_ITEM_RESOURCE = R.layout.task_list_item;
 
     private long currentDateMillis;
+    private final Set<Long> folded = new HashSet<>();
+    private final List<Integer> positions = new ArrayList<>();
+    private final java.util.LinkedHashMap<Long, Integer> roots = new java.util.LinkedHashMap<>();
+    private final HashMap<Long, List<Integer>> children = new HashMap<>();
+    private boolean nested;
 
     private final StringBuilder extraInfoBuffer = new StringBuilder();
     private final RepeatData.ExtraInfoColumns extraInfoRepeatColumns =
@@ -45,6 +60,7 @@ public class TaskCursorAdapter extends ResourceCursorAdapter implements OnClickL
     private final Boolean[] channelAccess = new Boolean[4];
 
     void refreshChannels() {
+        if (nested != showSubtasks()) index(getCursor());
         java.util.Arrays.fill(channelAccess, null);
         notifyDataSetChanged();
     }
@@ -74,7 +90,7 @@ public class TaskCursorAdapter extends ResourceCursorAdapter implements OnClickL
     }
 
     public TaskCursorAdapter(Context context, ListFragment fragment) {
-        super(context, LIST_ITEM_RESOURCE, null, true);
+        super(context, LIST_ITEM_RESOURCE, null, 0);
         fragmentRef = new WeakReference<ListFragment>(fragment);
     }
 
@@ -84,7 +100,63 @@ public class TaskCursorAdapter extends ResourceCursorAdapter implements OnClickL
             Log.d(getClass(), "swapCursor");
         currentDateMillis = Misc.currentDateMillis();
         cacheList.clear();
+        index(newCursor);
         return super.swapCursor(newCursor);
+    }
+
+    private boolean showSubtasks() {
+        ListFragment fragment = fragmentRef == null ? null : fragmentRef.get();
+        return fragment != null && fragment.getActivity() != null && UiSettings.subtasks(fragment.getActivity());
+    }
+
+    private void index(Cursor data) {
+        roots.clear();
+        children.clear();
+        positions.clear();
+        nested = showSubtasks();
+        if (!nested || data == null) return;
+        int parentIndex = data.getColumnIndexOrThrow(Columns.PARENT_ID);
+        data.moveToPosition(-1);
+        while (data.moveToNext()) {
+            long parentId = data.getLong(parentIndex);
+            if (parentId > 0) children.computeIfAbsent(parentId, key -> new ArrayList<>()).add(data.getPosition());
+            else roots.put(data.getLong(ColumnEnum.ID.columnIndex), data.getPosition());
+        }
+        data.moveToPosition(-1);
+        rebuild();
+    }
+
+    // Folding must not re-read long cursor windows on the main thread.
+    private void rebuild() {
+        positions.clear();
+        roots.forEach((id, row) -> {
+            positions.add(row);
+            List<Integer> branch = children.get(id);
+            if (branch != null && !folded.contains(id)) positions.addAll(branch);
+        });
+    }
+
+    void expand(long id) {
+        if (folded.remove(id)) { rebuild(); notifyDataSetChanged(); }
+    }
+
+    long[] foldedIds() { return folded.stream().mapToLong(Long::longValue).toArray(); }
+
+    void restoreFolded(long[] ids) {
+        if (ids != null) for (long id : ids) folded.add(id);
+    }
+
+    @Override public int getCount() { return nested ? positions.size() : super.getCount(); }
+    private int row(int index) { return nested ? positions.get(index) : index; }
+    @Override public Object getItem(int position) {
+        return position < 0 || position >= getCount() ? null : super.getItem(row(position));
+    }
+    @Override public long getItemId(int position) {
+        return position < 0 || position >= getCount()
+                ? android.widget.AdapterView.INVALID_ROW_ID : super.getItemId(row(position));
+    }
+    @Override public View getView(int position, View view, ViewGroup parent) {
+        return super.getView(row(position), view, parent);
     }
 
     @Override
@@ -114,6 +186,37 @@ public class TaskCursorAdapter extends ResourceCursorAdapter implements OnClickL
             notifyNextMillis = info.notifyNextMillis;
         }
 
+        boolean child = nested && cursor.getLong(cursor.getColumnIndexOrThrow(Columns.PARENT_ID)) > 0;
+        parent.setPaddingRelative(child ? UiSettings.dp(context, 28) : 0, parent.getPaddingTop(), 0, parent.getPaddingBottom());
+        parent.setTag(R.id.task_swipes, !lockFlag);
+        long day = cursor.getLong(cursor.getColumnIndexOrThrow(Columns.DUE_DAY));
+        TextView due = parent.findViewById(R.id.task_due_label);
+        due.setVisibility(day == 0 ? View.GONE : View.VISIBLE);
+        if (day != 0) {
+            LocalDate date = LocalDate.ofEpochDay(day);
+            due.setText(context.getString(R.string.task_due_fmt, date.equals(LocalDate.now())
+                    ? context.getString(R.string.today)
+                    : date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))));
+        }
+        ImageButton action = parent.findViewById(R.id.task_child_action);
+        boolean branch = children.containsKey(taskId);
+        action.setVisibility(nested && !child && (branch || !lockFlag) ? View.VISIBLE : View.GONE);
+        if (action.getVisibility() == View.VISIBLE) {
+            boolean closed = folded.contains(taskId);
+            action.setImageResource(branch ? R.drawable.ex_symbol_expand : R.drawable.ex_symbol_add);
+            action.setRotation(branch && !closed ? 180 : 0);
+            action.setContentDescription(context.getString(!branch ? R.string.task_add_child
+                    : closed ? R.string.task_expand : R.string.task_collapse));
+            action.setOnClickListener(v -> {
+                if (!branch) {
+                    TaskInfoActivity.show(context, TaskInfo.ActionKind.ADD, taskId);
+                } else {
+                    if (!folded.add(taskId)) folded.remove(taskId);
+                    rebuild();
+                    notifyDataSetChanged();
+                }
+            });
+        }
         Constraints.StateParam stateParam = Constraints.StateParam.getParam(stateId);
 
         int color = stateParam.getColor(notifyFlag);
@@ -140,12 +243,15 @@ public class TaskCursorAdapter extends ResourceCursorAdapter implements OnClickL
                     if (TextUtils.isEmpty(name))
                         name = TaskInfo.getDefaultName(context, taskId);
                     ((TextView) view).setText(name);
+                    view.setContentDescription(child ? context.getString(R.string.task_child_fmt, name) : null);
                     view.setVisibility(!TextUtils.isEmpty(name) ? View.VISIBLE : View.GONE);
                     break;
                 }
 
                 case R.id.state_layout: {
-                    view.setTag(cursor.getPosition());
+                    view.setTag(taskId);
+                    view.setContentDescription(context.getString(stateId == Constraints.STATE_ACTIVE ?
+                            R.string.task_complete : R.string.task_reopen));
                     view.setOnClickListener(this);
                     break;
                 }
@@ -227,8 +333,7 @@ public class TaskCursorAdapter extends ResourceCursorAdapter implements OnClickL
         if (context == null)
             return;
 
-        int position = (Integer) v.getTag();
-        long id = getItemId(position);
+        long id = (Long) v.getTag();
 
         TaskInfo info = TaskInfo.createById(context, id);
         if (info == null)

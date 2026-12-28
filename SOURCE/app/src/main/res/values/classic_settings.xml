@@ -8,7 +8,7 @@
     <string name="cs_notifications">Notifications</string>
     <string name="cs_notifications_detail">Timing, skipping alarms and Android channels</string>
     <string name="cs_events">Tasks and events</string>
-    <string name="cs_events_detail">Sections, reminders, contacts and calendar</string>
+    <string name="cs_events_detail">Clock sections, tasks, reminders and calendar</string>
     <string name="cs_widgets">Widgets</string>
     <string name="cs_widgets_detail">Widget transparency</string>
     <string name="cs_data">Data and log</string>

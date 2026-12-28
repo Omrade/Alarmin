@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/clock_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="2dp">
+
+    <ImageView
+        android:id="@+id/widget_digit_surface"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_centerInParent="true"
+        android:adjustViewBounds="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_digit_surface" />
+
+    <!-- Native TextClock defaults resolve the user's locale-specific hm / Hm patterns. -->
+    <TextClock
+        android:id="@+id/widget_digit_time"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_alignStart="@id/widget_digit_surface"
+        android:layout_alignEnd="@id/widget_digit_surface"
+        android:layout_alignTop="@id/widget_digit_surface"
+        android:layout_alignBottom="@id/widget_digit_surface"
+        android:autoSizeMaxTextSize="148dp"
+        android:autoSizeMinTextSize="6dp"
+        android:autoSizeStepGranularity="1dp"
+        android:autoSizeTextType="uniform"
+        android:fontFamily="sans-serif-medium"
+        android:fontFeatureSettings="tnum"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:letterSpacing="-0.03"
+        android:maxLines="1"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="4dp"
+        android:textColor="@color/widget_digit_ink" />
+</RelativeLayout>

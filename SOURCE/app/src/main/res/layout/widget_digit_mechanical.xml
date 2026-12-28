@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/clock_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="ltr"
+    android:padding="2dp">
+
+    <ImageView
+        android:id="@+id/widget_digit_housing"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_centerInParent="true"
+        android:adjustViewBounds="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
+
+    <!-- The glass runs from 23% to 77% of the plate height. Align to the fitted
+         artwork rather than to the launcher bounds or the provider's size hints. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_alignLeft="@id/widget_digit_housing"
+        android:layout_alignRight="@id/widget_digit_housing"
+        android:layout_alignTop="@id/widget_digit_housing"
+        android:layout_alignBottom="@id/widget_digit_housing"
+        android:orientation="vertical"
+        android:weightSum="100">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="26" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="48"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <TextClock
+                android:id="@+id/widget_digit_hour"
+                style="@style/widget_digit_roller"
+                android:format12Hour="hh"
+                android:format24Hour="HH" />
+
+            <TextClock
+                android:id="@+id/widget_digit_minute"
+                style="@style/widget_digit_roller"
+                android:format12Hour="mm"
+                android:format24Hour="mm" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="13"
+            android:baselineAligned="false"
+            android:orientation="horizontal"
+            android:weightSum="2">
+            <TextClock
+                android:id="@+id/widget_digit_period"
+                style="@style/widget_digit_roller"
+                android:format12Hour="a"
+                android:format24Hour="\u00a0"
+                android:textAllCaps="true" />
+        </LinearLayout>
+    </LinearLayout>
+</RelativeLayout>

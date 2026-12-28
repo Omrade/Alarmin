@@ -37,12 +37,15 @@ public final class EventRows {
         public final long daysUntil;
         public final EventStore.Event record;
         public final Uri source;
+        public final int originLabel;
+        public final int reminderLabel;
         public final String note;
         public final boolean editable;
         public final boolean calendarLinked;
 
         private Row(String key, String title, LocalDate date, LocalDate originalDate, int age,
-                LocalDate today, EventStore.Event record, Uri source, String note, boolean linked) {
+                LocalDate today, EventStore.Event record, Uri source, Context context,
+                int originLabel, int reminderLabel, boolean linked) {
             this.key = key;
             this.title = title;
             this.date = date;
@@ -51,7 +54,10 @@ public final class EventRows {
             this.daysUntil = ChronoUnit.DAYS.between(today, date);
             this.record = record;
             this.source = source;
-            this.note = note;
+            this.originLabel = originLabel;
+            this.reminderLabel = reminderLabel;
+            // Keep the combined description for Classic and the read-only detail dialog.
+            this.note = context.getString(originLabel) + " · " + context.getString(reminderLabel);
             this.editable = record != null && record.id > 0;
             this.calendarLinked = linked;
         }
@@ -128,10 +134,10 @@ public final class EventRows {
         int reminder = !local ? R.string.event_reminder_external
                 : next == null ? R.string.event_reminder_expired
                 : event.reminder ? enabled : R.string.event_reminder_off;
-        String note = context.getString(storage) + " · " + context.getString(reminder);
         Uri source = local ? null : ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.calendarEventId);
         return new Row(local ? "local:" + event.key : "calendar:" + event.calendarEventId, event.title,
-                next == null ? original : next, original, years, today, event, source, note, linked);
+                next == null ? original : next, original, years, today, event, source,
+                context, storage, reminder, linked);
     }
 
     private static Row contactRow(Context context, Cursor cursor, LocalDate today, int enabled) {
@@ -153,9 +159,9 @@ public final class EventRows {
         if (title == null || title.trim().isEmpty()) title = context.getString(R.string.event_origin_contact);
         if (!birthday) title += " · " + label;
         int age = birthday || anniversary ? date.ageOn(today) : -1;
-        String note = context.getString(birthday ? R.string.event_origin_birthday : R.string.event_origin_contact)
-                + " · " + context.getString(birthday ? enabled : R.string.event_reminder_external);
         return new Row("contact:" + cursor.getLong(cursor.getColumnIndexOrThrow("_id")), title,
-                date.nextOnOrAfter(today), date.originalDate(), age, today, null, uri, note, false);
+                date.nextOnOrAfter(today), date.originalDate(), age, today, null, uri, context,
+                birthday ? R.string.event_origin_birthday : R.string.event_origin_contact,
+                birthday ? enabled : R.string.event_reminder_external, false);
     }
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ClockFaceArt.needle: length 83, half-width 3. All hands use 2 dp per design unit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="376dp"
+    android:viewportWidth="24" android:viewportHeight="188">
+    <group android:translateX="12" android:translateY="94">
+        <path android:fillColor="@color/widget_dial_dark_ink"
+            android:pathData="M0,-83 L-4.8,-69 L-1.95,-70 L-3,10 L3,10 L1.95,-70 L4.8,-69 Z" />
+        <path android:strokeColor="@color/widget_dial_dark_ink" android:strokeWidth="3"
+            android:pathData="M-6,16 a6,6 0,1 0,12 0 a6,6 0,1 0,-12 0 Z" />
+        <path android:fillColor="@color/widget_dial_dark_ink"
+            android:pathData="M-8,-52.29 a8,8 0,1 0,16 0 a8,8 0,1 0,-16 0 Z" />
+        <path android:fillColor="@color/widget_dial_dark_paper"
+            android:pathData="M-4.7,-52.29 a4.7,4.7 0,1 0,9.4 0 a4.7,4.7 0,1 0,-9.4 0 Z" />
+    </group>
+</vector>

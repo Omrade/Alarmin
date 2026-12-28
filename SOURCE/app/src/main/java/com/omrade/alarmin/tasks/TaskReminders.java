@@ -136,7 +136,19 @@ final class TaskReminders {
         RepeatData recurrence = task.getRepeatData();
         int repeatId = recurrence.getRepeatId();
         if (repeatId == 25) {
-            return resolver.delete(RAW_TASKS, OCCURRENCE, expected) == 1;
+            // A disposable parent must never remove or silence independently scheduled children.
+            ContentValues delivered = new ContentValues();
+            delivered.put(STATE, 0);
+            delivered.put("trashed_at", System.currentTimeMillis());
+            delivered.put("trashed_by", task.getId());
+            if (resolver.update(RAW_TASKS, delivered, OCCURRENCE
+                    + " AND lock_flag=0 AND NOT EXISTS (SELECT 1 FROM tasks c WHERE c.parent_id=tasks._id)", expected) == 1) {
+                resolver.notifyChange(com.omrade.alarmin.database.DatabaseProvider.CONTENT_URI_TASK_TRASH, null, false);
+                return true;
+            }
+            delivered.clear();
+            delivered.put(STATE, 0);
+            return resolver.update(RAW_TASKS, delivered, OCCURRENCE, expected) == 1;
         }
         ContentValues next = new ContentValues();
         if (repeatId == 0) {

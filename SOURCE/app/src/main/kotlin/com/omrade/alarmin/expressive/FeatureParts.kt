@@ -11,16 +11,26 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
+import android.os.SystemClock
+import android.view.ViewConfiguration
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -143,17 +153,66 @@ internal fun FeatureToggle(title: String, checked: Boolean, change: (Boolean) ->
 }
 
 @Composable
-internal fun FeatureEditorActions(close: () -> Unit, save: (() -> Unit)?, enabled: Boolean = true,
-                                  busy: Boolean = false) {
-    HorizontalDivider()
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-        TextButton(onClick = close, enabled = !busy) {
-            Text(if (save == null) featureLabel("Close", "Закрыть") else featureLabel("Cancel", "Отмена"))
+internal fun FeatureEditor(modifier: Modifier, close: () -> Unit, save: (() -> Unit)?,
+                           enabled: Boolean = true, busy: Boolean = false,
+                           content: @Composable ColumnScope.() -> Unit) {
+    EditorFrame(modifier, save ?: close, enabled, busy, readOnly = save == null) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
+/** Keep the action on the same axis as the list FAB. Only the form scrolls.
+ * Reserve clearance along the short edge of the form, including when the IME is open.
+ * Neither a switch nor a focused field can end up underneath the action. */
+@Composable
+internal fun EditorFrame(modifier: Modifier, action: (() -> Unit)?, enabled: Boolean = true,
+                         busy: Boolean = false, readOnly: Boolean = false,
+                         form: @Composable () -> Unit) {
+    BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
+        val beside = maxWidth > maxHeight || maxWidth >= 520.dp
+        val size = 56.dp
+        val end = 16.dp
+        val bottom = 12.dp
+        val insets = when {
+            action == null -> PaddingValues(0.dp)
+            beside -> PaddingValues(end = size + end + 8.dp)
+            else -> PaddingValues(bottom = size + bottom + 8.dp)
         }
-        if (save != null) Button(onClick = save, enabled = enabled && !busy) {
-            Text(featureLabel("Save", "Сохранить"))
+        Box(Modifier.fillMaxSize().padding(insets).clipToBounds()) { form() }
+        if (action != null) {
+            val label = if (readOnly) featureLabel("Close", "Закрыть") else featureLabel("Save", "Сохранить")
+            val icon = painterResource(if (readOnly) R.drawable.ex_symbol_clear else R.drawable.ex_symbol_done)
+            val button = Modifier.align(Alignment.BottomEnd).padding(end = end, bottom = bottom)
+                .size(size).semantics { role = Role.Button; contentDescription = label }
+            // Synchronous saves can close the editor before the next recomposition.
+            // Guard against a second tap (including accessibility clicks) on the same draft.
+            val lastPress = remember { mutableLongStateOf(-1000L) }
+            if (enabled && !busy) {
+                FloatingActionButton(
+                    onClick = {
+                        val now = SystemClock.uptimeMillis()
+                        if (now - lastPress.longValue > ViewConfiguration.getDoubleTapTimeout()) {
+                            lastPress.longValue = now
+                            action()
+                        }
+                    },
+                    modifier = button,
+                    shape = CircleShape,
+                ) { Icon(icon, null) }
+            } else {
+                // FloatingActionButton has no disabled state. Keep its footprint without a click target.
+                Surface(
+                    modifier = button.semantics { disabled() }, shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .38f),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        else Icon(icon, null)
+                    }
+                }
+            }
         }
     }
 }

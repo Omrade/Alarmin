@@ -18,6 +18,7 @@ import com.omrade.alarmin.CustomInfo.ActionKind;
 import com.omrade.alarmin.Misc;
 import com.omrade.alarmin.PlatformAlarm;
 import com.omrade.alarmin.R;
+import com.omrade.alarmin.UiSettings;
 import com.omrade.alarmin.UserLog;
 import com.omrade.alarmin.alarms.AlarmInfoActivity;
 import com.omrade.alarmin.birthdays.BirthdayReceiver;
@@ -82,9 +83,23 @@ public final class ExtraSettings extends SettingsActivity {
                 () -> startActivity(new Intent(this, LanguageActivity.class)));
         heading(R.string.cs_navigation);
         flag(R.id.classic_nearest, R.string.cs_nearest, "nearestVisible", 0);
-        flag(R.id.settings_show_tabs_panel_checkbox, R.string.show_tabs_panel, SHOW_TABS_PANEL, 0);
-        flag(R.id.settings_show_tabs_menu_checkbox, R.string.show_tabs_menu, SHOW_TABS_MENU,
-                enabled(SHOW_TABS_PANEL) ? 0 : R.string.cs_swipe_tabs);
+        String[] labels = getResources().getStringArray(R.array.a4_label_modes);
+        int current = UiSettings.sectionLabels(this) ? 0 : 1;
+        link(R.id.a4_section_labels, R.string.a4_section_labels, labels[current], () ->
+                choose(R.string.a4_section_labels, labels, current, index -> {
+                    UiSettings.setSectionLabels(this, index == 0);
+                    refresh();
+                }));
+        for (boolean drum : new boolean[]{false,true}) {
+            int title = drum ? R.string.a4_drum_theme : R.string.a4_dial_theme;
+            String[] modes = getResources().getStringArray(R.array.a4_face_modes);
+            int selected = UiSettings.componentTheme(this, drum);
+            link(drum ? R.id.a4_drum_theme : R.id.a4_dial_theme, title, modes[selected], () ->
+                    choose(title, modes, selected, index -> {
+                        UiSettings.setComponentTheme(this, drum, index);
+                        refresh();
+                    }));
+        }
         flag(R.id.settings_ignore_screen_rotation_checkbox, R.string.ignore_screen_rotation, IGNORE_SCREEN_ROTATION, 0);
     }
 
@@ -141,8 +156,29 @@ public final class ExtraSettings extends SettingsActivity {
         link(R.id.classic_channels, R.string.cs_channels, access(granted), this::notificationAccess);
     }
 
+    private void swipeDirection(boolean left) {
+        int label = left ? R.string.a4_task_swipe_left : R.string.a4_task_swipe_right;
+        String[] actions = getResources().getStringArray(R.array.a4_swipe_actions);
+        int selected = UiSettings.taskSwipe(this, left);
+        link(left ? R.id.a4_task_swipe_left : R.id.a4_task_swipe_right, label, actions[selected],
+                () -> choose(label, actions, selected, index -> {
+                    UiSettings.setTaskSwipe(this, left, index);
+                    refresh();
+                }));
+    }
+
     private void events() {
         visibility();
+        toggle(R.id.a4_subtasks, R.string.a4_subtasks, null, UiSettings.subtasks(this),
+                on -> UiSettings.setSubtasks(this, on));
+        toggle(R.id.a4_task_swipes, R.string.a4_task_swipes, null, UiSettings.taskSwipes(this), on -> {
+            UiSettings.setTaskSwipes(this, on);
+            refresh();
+        });
+        if (UiSettings.taskSwipes(this)) {
+            swipeDirection(true);
+            swipeDirection(false);
+        }
         link(R.id.classic_task_template, R.string.cs_task_template, getString(R.string.cs_task_template_detail),
                 () -> TaskInfoActivity.show(this, ActionKind.TEMPLATE, Tables.Tasks.Constraints.VALUE_TEMPLATE_ID));
         heading(R.string.cs_reminders);

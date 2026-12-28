@@ -4,8 +4,6 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -112,55 +110,51 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
         }
     }
 
-    Column(modifier.then(backMotion).fillMaxSize().imePadding()) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FeatureHeading(if (id > 0) featureLabel("Event details", "Параметры события")
-                else featureLabel("New event", "Новое событие"))
-            OutlinedTextField(
-                name, { name = it.take(300) }, Modifier.fillMaxWidth(), singleLine = true,
-                enabled = !saving, label = { Text(featureLabel("Name", "Название")) },
-            )
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(featureLabel("Date and reminder", "Дата и напоминание"), style = MaterialTheme.typography.titleMedium)
-                    OutlinedButton(onClick = { dialog = "date" }, enabled = !saving) { Text(featureDate(date, yearKnown)) }
-                    FeatureToggle(featureLabel("Repeat yearly", "Повторять ежегодно"), yearly, {
-                        yearly = it
-                        if (!it) includeYear(true)
-                    }, !saving)
-                    FeatureToggle(featureLabel("Include year", "Указать год"), yearKnown, ::includeYear, yearly && !saving)
-                    FeatureToggle(featureLabel("Reminder", "Напоминание"), reminder, { reminder = it }, !saving && !past)
-                    if (past || (reminder && reminderStatus != 0 && reminderStatus != R.string.event_reminder_on)) {
-                        Text(stringResource(if (past) R.string.event_reminder_expired else reminderStatus),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+    FeatureEditor(modifier.then(backMotion), close, save = ::save, enabled = name.isNotBlank(), busy = saving) {
+        FeatureHeading(if (id > 0) featureLabel("Event details", "Параметры события")
+            else featureLabel("New event", "Новое событие"))
+        OutlinedTextField(
+            name, { name = it.take(300) }, Modifier.fillMaxWidth(), singleLine = true,
+            enabled = !saving, label = { Text(featureLabel("Name", "Название")) },
+        )
+        OutlinedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(featureLabel("Date and reminder", "Дата и напоминание"), style = MaterialTheme.typography.titleMedium)
+                OutlinedButton(onClick = { dialog = "date" }, enabled = !saving) { Text(featureDate(date, yearKnown)) }
+                FeatureToggle(featureLabel("Repeat yearly", "Повторять ежегодно"), yearly, {
+                    yearly = it
+                    if (!it) includeYear(true)
+                }, !saving)
+                FeatureToggle(featureLabel("Include year", "Указать год"), yearKnown, ::includeYear, yearly && !saving)
+                FeatureToggle(featureLabel("Reminder", "Напоминание"), reminder, { reminder = it }, !saving && !past)
+                if (past || (reminder && reminderStatus != 0 && reminderStatus != R.string.event_reminder_on)) {
+                    Text(stringResource(if (past) R.string.event_reminder_expired else reminderStatus),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(featureLabel("Storage", "Хранение"), style = MaterialTheme.typography.titleMedium)
-                    Text(if (calendarId > 0) calendarTitle ?: featureLabel("Calendar", "Календарь")
-                        else featureLabel("On device", "На устройстве"), style = MaterialTheme.typography.bodyMedium)
-                    if (calendarId > 0L) {
-                        TextButton(onClick = { dialog = "detach" }, enabled = !saving) {
-                            Text(featureLabel("Disconnect calendar", "Отключить связь с календарём"))
-                        }
-                    } else {
-                        TextButton(enabled = !saving, onClick = {
-                            denied = false
-                            if (context.canWriteCalendar()) dialog = "calendar"
-                            else calendarPermission.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
-                        }) { Text(featureLabel("Choose calendar", "Выбрать календарь")) }
-                    }
-                    if (denied) Text(featureLabel("Calendar permission was declined", "Доступ к календарю отклонён"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (error) Text(featureLabel("The event could not be saved", "Не удалось сохранить событие"),
-                color = MaterialTheme.colorScheme.error)
         }
-        FeatureEditorActions(close, save = ::save, enabled = name.isNotBlank(), busy = saving)
+        OutlinedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(featureLabel("Storage", "Хранение"), style = MaterialTheme.typography.titleMedium)
+                Text(if (calendarId > 0) calendarTitle ?: featureLabel("Calendar", "Календарь")
+                    else featureLabel("On device", "На устройстве"), style = MaterialTheme.typography.bodyMedium)
+                if (calendarId > 0L) {
+                    TextButton(onClick = { dialog = "detach" }, enabled = !saving) {
+                        Text(featureLabel("Disconnect calendar", "Отключить связь с календарём"))
+                    }
+                } else {
+                    TextButton(enabled = !saving, onClick = {
+                        denied = false
+                        if (context.canWriteCalendar()) dialog = "calendar"
+                        else calendarPermission.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
+                    }) { Text(featureLabel("Choose calendar", "Выбрать календарь")) }
+                }
+                if (denied) Text(featureLabel("Calendar permission was declined", "Доступ к календарю отклонён"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (error) Text(featureLabel("The event could not be saved", "Не удалось сохранить событие"),
+            color = MaterialTheme.colorScheme.error)
     }
     when (dialog) {
         "date" -> if (yearKnown) {

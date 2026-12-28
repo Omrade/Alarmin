@@ -56,26 +56,8 @@ class ClassicRhythmActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val classic = ContextThemeWrapper(this, R.style.AppTheme)
-        SettingsValues.updateTheme(classic)
-        fun themeColor(@AttrRes attribute: Int, @ColorInt fallback: Int): Color {
-            val color = classic.obtainStyledAttributes(intArrayOf(attribute))
-            return try {
-                Color(color.getColor(0, fallback))
-            } finally {
-                color.recycle()
-            }
-        }
-        val background = themeColor(android.R.attr.colorBackground, android.graphics.Color.BLACK)
-        val accent = themeColor(android.R.attr.colorAccent, android.graphics.Color.CYAN)
-        val base = if (background.luminance() < 0.5f) darkColorScheme() else lightColorScheme()
-        val foreground = if (accent.luminance() > 0.4f) Color.Black else Color.White
-        val palette = base.copy(background = background, surface = background,
-            primary = accent, onPrimary = foreground,
-            secondaryContainer = base.surfaceVariant, onSecondaryContainer = base.onSurface)
-        val corner = RoundedCornerShape(3.dp)
         setContent {
-            MaterialTheme(colorScheme = palette, shapes = Shapes(corner, corner, corner, corner, corner)) {
+            ClassicToolTheme(this) {
                 Surface(Modifier.fillMaxSize()) { EditRhythm() }
             }
         }
@@ -113,4 +95,30 @@ class ClassicRhythmActivity : ComponentActivity() {
             recording = false
         }
     }
+}
+
+/** Same Classic palette for the rhythm editor and the three optional clocks. */
+@Composable
+internal fun ClassicToolTheme(context: Context, content: @Composable () -> Unit) {
+    val palette = androidx.compose.runtime.remember(context) {
+        val classic = ContextThemeWrapper(context, R.style.AppTheme)
+        SettingsValues.updateTheme(classic)
+        fun themeColor(@AttrRes attribute: Int, @ColorInt fallback: Int): Color {
+            val color = classic.obtainStyledAttributes(intArrayOf(attribute))
+            return try {
+                Color(color.getColor(0, fallback))
+            } finally {
+                color.recycle()
+            }
+        }
+        val background = themeColor(android.R.attr.colorBackground, android.graphics.Color.BLACK)
+        val accent = themeColor(android.R.attr.colorAccent, android.graphics.Color.CYAN)
+        val base = if (background.luminance() < 0.5f) darkColorScheme() else lightColorScheme()
+        val foreground = if (accent.luminance() > 0.4f) Color.Black else Color.White
+        base.copy(background = background, surface = background,
+            primary = accent, onPrimary = foreground,
+            secondaryContainer = base.surfaceVariant, onSecondaryContainer = base.onSurface)
+    }
+    val corner = RoundedCornerShape(3.dp)
+    MaterialTheme(colorScheme = palette, shapes = Shapes(corner, corner, corner, corner, corner), content = content)
 }

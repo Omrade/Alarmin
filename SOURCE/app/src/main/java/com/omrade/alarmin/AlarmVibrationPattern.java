@@ -17,6 +17,8 @@ public final class AlarmVibrationPattern {
     private static final String TAG = "AlarminVibration";
     private static Vibrator previewOwner;
     private static boolean alertActive;
+
+    public static synchronized boolean isAlertActive() { return alertActive; }
     private static int strength;
     private static int ramp;
     private static int[] nextTest;

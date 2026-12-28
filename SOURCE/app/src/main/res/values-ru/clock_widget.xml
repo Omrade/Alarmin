@@ -1,0 +1,13 @@
+<resources>
+    <string name="clock_widget_title">Часы Alarmin</string>
+    <string name="clock_widget_description">Выберите оформление для этого виджета</string>
+    <string name="clock_widget_apply">Применить</string>
+    <string name="clock_widget_failure">Не удалось обновить виджет</string>
+    <string-array name="clock_widget_faces">
+        <item>Классические часы</item>
+        <item>Римские часы</item>
+        <item>Механические часы</item>
+        <item>Material 3 Expressive Digital</item>
+        <item>Material 3 Expressive Analog</item>
+    </string-array>
+</resources>

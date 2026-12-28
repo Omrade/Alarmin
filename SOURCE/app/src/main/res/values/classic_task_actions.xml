@@ -1,0 +1,23 @@
+<resources>
+<item name="task_trash_menu" type="id"/>
+    <string name="task_due">Due date</string>
+    <string name="task_no_due">No due date</string>
+    <string name="task_due_fmt">Due %s</string>
+    <string name="task_set_today">Set due date to today</string>
+    <string name="task_cleared">Set for today</string>
+    <string name="task_move_bin">Move to trash</string>
+    <string name="task_moved_undo">Moved to trash · Undo</string>
+    <string name="task_blocked_change">Unlock the task and its subtasks first.</string>
+    <string name="task_restore_bin">Restore</string>
+    <string name="task_empty_bin">Empty trash</string>
+    <string name="task_bin_empty">Trash is empty</string>
+    <string name="task_empty_bin_confirm">All tasks in trash will be permanently deleted.</string>
+    <string name="task_purge_bin">Delete forever</string>
+    <string name="task_purge_confirm">The task and all its subtasks in trash will be permanently deleted.</string>
+    <string name="task_add_child">Add subtask</string>
+    <string name="task_expand">Show subtasks</string>
+    <string name="task_collapse">Hide subtasks</string>
+    <string name="task_child_fmt">Subtask · %s</string>
+    <string name="task_complete">Complete task</string>
+    <string name="task_reopen">Mark active</string>
+</resources>

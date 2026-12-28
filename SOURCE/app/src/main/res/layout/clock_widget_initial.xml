@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/clock_widget_root" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:padding="6dp">
+    <TextClock android:layout_width="match_parent" android:layout_height="match_parent"
+        android:gravity="center" android:textSize="30sp" android:autoSizeTextType="uniform"
+        android:autoSizeMaxTextSize="48sp" android:autoSizeMinTextSize="12sp"
+        android:textColor="#FFF8FF" android:background="@drawable/clock_widget_preview"
+        android:format12Hour="h:mm a" android:format24Hour="HH:mm" android:maxLines="1"/>
+</FrameLayout>

@@ -20,11 +20,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
@@ -672,24 +668,27 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
             draft = draft.copy(source = SINGLE_FILE, file = uri?.toString().orEmpty())
         }
     }
-    Column(modifier.then(backMotion).fillMaxSize().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconButton(onClick = back) {
-                Icon(painterResource(R.drawable.ex_symbol_back), tr("Back", "Назад"))
-            }
-            Text(if (action == CustomInfo.ActionKind.TEMPLATE) tr("Alarm template", "Шаблон будильника")
-                else tr("Alarm details", "Будильник"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            if (readable) Button(onClick = {
-                // Editing an unrelated field must not reject an existing legacy pattern.
-                val problem = draft.rhythm.takeIf { it != original.rhythm }?.problem()
-                if (problem != null) error = problem
-                else if (onSave(draft, original)) onClose()
-                else error = tr("Could not save the alarm.", "Не удалось сохранить будильник.")
-            }) { Text(tr("Save", "Сохранить")) }
-        }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp),
+    fun commitDraft() {
+        // Editing an unrelated field must not reject an existing legacy pattern.
+        val problem = draft.rhythm.takeIf { it != original.rhythm }?.problem()
+        if (problem != null) error = problem
+        else if (onSave(draft, original)) onClose()
+        else error = tr("Could not save the alarm.", "Не удалось сохранить будильник.")
+    }
+    EditorFrame(modifier.then(backMotion), action = if (readable) ::commitDraft else null) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = back) {
+                        Icon(painterResource(R.drawable.ex_symbol_back), tr("Back", "Назад"))
+                    }
+                    Text(if (action == CustomInfo.ActionKind.TEMPLATE) tr("Alarm template", "Шаблон будильника")
+                        else tr("Alarm settings", "Настройки будильника"), Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge)
+                }
+            }
             if (action != CustomInfo.ActionKind.TEMPLATE) item {
                 AlarmSection(tr("Time and name", "Время и название")) {
                     FilledTonalButton(onClick = { pickTime = true }, enabled = readable) {
@@ -796,7 +795,6 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
                     if (problem != null) error = problem else saveTemplate = true
                 }) { Text(tr("Save as template", "Сохранить как шаблон")) }
             }
-            item { Spacer(Modifier.height(20.dp)) }
         }
     }
     if (composingRhythm && readable) RhythmEditor(draft.rhythm,

@@ -18,7 +18,7 @@
             <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
     </queries>
-    <application android:allowBackup="false" android:icon="@mipmap/alarmin_package" android:label="@string/app_name" android:name="com.omrade.alarmin.MyApplication" android:supportsRtl="true" android:theme="@style/AppTheme">
+    <application android:allowBackup="false" android:icon="@mipmap/ex_launcher" android:label="@string/app_name" android:name="com.omrade.alarmin.MyApplication" android:supportsRtl="true" android:theme="@style/AppTheme">
         <activity android:name="com.omrade.alarmin.ShowAlarms" android:exported="true" android:noHistory="true" android:excludeFromRecents="true" android:taskAffinity=":alarmNavigation" android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.SHOW_ALARMS"/>
@@ -46,6 +46,17 @@
         <activity android:name=".settings.ExtraSettings" android:exported="false" android:label="@string/advanced"/>
         <activity android:name=".PermissionsActivity" android:exported="false" android:label="@string/permissions"/>
         <activity android:name=".expressive.ExpressiveMainActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/ExpressiveWindowTheme" />
+        <activity android:name=".expressive.ClockToolsActivity" android:exported="false" android:theme="@style/ExpressiveWindowTheme"/>
+        <service android:name=".clock.TimerSignalService" android:exported="false" android:directBootAware="true" android:foregroundServiceType="mediaPlayback"/>
+        <receiver android:name=".clock.TimerReceiver" android:exported="false" android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+            </intent-filter>
+        </receiver>
         <activity android:name=".expressive.ClassicRhythmActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
         <receiver android:exported="false" android:name=".PlatformAlarm$UpcomingDismissed"/>
         <receiver android:exported="false" android:name=".PlatformAlarm$UpcomingReady"/>
@@ -119,7 +130,26 @@
                 <action android:name="com.omrade.alarmin.BIRTHDAY_ALERT"/>
             </intent-filter>
         </receiver>
-        <receiver android:exported="false" android:icon="@drawable/launcher_app" android:label="@string/app_name" android:name="com.omrade.alarmin.alarms.AlarmWidgetProvider">
+        <activity android:name=".expressive.ClockWidgetActivity" android:label="@string/clock_widget_title"
+            android:exported="true" android:excludeFromRecents="true" android:theme="@style/ExpressiveWindowTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
+            </intent-filter>
+        </activity>
+        <receiver android:name=".clock.ClockWidgetProvider" android:label="@string/clock_widget_title"
+            android:icon="@mipmap/ex_launcher" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.LOCALE_CHANGED"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.DATE_CHANGED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/clock_widget_provider"/>
+        </receiver>
+        <receiver android:exported="false" android:icon="@mipmap/ex_launcher" android:label="@string/app_name" android:name="com.omrade.alarmin.alarms.AlarmWidgetProvider">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/>

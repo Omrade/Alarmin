@@ -58,6 +58,9 @@ public interface TasksTable {
 		public static final String STATE_ID = "state_id";
 		public static final String LOCK_FLAG = CustomTable.Columns.LOCK_FLAG;
 		public static final String NAME = CustomTable.Columns.NAME;
+		public static final String PARENT_ID = "parent_id";
+		public static final String DUE_DAY = "due_day";
+		public static final String TRASHED_AT = "trashed_at";
 		// Notify
 		public static final String NOTIFY_FLAG = "notify_flag";
 		public static final String NOTIFY_START_MILLIS = "notify_start_millis";

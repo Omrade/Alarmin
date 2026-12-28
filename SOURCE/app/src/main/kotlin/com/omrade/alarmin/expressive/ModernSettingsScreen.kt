@@ -1,5 +1,6 @@
 package com.omrade.alarmin.expressive
 
+import com.omrade.alarmin.clock.ClockTool
 import com.omrade.alarmin.R
 
 import android.Manifest
@@ -61,6 +62,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.omrade.alarmin.AlarmDefaults
 import com.omrade.alarmin.AlarmVibrationPattern
 import com.omrade.alarmin.CustomInfo
@@ -96,6 +99,12 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var defaults by remember { mutableStateOf<AlarmDefaults?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var advanced by remember { mutableStateOf(UiSettings.advanced(app)) }
+    var showLabels by remember { mutableStateOf(UiSettings.sectionLabels(app)) }
+    var subtasks by remember { mutableStateOf(UiSettings.subtasks(app)) }
+    var swipes by remember { mutableStateOf(UiSettings.taskSwipes(app)) }
+    val swipeLabels = stringArrayResource(R.array.a4_swipe_actions)
+    var leftSwipe by remember { mutableIntStateOf(UiSettings.taskSwipe(app, true)) }
+    var rightSwipe by remember { mutableIntStateOf(UiSettings.taskSwipe(app, false)) }
     var iconOnly by remember { mutableStateOf(UiSettings.iconOnly(app)) }
     var category by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
     val sectionScroll = key(category) { rememberScrollState() }
@@ -422,10 +431,23 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             if (active != null) SettingsGroup(settingsCopy("Home screen", "Главный экран")) {
                 LegacyToggle(NEAREST_VISIBLE, settingsCopy("Show next alarm card",
                     "Показывать карточку ближайшего будильника"), current, ::patch)
-                SettingsSwitch(stableLabel("show_tabs_panel", "Show tab panel"), current.getInt("show_tabs_panel") != 0,
-                    settingsCopy("When hidden, switch sections in More options.",
-                        "Если панель скрыта, переключать разделы можно в меню «Дополнительно».")) {
-                    patch("show_tabs_panel", if (it) 1 else 0)
+                SettingsLink(stringResource(R.string.a4_section_labels),
+                    stringArrayResource(R.array.a4_label_modes)[if (showLabels) 0 else 1]) { dialog = "section-labels" }
+                for (drum in listOf(false, true)) {
+                    val title = stringResource(if (drum) R.string.a4_drum_theme else R.string.a4_dial_theme)
+                    val modes = stringArrayResource(R.array.a4_face_modes)
+                    var selection by remember(drum) { mutableIntStateOf(UiSettings.componentTheme(app, drum)) }
+                    val name = if (drum) "drum-theme" else "dial-theme"
+                    SettingsLink(title, modes[selection]) { dialog = name }
+                    if (dialog == name) SettingsDialog(title, { dialog = "" }) {
+                        modes.forEachIndexed { index, label ->
+                            SettingsChoice(label, selection == index) {
+                                UiSettings.setComponentTheme(app, drum, index)
+                                selection = index
+                                dialog = ""
+                            }
+                        }
+                    }
                 }
                 LegacyToggle("ignore_screen_rotation", stableLabel("ignore_screen_rotation", "Ignore screen rotation"), current, ::patch)
             }
@@ -496,7 +518,26 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     afterWrites { panel = "task-template" }
                 }
             }
+            SettingsGroup(stringResource(R.string.a4_tools)) {
+                ClockTool.entries.forEach { tool ->
+                    key(tool) { ClockToolSettings(tool, advanced = active != null) }
+                }
+            }
             if (active != null) {
+                SettingsGroup(settingsCopy("Tasks", "Задачи")) {
+                    SettingsSwitch(stringResource(R.string.a4_subtasks), subtasks) {
+                        UiSettings.setSubtasks(app, it)
+                        subtasks = it
+                    }
+                    SettingsSwitch(stringResource(R.string.a4_task_swipes), swipes) {
+                        UiSettings.setTaskSwipes(app, it)
+                        swipes = it
+                    }
+                    if (swipes) {
+                        SettingsLink(stringResource(R.string.a4_task_swipe_left), swipeLabels[leftSwipe]) { dialog = "left-swipe" }
+                        SettingsLink(stringResource(R.string.a4_task_swipe_right), swipeLabels[rightSwipe]) { dialog = "right-swipe" }
+                    }
+                }
                 val sound = current.getInt("birthdays_notify_sound_flag") != 0
                 val vibrate = current.getInt("birthdays_notify_vibrate_flag") != 0
                 val channel = ReminderNotifications.channelId(false, sound, vibrate)
@@ -593,6 +634,27 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         patch(APPEARANCE_MODE, value)
                         closeDialog()
                     }
+                }
+            }
+        }
+        "left-swipe", "right-swipe" -> {
+            val left = dialog == "left-swipe"
+            SettingsDialog(stringResource(if (left) R.string.a4_task_swipe_left else R.string.a4_task_swipe_right), closeDialog) {
+                swipeLabels.forEachIndexed { index, label ->
+                    SettingsChoice(label, index == (if (left) leftSwipe else rightSwipe)) {
+                        UiSettings.setTaskSwipe(app, left, index)
+                        if (left) leftSwipe = index else rightSwipe = index
+                        closeDialog()
+                    }
+                }
+            }
+        }
+        "section-labels" -> SettingsDialog(stringResource(R.string.a4_section_labels), closeDialog) {
+            stringArrayResource(R.array.a4_label_modes).forEachIndexed { index, label ->
+                SettingsChoice(label, showLabels == (index == 0)) {
+                    showLabels = index == 0
+                    UiSettings.setSectionLabels(app, showLabels)
+                    closeDialog()
                 }
             }
         }
@@ -784,6 +846,35 @@ private fun snoozeLabel(minutes: Int) = when {
     minutes < 60 -> settingsCopy("$minutes min", "$minutes мин")
     minutes % 60 == 0 -> settingsCopy("${minutes / 60} h", "${minutes / 60} ч")
     else -> settingsCopy("${minutes / 60} h ${minutes % 60} min", "${minutes / 60} ч ${minutes % 60} мин")
+}
+
+@Composable
+private fun ClockToolSettings(tool: ClockTool, advanced: Boolean) {
+    val app = LocalContext.current.applicationContext
+    var visible by remember(tool) { mutableStateOf(tool.visible(app)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { visible = tool.visible(app) }
+    SettingsSwitch(stringResource(tool.title), visible) {
+        tool.setVisible(app, it)
+        visible = it
+    }
+    if (!advanced || !visible || tool == ClockTool.WORLD) return
+
+    val title = stringResource(if (tool == ClockTool.TIMER) R.string.chrono_timer_style
+        else R.string.chrono_stopwatch_style)
+    val styles = stringArrayResource(R.array.chrono_styles)
+    var selected by remember(tool) { mutableIntStateOf(tool.style(app)) }
+    var choosing by rememberSaveable(tool.key) { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { selected = tool.style(app) }
+    SettingsLink(title, styles[selected]) { choosing = true }
+    if (choosing) SettingsDialog(title, { choosing = false }) {
+        styles.forEachIndexed { index, label ->
+            SettingsChoice(label, selected == index) {
+                tool.setStyle(app, index)
+                selected = tool.style(app)
+                choosing = false
+            }
+        }
+    }
 }
 
 @Composable

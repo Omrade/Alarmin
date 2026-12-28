@@ -1,5 +1,6 @@
 package com.omrade.alarmin.settings;
 
+import com.omrade.alarmin.clock.ClockTool;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.app.NotificationManager;
@@ -181,7 +182,10 @@ public class SettingsActivity extends CustomActivity {
             // Kotlin file validation may also fail with an IOException.
             error();
         }
-        if (createdTheme != SettingsValues.getValues(this).themeId) recreate();
+        if (createdTheme != SettingsValues.getValues(this).themeId) {
+            com.omrade.alarmin.clock.ClockWidgetProvider.refresh(this);
+            recreate();
+        }
         else refresh();
     }
 
@@ -207,6 +211,26 @@ public class SettingsActivity extends CustomActivity {
     final void visibility() {
         flag(R.id.classic_tasks_visible, R.string.cs_tasks_visible, "tasksVisible", 0);
         flag(R.id.classic_events_visible, R.string.cs_events_visible, "eventsVisible", 0);
+        boolean advanced = UiSettings.advanced(this);
+        for (ClockTool tool : ClockTool.values()) {
+            boolean customizable = advanced && tool != ClockTool.WORLD;
+            boolean visible = tool.visible(this);
+            toggle(tool.id, tool.title, null, visible, on -> {
+                tool.setVisible(this, on);
+                if (customizable) refresh();
+            });
+            if (customizable && visible) {
+                boolean timer = tool == ClockTool.TIMER;
+                int label = timer ? R.string.chrono_timer_style : R.string.chrono_stopwatch_style;
+                String[] styles = getResources().getStringArray(R.array.chrono_styles);
+                int selected = tool.style(this);
+                link(timer ? R.id.chrono_timer_style : R.id.chrono_stopwatch_style, label, styles[selected],
+                        () -> choose(label, styles, selected, index -> {
+                            tool.setStyle(this, index);
+                            refresh();
+                        }));
+            }
+        }
     }
 
     final void upcoming() {

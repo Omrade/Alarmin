@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -35,6 +36,7 @@ import java.util.function.IntConsumer;
 public final class AlarmTimeWheels extends LinearLayout {
     private final boolean full, modern, mechanical;
     private final int selected, secondary, highlight, row;
+    private final DrumFace.Palette drumPalette;
     private final Column hours, minutes;
     private final Button period;
     private final String[] periods;
@@ -58,19 +60,25 @@ public final class AlarmTimeWheels extends LinearLayout {
         super(context);
         this.full = full;
         this.modern = modern;
+        int surfaceColor = highlight;
         if (!modern) {
             TypedArray colors = context.obtainStyledAttributes(new int[] {
-                    android.R.attr.textColorPrimary, android.R.attr.textColorSecondary, android.R.attr.colorAccent
+                    android.R.attr.textColorPrimary, android.R.attr.textColorSecondary, android.R.attr.colorAccent,
+                    android.R.attr.colorBackground
             });
             selected = colors.getColor(0, 0xff202124);
             secondary = colors.getColor(1, selected);
             highlight = colors.getColor(2, selected);
+            surfaceColor = colors.getColor(3, Color.WHITE);
             colors.recycle();
         }
         this.selected = selected;
         this.secondary = secondary;
         this.highlight = highlight;
         mechanical = UiSettings.wheelStyle(context) == 1;
+        drumPalette = mechanical ? new DrumFace.Palette(modern,
+                UiSettings.darkComponent(context, true, Color.luminance(surfaceColor) < .3f),
+                highlight, selected) : null;
         row = dp(mechanical ? 40 : modern ? 58 : 54);
         setOrientation(modern ? HORIZONTAL : VERTICAL);
         setGravity(Gravity.CENTER);
@@ -98,7 +106,7 @@ public final class AlarmTimeWheels extends LinearLayout {
         if (mechanical) {
             LinearLayout frame = new LinearLayout(context);
             int inset = dp(modern ? 5 : 3);
-            frame.setBackground(DrumFace.housing(modern, highlight, selected, dp(modern ? 22 : 3), dp(1)));
+            frame.setBackground(drumPalette.housing(dp(modern ? 22 : 3), dp(1)));
             frame.setPadding(inset, inset, inset, inset);
             frame.setClipToOutline(true);
             frame.setBaselineAligned(false);
@@ -210,7 +218,7 @@ public final class AlarmTimeWheels extends LinearLayout {
         }
 
         @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
-            if (mechanical && w > 0 && h > 0) drum = new DrumFace(w, h, row, modern, highlight, selected,
+            if (mechanical && w > 0 && h > 0) drum = new DrumFace(w, h, row, drumPalette,
                     getResources().getConfiguration().fontScale);
         }
 

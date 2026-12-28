@@ -1,0 +1,4 @@
+<resources>
+    <item type="id" name="chrono_timer_style" />
+    <item type="id" name="chrono_stopwatch_style" />
+</resources>

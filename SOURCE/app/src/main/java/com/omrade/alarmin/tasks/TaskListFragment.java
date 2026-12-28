@@ -13,6 +13,10 @@ import android.view.ContextMenu;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
+import android.view.Menu;
+import android.view.MenuInflater;
+import android.widget.Toast;
+import com.omrade.alarmin.UiSettings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView.AdapterContextMenuInfo;
@@ -32,6 +36,48 @@ public class TaskListFragment extends ListFragment implements PageFragment,
 		CustomDialogFragment.OnDialogClickListener, LoaderManager.LoaderCallbacks<Cursor>, Tables.Tasks {
 
 	private TaskCursorAdapter mAdapter;
+	private Button undo;
+
+	@Override
+	public void onSaveInstanceState(Bundle state) {
+		super.onSaveInstanceState(state);
+		if (mAdapter != null) state.putLongArray("folded", mAdapter.foldedIds());
+	}
+
+	@Override
+	public void onDestroyView() {
+		if (undo != null) undo.removeCallbacks(hideUndo);
+		undo = null;
+		super.onDestroyView();
+	}
+
+	private final Runnable hideUndo = () -> {
+		if (undo != null) undo.setVisibility(View.GONE);
+	};
+
+	private void performAction(long id, int action) {
+		Activity context = getActivity();
+		if (context == null || id <= 0) return;
+		if (action == 2) {
+			Toast.makeText(context, TaskActions.today(context, id) ?
+					R.string.task_cleared : R.string.error, Toast.LENGTH_SHORT).show();
+		} else if (action == 1) {
+			if (!TaskActions.trash(context, id)) {
+				Toast.makeText(context, R.string.task_blocked_change, Toast.LENGTH_SHORT).show();
+				return;
+			}
+			undo.removeCallbacks(hideUndo);
+			undo.setVisibility(View.VISIBLE);
+			undo.setOnClickListener(v -> {
+				undo.removeCallbacks(hideUndo);
+				hideUndo.run();
+				if (!TaskActions.restore(context, id))
+					Toast.makeText(context, R.string.error, Toast.LENGTH_SHORT).show();
+			});
+			if (!context.getSystemService(android.view.accessibility.AccessibilityManager.class).isTouchExplorationEnabled())
+				undo.postDelayed(hideUndo, 8000);
+		}
+	}
 
 	@Override
 	public void onResume() {
@@ -55,6 +101,9 @@ public class TaskListFragment extends ListFragment implements PageFragment,
 
 		});
 
+		undo = rootView.findViewById(R.id.task_undo);
+		TaskSwipeLayer swipe = rootView.findViewById(R.id.task_swipes);
+		swipe.listener = this::performAction;
 		return rootView;
 	}
 
@@ -67,10 +116,11 @@ public class TaskListFragment extends ListFragment implements PageFragment,
 
 		setEmptyText(activity.getText(R.string.tasks_empty));
 
-		// setHasOptionsMenu(true);
+		setHasOptionsMenu(true);
 
 		// Adapter
 		mAdapter = new TaskCursorAdapter(activity, this);
+		if (savedInstanceState != null) mAdapter.restoreFolded(savedInstanceState.getLongArray("folded"));
 		setListAdapter(mAdapter);
 
 		// Start out with a progress indicator.
@@ -85,8 +135,17 @@ public class TaskListFragment extends ListFragment implements PageFragment,
 	}
 
 	@Override
+	public void onCreateOptionsMenu(Menu menu, MenuInflater inflater) {
+		menu.add(Menu.NONE, R.id.task_trash_menu, Menu.NONE, R.string.a4_trash);
+	}
+
+	@Override
 	public boolean onOptionsItemSelected(MenuItem item) {
 		switch (item.getItemId()) {
+		case R.id.task_trash_menu:
+			hideUndo.run();
+			new TaskTrashDialog().show(getChildFragmentManager(), "task-trash");
+			return true;
 		case R.id.action_template:
 			TaskInfoActivity
 					.show(getActivity(), ActionKind.TEMPLATE, Constraints.VALUE_TEMPLATE_ID);
@@ -105,6 +164,9 @@ public class TaskListFragment extends ListFragment implements PageFragment,
 				menu.setHeaderTitle(info.getDisplayName(context));
 				getActivity().getMenuInflater().inflate(R.menu.task_list_context, menu);
 				// 
+				menu.findItem(R.id.task_add_child).setVisible(UiSettings.subtasks(context)
+						&& info.getParentId() == 0 && !info.getLockFlag());
+				menu.findItem(R.id.task_set_today).setEnabled(!info.getLockFlag());
 				menu.findItem(R.id.delete).setEnabled(!info.getLockFlag());
 				menu.findItem(R.id.lock).setVisible(!info.getLockFlag());
 				menu.findItem(R.id.unlock).setVisible(info.getLockFlag());
@@ -126,24 +188,22 @@ public class TaskListFragment extends ListFragment implements PageFragment,
 		Context context = getActivity();
 
 		switch (item.getItemId()) {
+		case R.id.task_add_child:
+			mAdapter.expand(recId);
+			TaskInfoActivity.show(context, ActionKind.ADD, recId);
+			return true;
+		case R.id.task_set_today:
+			performAction(recId, 2);
+			return true;
 		case R.id.open:
 			TaskInfoActivity.show(context, TaskInfo.ActionKind.EDIT, recId);
 			return true;
 		case R.id.clone:
 			TaskInfoActivity.show(context, TaskInfo.ActionKind.CLONE, recId);
 			return true;
-		case R.id.delete: {
-			MessageDialogFragment fragment = new MessageDialogFragment();
-			fragment.setListener(this);
-			fragment.setMessage(getText(R.string.task_delete_confirm));
-			fragment.setTitle(TaskInfo.getNameById(context, recId));
-			fragment.setButton(ButtonKind.POSITIVE, android.R.string.yes);
-			fragment.setButton(ButtonKind.NEGATIVE, android.R.string.no);
-			fragment.action = R.id.delete;
-			fragment.id = recId;
-			fragment.show(getFragmentManager());
+		case R.id.delete:
+			performAction(recId, 1);
 			return true;
-		}
 		case R.id.lock: {
 			TaskInfo info = TaskInfo.createById(getActivity(), recId);
 			if (info == null)
@@ -177,13 +237,6 @@ public class TaskListFragment extends ListFragment implements PageFragment,
 
 		if (which == DialogInterface.BUTTON_POSITIVE) {
 			switch (fragment.action) {
-			case R.id.delete: {
-				long recId = fragment.id;
-				TaskInfo info = TaskInfo.createById(context, recId);
-				if (info != null)
-					info.deleteFromUI(context);
-				return true;
-			}
 			case R.id.unlock: {
 				long recId = fragment.id;
 				TaskInfo info = TaskInfo.createById(getActivity(), recId);
@@ -209,8 +262,12 @@ public class TaskListFragment extends ListFragment implements PageFragment,
 	public Loader<Cursor> onCreateLoader(int id, Bundle args) {
 		if (Log.LOGD)
 			Log.d(getClass(), "onCreateLoader");
+		// The adapter relies on the legacy column order and reads the new fields by name.
+		java.util.List<String> columns = new java.util.ArrayList<>(java.util.Arrays.asList(Structure.COLUMN_NAMES));
+		columns.add(Columns.PARENT_ID);
+		columns.add(Columns.DUE_DAY);
 		return new CursorLoader(TaskListFragment.this.getActivity(), TABLE_CONTENT_URI,
-				Structure.COLUMN_NAMES, Constraints.WHERE_LIST_TASKS, null,
+				columns.toArray(new String[0]), Constraints.WHERE_LIST_TASKS, null,
 				Constraints.ORDER_LIST_TASKS);
 	}
 

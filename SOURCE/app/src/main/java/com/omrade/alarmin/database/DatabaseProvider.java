@@ -38,17 +38,19 @@ public class DatabaseProvider extends ContentProvider {
 	public static final Uri CONTENT_URI_TIMEZONE_CHANGED = Uri.parse("content://" + AUTHORITY + "/" + TIMEZONE_CHANGED_TABLE);
 	public static final Uri CONTENT_URI_SETTINGS = Uri.parse("content://" + AUTHORITY + "/" + Tables.Settings.TABLE_NAME);
 	public static final Uri CONTENT_URI_ALARMS = Uri.parse("content://" + AUTHORITY + "/" + Tables.Alarms.TABLE_NAME);
+	public static final Uri CONTENT_URI_TASK_TRASH = Uri.parse("content://" + AUTHORITY + "/task_trash");
 	public static final Uri CONTENT_URI_TASKS = Uri.parse("content://" + AUTHORITY + "/" + Tables.Tasks.TABLE_NAME);
 	// @formatter:on
 
 	public static final Uri[] CONTENT_URI_REFRESH_AFTER_REOPEN = { CONTENT_URI_ALARMS,
-			CONTENT_URI_TASKS, CONTENT_URI_SETTINGS, EventStore.URI };
+			CONTENT_URI_TASKS, CONTENT_URI_TASK_TRASH, CONTENT_URI_SETTINGS, EventStore.URI };
 
 	private static final int MATCH_URI_CUSTOM = 10;
 	private static final int MATCH_URI_TIMEZONE_CHANGED = 15;
 	private static final int MATCH_URI_SETTINGS = 20;
 	private static final int MATCH_URI_ALARMS = 30;
 	private static final int MATCH_URI_TASKS = 40;
+	private static final int MATCH_URI_TASK_TRASH = 41;
 
 	public static final String MIME_TYPE_DIR = ContentResolver.CURSOR_DIR_BASE_TYPE
 			+ "/vnd.omrade.alarmin";
@@ -65,6 +67,7 @@ public class DatabaseProvider extends ContentProvider {
 		matcher.addURI(AUTHORITY, Tables.Settings.TABLE_NAME, MATCH_URI_SETTINGS);
 		matcher.addURI(AUTHORITY, Tables.Alarms.TABLE_NAME, MATCH_URI_ALARMS);
 		matcher.addURI(AUTHORITY, Tables.Tasks.TABLE_NAME, MATCH_URI_TASKS);
+		matcher.addURI(AUTHORITY, "task_trash", MATCH_URI_TASK_TRASH);
 
 		return matcher;
 	}
@@ -124,6 +127,7 @@ public class DatabaseProvider extends ContentProvider {
 		case MATCH_URI_SETTINGS:
 		case MATCH_URI_ALARMS:
 		case MATCH_URI_TASKS:
+		case MATCH_URI_TASK_TRASH:
 			return MIME_TYPE_DIR;
 
 		default:
@@ -141,6 +145,11 @@ public class DatabaseProvider extends ContentProvider {
 		SQLiteDatabase db = database.getReadable();
 		assert db != null;
 
+		// Also filter the silent URI used by TaskReminders. Old pending intents must
+		// never see rows in the trash, even between deleting and rescheduling.
+		if (Tables.Tasks.TABLE_NAME.equals(uri.getLastPathSegment()))
+			where = and("trashed_at=0", where);
+
 		switch (uriMatcher.match(uri)) {
 		case MATCH_URI_CUSTOM: {
 			return db.query(uri.getLastPathSegment(), columns, where, whereArgs, null, null,
@@ -151,8 +160,13 @@ public class DatabaseProvider extends ContentProvider {
 					sortOrder);
 		}
 		case MATCH_URI_ALARMS:
-		case MATCH_URI_TASKS: {
+		case MATCH_URI_TASKS:
+		case MATCH_URI_TASK_TRASH: {
 			String table = uri.getLastPathSegment();
+			if (uriMatcher.match(uri) == MATCH_URI_TASK_TRASH) {
+				table = Tables.Tasks.TABLE_NAME;
+				where = and("trashed_at>0", where);
+			}
 			Cursor cursor = db.query(table, columns, where, whereArgs, null, null, sortOrder);
 			Context context = getContext();
 			assert context != null;
@@ -161,6 +175,20 @@ public class DatabaseProvider extends ContentProvider {
 		}
 		default:
 			throw new IllegalArgumentException("Unknown Uri: " + uri);
+		}
+	}
+
+	private static String and(String guard, String where) {
+		return where == null || where.isEmpty() ? guard : guard + " AND (" + where + ")";
+	}
+
+	private static void checkParent(SQLiteDatabase db, ContentValues values) {
+		if (values == null || !values.containsKey("parent_id")) return;
+		long parent = values.getAsLong("parent_id");
+		if (parent == 0) return;
+		try (Cursor row = db.rawQuery("SELECT 1 FROM tasks WHERE _id=? AND _id>0 "
+				+ "AND parent_id=0 AND trashed_at=0 AND lock_flag=0", new String[]{Long.toString(parent)})) {
+			if (!row.moveToFirst()) throw new IllegalStateException("Parent task is unavailable");
 		}
 	}
 
@@ -192,6 +220,8 @@ public class DatabaseProvider extends ContentProvider {
 		db.beginTransaction();
 		try {
 
+			if (Tables.Tasks.TABLE_NAME.equals(uri.getLastPathSegment()))
+				checkParent(db, initialValues);
 			switch (uriMatcher.match(uri)) {
 			case MATCH_URI_CUSTOM: {
 				uri = ContentUris.withAppendedId(uri, db.insertOrThrow(uri.getLastPathSegment(), null, initialValues));
@@ -259,6 +289,8 @@ public class DatabaseProvider extends ContentProvider {
 		db.beginTransaction();
 		try {
 
+			if (Tables.Tasks.TABLE_NAME.equals(uri.getLastPathSegment()))
+				where = and("trashed_at=0", where);
 			switch (uriMatcher.match(uri)) {
 			case MATCH_URI_CUSTOM: {
 				count = db.update(uri.getLastPathSegment(), values, where, whereArgs);
@@ -344,6 +376,9 @@ public class DatabaseProvider extends ContentProvider {
 
 		db.beginTransaction();
 		try {
+			// Only internal cleanup uses SQL DELETE. User actions go through TaskActions.
+			if (Tables.Tasks.TABLE_NAME.equals(uri.getLastPathSegment()))
+				where = and("(_id=0 OR NOT EXISTS (SELECT 1 FROM tasks child WHERE child.parent_id=tasks._id))", where);
 			switch (uriMatcher.match(uri)) {
 			case MATCH_URI_CUSTOM: {
 				count = db.delete(uri.getLastPathSegment(), where, whereArgs);

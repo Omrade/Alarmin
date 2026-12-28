@@ -18,8 +18,23 @@
         android:text="@string/task_add"
         android:textSize="@dimen/preference_large_text_size" />
 
-    <include
-        android:id="@+id/list_content"
-        layout="@android:layout/list_content" />
+    <Button
+        android:id="@+id/task_undo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:visibility="gone"
+        android:accessibilityLiveRegion="polite"
+        android:text="@string/task_moved_undo" />
+
+    <com.omrade.alarmin.tasks.TaskSwipeLayer
+        android:id="@+id/task_swipes"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <include
+            android:id="@+id/list_content"
+            layout="@android:layout/list_content" />
+    </com.omrade.alarmin.tasks.TaskSwipeLayer>
 
 </LinearLayout>

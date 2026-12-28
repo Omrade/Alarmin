@@ -1,6 +1,8 @@
 package com.omrade.alarmin.expressive
 
+import com.omrade.alarmin.clock.ClockTool
 import com.omrade.alarmin.R
+import androidx.compose.foundation.layout.consumeWindowInsets
 import com.omrade.alarmin.RouterActivity
 import com.omrade.alarmin.MainReceiver
 import com.omrade.alarmin.UiSettings
@@ -45,8 +47,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -59,6 +59,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -94,21 +95,28 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 
-private enum class HomeTab(val symbol: Int) {
-    Alarms(R.drawable.ex_symbol_alarm),
-    Tasks(R.drawable.ex_symbol_task),
-    Events(R.drawable.ex_symbol_event);
+internal enum class HomeTab(val symbol: Int, val tool: ClockTool? = null) {
+    Alarms(R.drawable.ex_nav_alarm),
+    Tasks(R.drawable.ex_nav_tasks),
+    Events(R.drawable.ex_nav_events),
+    Stopwatch(R.drawable.ex_nav_stopwatch, ClockTool.STOPWATCH),
+    Timer(R.drawable.ex_nav_timer, ClockTool.TIMER),
+    World(R.drawable.ex_nav_world, ClockTool.WORLD);
 
     fun label(): String = when (this) {
         Alarms -> tr("Alarms", "Будильники")
         Tasks -> tr("Tasks", "Задачи")
         Events -> tr("Events", "События")
+        Stopwatch -> tr("Stopwatch", "Секундомер")
+        Timer -> tr("Timer", "Таймер")
+        World -> tr("World clock", "Мировое время")
     }
 
     fun visible(context: android.content.Context): Boolean = when (this) {
         Alarms -> true
         Tasks -> UiSettings.tasks(context)
         Events -> UiSettings.events(context)
+        else -> requireNotNull(tool).visible(context)
     }
 }
 
@@ -130,7 +138,6 @@ class ExpressiveMainActivity : ComponentActivity() {
     private class SetAlarmRequest(val alarm: AlarmInfo)
     private val command = MutableStateFlow<SetAlarmRequest?>(null)
     private val destination = MutableStateFlow<HomeTab?>(null)
-    private val showTabsPanel = MutableStateFlow(true)
     private val settingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = refreshNavigation()
     }
@@ -149,9 +156,8 @@ class ExpressiveMainActivity : ComponentActivity() {
                 }
             }) {
                 val requested by destination.collectAsStateWithLifecycle()
-                val showPanel by showTabsPanel.collectAsStateWithLifecycle()
                 val request by command.collectAsStateWithLifecycle()
-                MainShell(requested, showPanel) { destination.value = null }
+                MainShell(requested) { destination.value = null }
                 request?.let { current ->
                     key(current) {
                         val close = { command.value = null }
@@ -200,7 +206,6 @@ class ExpressiveMainActivity : ComponentActivity() {
 
     private fun refreshNavigation() {
         val settings = SettingsValues.getValues(this)
-        showTabsPanel.value = settings.showTabsPanel
         val orientation = if (settings.ignoreScreenRotation) ActivityInfo.SCREEN_ORIENTATION_NOSENSOR
             else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         if (requestedOrientation != orientation) requestedOrientation = orientation
@@ -234,14 +239,23 @@ class ExpressiveMainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(HomeTab.Alarms) }
+private fun MainShell(requested: HomeTab?, consumed: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember(context) { UiSettings.prefs(context) }
+    var tab by rememberSaveable {
+        mutableStateOf(requested ?: HomeTab.entries.getOrNull(prefs.getInt("expressive_tab", 0)) ?: HomeTab.Alarms)
+    }
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     val tabState = rememberSaveableStateHolder()
     val activity = LocalContext.current.findSettingsActivity()
-    val context = LocalContext.current
     val visibleTabs = HomeTab.entries.filter { it.visible(context) }
-    val usePanel = showPanel && visibleTabs.size > 1
+    val usePanel = visibleTabs.size > 1
+    val tool = tab.tool
+    var style by remember(tool, page) { mutableIntStateOf(tool?.style(context) ?: 0) }
+    LaunchedEffect(tab, requested) {
+        if (requested == null && tab in visibleTabs && prefs.getInt("expressive_tab", 0) != tab.ordinal)
+            prefs.edit().putInt("expressive_tab", tab.ordinal).apply()
+    }
     val workingDatabase = remember(activity, page) {
         activity?.let(DatabaseSnapshots::activeName).orEmpty()
     }
@@ -251,7 +265,10 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
     val eventSource = remember(tab, workingDatabase) { mutableStateOf<EventSource?>(null) }
     // A null query closes the field. Leaving the tab or changing databases clears the filter.
     var query by rememberSaveable(tab, workingDatabase) { mutableStateOf<String?>(null) }
+    val trash = rememberSaveable(tab, workingDatabase) { mutableStateOf(false) }
     val taskList = tab == HomeTab.Tasks && taskEditor.value == null
+    val inTrash = taskList && trash.value
+    val showLabels = UiSettings.sectionLabels(context)
     val eventList = tab == HomeTab.Events && !eventEditor.value
     val searching = eventList && query != null
     var menu by remember(tab, page) { mutableStateOf(false) }
@@ -266,23 +283,31 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val expanded = maxWidth >= 640.dp
+        val expanded = showLabels && maxWidth >= 640.dp && visibleTabs.size <= 3 && maxHeight >= 320.dp
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 if (page == null) TopAppBar(
                     title = {
                         if (searching) EventSearchField(query.orEmpty()) { query = it }
+                        else if (inTrash) Text(stringResource(R.string.a4_trash))
                         else Text("Alarmin")
                     },
                     navigationIcon = {
+                        if (inTrash) IconButton(onClick = { trash.value = false }) {
+                            Icon(painterResource(R.drawable.ex_symbol_back), tr("Back", "Назад"))
+                        }
                         if (searching) IconButton(onClick = { query = null }) {
                             Icon(painterResource(R.drawable.ex_symbol_back), stringResource(R.string.ex_event_search_close))
                         }
                     },
                     actions = {
+                        if (tool != null) ClockStyleMenu(tool) {
+                            tool.setStyle(context, it)
+                            style = it
+                        }
                         when {
-                            taskList -> IconButton(onClick = {
+                            taskList && !inTrash -> IconButton(onClick = {
                                 taskEditor.value = EditorRoute(CustomInfo.ActionKind.TEMPLATE, 0)
                             }) {
                                 Icon(painterResource(R.drawable.ex_symbol_template),
@@ -300,15 +325,6 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
                                 Icon(painterResource(R.drawable.ex_symbol_more), tr("More options", "Дополнительно"))
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                if (!showPanel && visibleTabs.size > 1) {
-                                    visibleTabs.forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { Text(option.label()) },
-                                            leadingIcon = { Icon(painterResource(option.symbol), null) },
-                                            onClick = { tab = option; menu = false },
-                                        )
-                                    }
-                                }
                                 if (tab == HomeTab.Alarms && alarmEditor.value == null) {
                                     DropdownMenuItem(
                                         text = { Text(tr("Edit alarm template", "Изменить шаблон")) },
@@ -319,6 +335,11 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
                                         },
                                     )
                                 }
+                                if (taskList && !inTrash) DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.a4_trash)) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ex_symbol_trash), null) },
+                                    onClick = { menu = false; trash.value = true },
+                                )
                                 if (eventList) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.event_source_calendar)) },
@@ -343,26 +364,19 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
                 )
             },
             bottomBar = {
-                if (!expanded && page == null && usePanel) NavigationBar {
-                    visibleTabs.forEach { item ->
-                        NavigationBarItem(
-                            selected = item == tab,
-                            onClick = { tab = item },
-                            icon = { Icon(painterResource(item.symbol), null) },
-                            label = { Text(item.label()) },
-                        )
-                    }
+                if (!expanded && page == null && usePanel) {
+                    SectionBar(visibleTabs, tab, showLabels) { tab = it }
                 }
             },
         ) { padding ->
-            Row(Modifier.fillMaxSize().padding(padding)) {
+            Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                 if (expanded && page == null && usePanel) NavigationRail {
                     visibleTabs.forEach { item ->
                         NavigationRailItem(
                             selected = item == tab,
                             onClick = { tab = item },
-                            icon = { Icon(painterResource(item.symbol), null) },
-                            label = { Text(item.label()) },
+                            icon = { Icon(painterResource(item.symbol), if (showLabels) null else item.label()) },
+                            label = if (showLabels) ({ Text(item.label()) }) else null,
                         )
                     }
                 }
@@ -381,10 +395,13 @@ private fun MainShell(requested: HomeTab?, showPanel: Boolean, consumed: () -> U
                                     tabState.SaveableStateProvider("${tab.name}:$workingDatabase") {
                                         when (tab) {
                                             HomeTab.Alarms -> AlarmsScreen(Modifier.weight(1f), editor = alarmEditor)
-                                            HomeTab.Tasks -> TasksScreen(Modifier.weight(1f), taskEditor)
+                                            HomeTab.Tasks -> TasksScreen(Modifier.weight(1f), taskEditor, trash)
                                             HomeTab.Events -> EventsScreen(
                                                 Modifier.weight(1f), eventEditor, query.orEmpty(), eventSource,
                                             )
+                                            else -> CompositionLocalProvider(LocalChronoStyle provides style) {
+                                                Box(Modifier.weight(1f).fillMaxWidth()) { ClockBody(requireNotNull(tool)) }
+                                            }
                                         }
                                     }
                                 }

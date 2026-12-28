@@ -233,7 +233,7 @@ private fun EventCard(row: ModernEventRow, quantities: MeasureFormat, todayLabel
                         if (days == 0L) todayLabel else quantities.formatMeasures(Measure(days, MeasureUnit.DAY))
                     }
                 }
-                val note = row.note
+                val note = stringResource(row.originLabel)
                 if (density == InterfaceDensity.STANDARD) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(dateSummary, Modifier.weight(1f).alignByBaseline(),
@@ -247,6 +247,17 @@ private fun EventCard(row: ModernEventRow, quantities: MeasureFormat, todayLabel
                     InlineFeatureDetails(dateSummary, remaining, MaterialTheme.typography.bodyMedium, note, spacing.eventGap)
                 }
             }
+            val active = row.reminderLabel == R.string.event_reminder_on
+            Icon(
+                painterResource(if (active) R.drawable.ex_bell_active else R.drawable.ex_bell_muted),
+                contentDescription = stringResource(row.reminderLabel),
+                modifier = Modifier.size(20.dp),
+                tint = when (row.reminderLabel) {
+                    R.string.event_reminder_on -> MaterialTheme.colorScheme.primary
+                    R.string.event_reminder_blocked, R.string.event_reminder_unknown -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.outline
+                },
+            )
             if (row.editable) Box {
                 val options = featureLabel("Event actions", "Действия с событием")
                 IconButton(onClick = { menu = true }) {

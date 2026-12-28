@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Alarmin Dusk -->
+    <color name="widget_dial_container">#344C72</color>
+    <color name="widget_dial_surface">#1D222D</color>
+    <color name="widget_dial_numeral">#D7E3FF</color>
+    <color name="widget_dial_primary">#B3CAFA</color>
+    <color name="widget_dial_secondary">#A3D3C4</color>
+</resources>

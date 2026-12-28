@@ -46,6 +46,54 @@ public final class UiSettings {
         prefs(c).edit().putInt(styleKey(c, "wheel_style"), value).apply();
     }
 
+    private static String labelKey(Context c) { return expressive(c) ? "section_labels" : "classic_section_labels"; }
+    public static boolean sectionLabels(Context c) { return prefs(c).getBoolean(labelKey(c),true); }
+    private static String componentKey(boolean drum) { return drum ? "drum_theme" : "dial_theme"; }
+    public static int componentTheme(Context c, boolean drum) {
+        int value = prefs(c).getInt(componentKey(drum), 0);
+        return (value == 1 || value == 2) ? value : 0;
+    }
+    public static void setComponentTheme(Context c, boolean drum, int theme) {
+        if (theme < 0 || theme > 2) throw new IllegalArgumentException("Invalid component theme");
+        prefs(c).edit().putInt(componentKey(drum), theme).apply();
+        com.omrade.alarmin.clock.ClockWidgetProvider.refresh(c);
+    }
+    public static boolean darkComponent(Context c, boolean drum, boolean appDark) {
+        int theme = componentTheme(c, drum);
+        return theme == 0 ? appDark : theme == 2;
+    }
+    public static boolean appDark(Context c) {
+        if (!expressive(c)) {
+            var theme = new android.view.ContextThemeWrapper(c, R.style.AppTheme);
+            com.omrade.alarmin.settings.SettingsValues.updateTheme(theme);
+            var values = theme.obtainStyledAttributes(new int[]{android.R.attr.colorBackground});
+            try {
+                return android.graphics.Color.luminance(values.getColor(0, android.graphics.Color.BLACK)) < .5f;
+            } finally { values.recycle(); }
+        }
+        String theme = c.getSharedPreferences("alarmin_expressive", Context.MODE_PRIVATE)
+                .getString("appearance_mode", "system");
+        return switch (theme) {
+            case "dark" -> true;
+            case "light" -> false;
+            default -> (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        };
+    }
+    public static void setSectionLabels(Context c, boolean on) { prefs(c).edit().putBoolean(labelKey(c),on).apply(); }
+    public static boolean subtasks(Context c) { return prefs(c).getBoolean("subtasks",true); }
+    public static void setSubtasks(Context c, boolean on) { prefs(c).edit().putBoolean("subtasks",on).apply(); }
+    public static boolean taskSwipes(Context c) { return prefs(c).getBoolean("task_swipes",true); }
+    public static void setTaskSwipes(Context c, boolean on) { prefs(c).edit().putBoolean("task_swipes",on).apply(); }
+    public static int taskSwipe(Context c, boolean left) {
+        int value = prefs(c).getInt(left ? "task_swipe_left" : "task_swipe_right",left ? 1 : 2);
+        return value >= 0 && value <= 2 ? value : 0;
+    }
+    public static void setTaskSwipe(Context c, boolean left, int value) {
+        if (value < 0 || value > 2) throw new IllegalArgumentException("Invalid swipe action");
+        prefs(c).edit().putInt(left ? "task_swipe_left" : "task_swipe_right",value).apply();
+    }
+
     public static boolean iconOnly(Context c) { return prefs(c).getBoolean("add_icon_only", false); }
     public static void setAdvanced(Context c, boolean on) { prefs(c).edit().putBoolean("settings_advanced", on).apply(); }
     public static void setIconOnly(Context c, boolean on) { prefs(c).edit().putBoolean("add_icon_only", on).apply(); }
@@ -56,7 +104,7 @@ public final class UiSettings {
     public static void setEvents(Context c, boolean on) { prefs(c).edit().putBoolean("events", on).apply(); }
     public static void setNearest(Context c, boolean on) { prefs(c).edit().putBoolean("nearest", on).apply(); }
     public static int smallIcon(Context c) {
-        return expressive(c) ? R.drawable.status_expressive : R.drawable.status_classic;
+        return R.drawable.status_expressive;
     }
     public static int launcherIcon(Context c) {
         return expressive(c) ? R.mipmap.ex_launcher : R.mipmap.classic_launcher;
@@ -105,7 +153,8 @@ public final class UiSettings {
         }
         com.omrade.alarmin.alarms.AlarmReceiver.refreshPresentation(activity);
         NotificationAppearance.refreshPosted(activity);
-        activity.startActivity(RouterActivity.intent(activity, 0)
+        com.omrade.alarmin.clock.ClockWidgetProvider.refresh(activity);
+        activity.startActivity(new Intent(activity, RouterActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
 

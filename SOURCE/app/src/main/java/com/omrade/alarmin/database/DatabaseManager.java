@@ -50,9 +50,10 @@ public class DatabaseManager {
 	// 3.41 | 33 | 04.02.2018 | + add Settings.use_direct_path
 	// 4184 / 4183  | 34 | local events and optional vibration/notification fields
 	// Alarmin 1.0  | 35 | common schema and versioned UI snapshot
+	// Alarmin 1.0  | 36 | task relationships, local due days and trash
 	// @formatter:on
 
-	public static final int DATABASE_VERSION = 35;
+	public static final int DATABASE_VERSION = 36;
 	public static final String DATABASE_NAME = "alarmin.db";
 	public static final String CONFIG_KEY_CUSTOM_ENABLED = "custom_enabled";
 	public static final String CONFIG_KEY_CUSTOM_FOLDER = "custom_folder";
@@ -107,6 +108,7 @@ public class DatabaseManager {
 		private static void addExtensions(SQLiteDatabase db) {
 			EventStore.createSchema(db);
 			DatabaseSnapshots.addAlarmColumns(db);
+			DatabaseSnapshots.addTaskColumns(db);
 		}
 
 		@Override

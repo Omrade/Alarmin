@@ -45,7 +45,7 @@ public final class AnalogAlarmPicker extends LinearLayout {
     }
 
     public AnalogAlarmPicker(Context context, boolean full, int style) {
-        this(context,full,style,false,0xfffcf3dc,0xff2e1d11,0xff88522c,0xff8e2c18,0,0,0);
+        this(context,full,style,false,0,0,0,0,0,0,0);
     }
 
     public AnalogAlarmPicker(Context context, boolean full, int style, boolean modern, int paper,
@@ -59,9 +59,11 @@ public final class AnalogAlarmPicker extends LinearLayout {
         two.setMinimumIntegerDigits(2);
         periods=DateFormatSymbols.getInstance(locale).getAmPmStrings();
         if (!modern) {
-            var colors=context.obtainStyledAttributes(new int[]{android.R.attr.textColorPrimary,android.R.attr.colorAccent});
+            var colors=context.obtainStyledAttributes(new int[]{android.R.attr.textColorPrimary,
+                    android.R.attr.colorAccent, android.R.attr.colorBackground});
             normal=colors.getColor(0,0xff202020);
             selected=colors.getColor(1,normal);
+            paper=colors.getColor(2,0xffffffff);
             colors.recycle();
             onSelected=androidx.core.graphics.ColorUtils.calculateLuminance(selected)>.18 ? 0xff161616 : 0xffffffff;
         }
@@ -97,7 +99,7 @@ public final class AnalogAlarmPicker extends LinearLayout {
         LayoutParams periodParams=new LayoutParams(dp(72),dp(48));
         periodParams.leftMargin=dp(10);
         header.addView(period,periodParams);
-        face=new Face(context,new ClockFaceArt(locale,style==2,modern,paper,ink,metal,accent));
+        face=new Face(context,ClockFaceArt.create(context,locale,style==2,modern,paper,ink,metal,accent));
         addView(face,new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));
         LayoutParams controls=new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT);
         controls.topMargin=dp(8);

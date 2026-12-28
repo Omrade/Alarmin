@@ -1,0 +1,24 @@
+<resources>
+    <string name="a4_section_labels">Подписи разделов</string>
+    <string name="a4_subtasks">Подзадачи</string>
+    <string name="a4_task_swipes">Свайпы по задачам</string>
+    <string name="a4_task_swipe_left">Свайп влево</string>
+    <string name="a4_task_swipe_right">Свайп вправо</string>
+    <string name="a4_trash">Корзина</string>
+    <string-array name="a4_swipe_actions">
+        <item>Ничего не делать</item>
+        <item>Удалить в корзину</item>
+        <item>Срок выполнения — сегодня</item>
+    </string-array>
+    <string-array name="a4_label_modes">
+        <item>Показывать названия</item>
+        <item>Только иконки</item>
+    </string-array>
+    <string name="a4_dial_theme">Оформление циферблатов</string>
+    <string name="a4_drum_theme">Оформление механического барабана</string>
+    <string-array name="a4_face_modes">
+        <item>Автоматически</item>
+        <item>Светлое</item>
+        <item>Тёмное</item>
+    </string-array>
+</resources>

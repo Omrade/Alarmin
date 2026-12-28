@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -142,7 +143,7 @@ internal fun AdaptiveTimeDialog(
                                 ) {
                                     when {
                                         numeric -> TimeInput(state)
-                                        wheel -> {
+                                        wheel -> key(MaterialTheme.colorScheme) {
                                             val colors = MaterialTheme.colorScheme
                                             AndroidView(factory = { context ->
                                                 AlarmTimeWheels(context, state.is24hour,
@@ -156,7 +157,7 @@ internal fun AdaptiveTimeDialog(
                                                 }
                                             })
                                         }
-                                        dialStyle != 0 -> {
+                                        dialStyle != 0 -> key(MaterialTheme.colorScheme) {
                                             val colors = MaterialTheme.colorScheme
                                             AndroidView(modifier = if (wide) Modifier.heightIn(max = dialRoom.coerceAtLeast(184.dp))
                                                 else Modifier, factory = { context ->

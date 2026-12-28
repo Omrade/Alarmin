@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stopwatch_start">Start</string>
+    <string name="stopwatch_pause">Pause</string>
+    <string name="stopwatch_resume">Resume</string>
+    <string name="stopwatch_reset">Reset</string>
+    <string name="stopwatch_lap">Lap</string>
+    <string name="stopwatch_split">Lap time</string>
+    <string name="stopwatch_total">Total time</string>
+    <string name="stopwatch_result">Lap %1$d. Lap time %2$s. Total time %3$s.</string>
+</resources>

@@ -1,0 +1,14 @@
+<resources>
+    <item type="id" name="clock_widget_root"/>
+    <string name="clock_widget_title">Alarmin clocks</string>
+    <string name="clock_widget_description">Choose a clock face for this widget</string>
+    <string name="clock_widget_apply">Apply</string>
+    <string name="clock_widget_failure">Could not update this widget</string>
+    <string-array name="clock_widget_faces">
+        <item>Classic clock</item>
+        <item>Roman clock</item>
+        <item>Mechanical clock</item>
+        <item>Material 3 Expressive Digital</item>
+        <item>Material 3 Expressive Analog</item>
+    </string-array>
+</resources>

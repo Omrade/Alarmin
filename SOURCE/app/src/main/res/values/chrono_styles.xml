@@ -1,0 +1,12 @@
+<resources>
+    <string name="chrono_style">Clock style</string>
+    <string name="chrono_timer_style">Timer style</string>
+    <string name="chrono_stopwatch_style">Stopwatch style</string>
+    <string-array name="chrono_styles">
+        <item>Modern</item>
+        <item>Classic clock</item>
+        <item>Roman clock</item>
+        <item>Wheel</item>
+        <item>Mechanical drums</item>
+    </string-array>
+</resources>

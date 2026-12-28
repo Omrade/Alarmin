@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timer_channel">Timer</string>
+    <string name="timer_channel_fallback">Timer alerts when playback is restricted</string>
+    <string name="timer_finished">Time’s up</string>
+    <string name="timer_duration">Duration</string>
+    <string name="timer_remaining">Time remaining</string>
+    <string name="timer_start">Start</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Resume</string>
+    <string name="timer_reset">Reset</string>
+    <string name="timer_stop">Stop</string>
+    <string name="timer_hours">Hours</string>
+    <string name="timer_minutes">Minutes</string>
+    <string name="timer_seconds">Seconds</string>
+    <string name="timer_paused">Paused</string>
+    <string name="timer_invalid">Use 0–99 hours and 0–59 minutes and seconds.</string>
+    <string name="timer_error">Unable to save the timer. Try again.</string>
+    <string name="timer_inexact">Exact alarms are disabled. The timer may sound late in the background.</string>
+    <string name="timer_no_notification">Notifications are off. Open the timer to stop the sound.</string>
+    <string name="timer_reading">%1$d h %2$d min %3$d s</string>
+</resources>

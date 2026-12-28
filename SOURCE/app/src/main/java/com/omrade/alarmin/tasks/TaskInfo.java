@@ -30,6 +30,8 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 	private int stateId;
 	private boolean lockFlag;
 	private String name;
+	private long parentId, dueDay, trashedAt;
+	private boolean dueChanged;
 	// Notify
 	private boolean notifyFlag;
 	private long notifyStartMillis;
@@ -71,7 +73,10 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 		for (int i = 0; i < cursor.getColumnCount(); i++) {
 			String column = cursor.getColumnName(i);
 			// @formatter:off
-			if (column.equals(Columns.ID)) 					setId(cursor.getLong(i));
+			if (column.equals(Columns.PARENT_ID)) parentId = cursor.getLong(i);
+			else if (column.equals(Columns.DUE_DAY)) dueDay = cursor.getLong(i);
+			else if (column.equals(Columns.TRASHED_AT)) trashedAt = cursor.getLong(i);
+			else if (column.equals(Columns.ID)) 					setId(cursor.getLong(i));
 			else if (column.equals(Columns.STATE_ID))		setStateId(cursor.getInt(i));
 			else if (column.equals(Columns.LOCK_FLAG))		setLockFlag(Misc.intToBool(cursor.getInt(i)));
 			else if (column.equals(Columns.NAME))			setName(cursor.getString(i));
@@ -87,6 +92,7 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 			// @formatter:on
 		}
 		changeFields = 0;
+		dueChanged = false;
 	}
 
 	@Override
@@ -104,6 +110,10 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 		notifyVibrateFlag = Misc.intToBool(source.readInt());
 		// Repeat
 		repeatData.readFromParcel(source);
+		parentId = source.readLong();
+		dueDay = source.readLong();
+		trashedAt = source.readLong();
+		dueChanged = source.readInt() != 0;
 	}
 
 	@Override
@@ -121,6 +131,10 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 		dest.writeInt(Misc.boolToInt(notifyVibrateFlag));
 		// Repeat
 		repeatData.writeToParcel(dest, flags);
+		dest.writeLong(parentId);
+		dest.writeLong(dueDay);
+		dest.writeLong(trashedAt);
+		dest.writeInt(dueChanged ? 1 : 0);
 	}
 
 	public void setDefaultValues(Context context) {
@@ -152,6 +166,8 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 		assert values != null;
 
 		if (!isTemplating()) {
+			if (getId() < 1) values.put(Columns.PARENT_ID, parentId);
+			if (dueChanged || getId() < 1) values.put(Columns.DUE_DAY, dueDay);
 			if (isFieldChanged(ColumnEnum.STATE_ID))
 				values.put(Columns.STATE_ID, getStateId());
 			if (isFieldChanged(ColumnEnum.LOCK_FLAG))
@@ -235,6 +251,11 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 			stateId = current.stateId;
 			notifyNextMillis = current.notifyNextMillis;
 		} else if (!isTemplating()) {
+			if (action == ActionKind.CLONE && parentId > 0) {
+				TaskInfo parent = createById(context, parentId);
+				if (parent == null) return false;
+				if (parent.lockFlag) parentId = 0;
+			}
 			setId(Constraints.VALUE_INSERT_ID);
 			setStateId(Constraints.STATE_ACTIVE);
 		}
@@ -337,12 +358,21 @@ public class TaskInfo extends CustomInfo implements Tables.Tasks {
 	}
 
 	public boolean delete(Context context) {
-		return deleteEx(context, false, CONTENT_URI);
+		return TaskActions.trash(context, getId());
 	}
 
 	public boolean deleteFromUI(Context context) {
-		return !lockFlag && deleteEx(context, true, CONTENT_URI);
+		return !lockFlag && delete(context);
 	}
+
+	/** Parent links are assigned on insert only. A task may have at most one parent. */
+	public long getParentId() { return parentId; }
+	public void setParentId(long value) { parentId = value; }
+	public long getTrashedAt() { return trashedAt; }
+
+	/** A local calendar day independent of any reminder time, or zero for no due date. */
+	public long getDueDay() { return dueDay; }
+	public void setDueDay(long value) { dueDay = value; dueChanged = true; }
 
 	private void includeChangeField(ColumnEnum column) {
 		assert column != null;

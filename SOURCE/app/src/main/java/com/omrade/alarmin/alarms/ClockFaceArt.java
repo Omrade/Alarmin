@@ -1,5 +1,6 @@
 package com.omrade.alarmin.alarms;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -10,6 +11,8 @@ import android.graphics.Shader;
 import android.graphics.SweepGradient;
 import android.graphics.Typeface;
 import androidx.core.graphics.ColorUtils;
+import com.omrade.alarmin.R;
+import com.omrade.alarmin.UiSettings;
 import java.text.NumberFormat;
 import java.util.Locale;
 
@@ -18,12 +21,35 @@ final class ClockFaceArt {
     private static final String[] ROMAN = {"XII","I","II","III","IV","V","VI","VII","VIII","IX","X","XI"};
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path hand = new Path();
-    private final boolean roman, modern;
+    private final boolean roman, modern, dark;
     private final int paper, ink, metal, accent;
     private final String[] numerals = new String[12];
     private Bitmap plate;
 
-    ClockFaceArt(Locale locale, boolean roman, boolean modern, int paper, int ink, int metal, int accent) {
+    /** Keep the host's dynamic colours when compatible, otherwise use Alarmin's opposite scheme. */
+    static ClockFaceArt create(Context context, Locale locale, boolean roman, boolean modern,
+                               int paper, int ink, int metal, int accent) {
+        boolean hostDark = Color.luminance(paper) < .3f;
+        boolean dark = UiSettings.darkComponent(context, false, hostDark);
+        if (!modern) return classic(context, locale, roman, dark);
+        if (hostDark != dark) {
+            return dark
+                    ? new ClockFaceArt(locale, roman, true, 0xff272d39, 0xffe3e7f2, 0xfff5c967, 0xffb3cafa)
+                    : new ClockFaceArt(locale, roman, true, 0xffe5e9f3, 0xff171b25, 0xff785900, 0xff3b557c);
+        }
+        return new ClockFaceArt(locale, roman, true, paper, ink, metal, accent);
+    }
+
+    static ClockFaceArt classic(Context context, Locale locale, boolean roman, boolean dark) {
+        return new ClockFaceArt(locale, roman, false,
+                context.getColor(dark ? R.color.widget_dial_dark_paper : R.color.widget_dial_paper),
+                context.getColor(dark ? R.color.widget_dial_dark_ink : R.color.widget_dial_ink),
+                context.getColor(dark ? R.color.widget_dial_dark_metal : R.color.widget_dial_metal),
+                context.getColor(dark ? R.color.widget_dial_dark_accent : R.color.widget_dial_accent));
+    }
+
+    private ClockFaceArt(Locale locale, boolean roman, boolean modern, int paper, int ink, int metal, int accent) {
+        this.dark = Color.luminance(paper) < .3f;
         this.roman = roman;
         this.modern = modern;
         this.paper = paper;
@@ -55,17 +81,19 @@ final class ClockFaceArt {
     }
 
     private void paintPlate(Canvas c) {
-        int dark = mix(metal, Color.BLACK, .62f);
-        int light = mix(metal, Color.WHITE, .67f);
+        int bronze = dark && modern ? mix(metal, 0xffc68d50, .55f) : metal;
+        int shadow = mix(bronze, Color.BLACK, dark ? .78f : .62f);
+        int light = mix(bronze, Color.WHITE, dark ? .49f : .67f);
         solid(metal);
-        p.setShader(new SweepGradient(0,0, new int[] {metal,light,dark,metal,light,metal,dark,light,metal},null));
+        p.setShader(new SweepGradient(0,0, new int[] {bronze,light,shadow,bronze,light,bronze,shadow,light,bronze},null));
         c.drawCircle(0,0,148,p);
-        ring(c,148, dark, 1);
+        ring(c,148, dark ? bronze : shadow, 1);
         ring(c,145, light, .65f);
-        ring(c,141, dark, 1.5f);
+        ring(c,141, shadow, 1.5f);
         solid(paper);
         p.setShader(new RadialGradient(0,0,140,
-                new int[]{paper,mix(paper,metal,.08f),paper,mix(paper,dark,.24f)},
+                new int[]{paper,mix(paper,bronze,dark ? .05f : .08f),paper,
+                        dark ? mix(paper,Color.BLACK,.46f) : mix(paper,shadow,.24f)},
                 new float[]{0,.44f,.92f,1}, Shader.TileMode.CLAMP));
         c.drawCircle(0,0,140,p);
         ring(c,136,mix(ink,paper,.4f),.55f);
@@ -82,8 +110,8 @@ final class ClockFaceArt {
             }
             c.rotate(6);
         }
-        int filigree = mix(paper, metal, modern?.42f:.76f);
-        int center = mix(paper,metal,roman?.06f:modern?.12f:.25f);
+        int filigree = mix(paper, bronze, dark ? .54f : modern ? .42f : .76f);
+        int center = mix(paper, bronze, dark ? .055f : roman ? .06f : modern ? .12f : .25f);
         disk(c,roman?85:81,center);
         ring(c,roman?85:81,metal,1.2f);
         ring(c,roman?82:78,metal,.5f);
@@ -177,6 +205,13 @@ final class ClockFaceArt {
         hand.lineTo(width*.65f,-length+13);
         hand.lineTo(width*1.6f,-length+14);
         hand.close();
+        if (dark) {
+            // A recessed edge separates light hands from the bright numerals they pass over.
+            solid(paper);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2.4f);
+            c.drawPath(hand, p);
+        }
         solid(color);
         c.drawPath(hand,p);
         p.setStyle(Paint.Style.STROKE);
@@ -191,8 +226,8 @@ final class ClockFaceArt {
         c.restore();
     }
 
-    void draw(Canvas canvas, int size, int time, boolean minutes, float fraction) {
-        if(size<=0) return;
+    /** Static art only. Widget hosts provide live hands instead of the editor selection. */
+    Bitmap plate(int size) {
         if(plate==null || plate.getWidth()!=size) {
             plate=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
             Canvas layer=new Canvas(plate);
@@ -200,7 +235,35 @@ final class ClockFaceArt {
             layer.translate(150,150);
             paintPlate(layer);
         }
-        canvas.drawBitmap(plate,0,0,null);
+        return plate;
+    }
+
+    /** A duration has no selected marker. Reduce each hand before converting to float. */
+    void drawDuration(Canvas canvas, int size, long millis) {
+        canvas.drawBitmap(plate(size), 0, 0, null);
+        canvas.save();
+        canvas.scale(size / 300f, size / 300f);
+        canvas.translate(150, 150);
+        needle(canvas, (float) ((millis % 43_200_000L) / 120_000.0), 83, false, true);
+        needle(canvas, (millis % 3_600_000L) / 10_000f, 125, false, false);
+        canvas.rotate((millis % 60_000L) * .006f);
+        // Keep the seconds hand visible even when all three hands coincide.
+        solid(paper);
+        p.setStrokeWidth(3.2f);
+        canvas.drawLine(0, -134, 0, 24, p);
+        solid(accent);
+        p.setStrokeWidth(1.7f);
+        canvas.drawLine(0, -134, 0, 24, p);
+        canvas.drawCircle(0, 24, 3.5f, p);
+        disk(canvas, 9, ink);
+        disk(canvas, 6, metal);
+        disk(canvas, 3, paper);
+        canvas.restore();
+    }
+
+    void draw(Canvas canvas, int size, int time, boolean minutes, float fraction) {
+        if(size<=0) return;
+        canvas.drawBitmap(plate(size),0,0,null);
         canvas.save();
         canvas.scale(size/300f,size/300f);
         canvas.translate(150,150);

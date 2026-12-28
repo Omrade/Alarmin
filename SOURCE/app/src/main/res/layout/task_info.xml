@@ -27,6 +27,16 @@
                     android:inputType="textCapSentences"
                     android:singleLine="true" />
             </LinearLayout>
+            <LinearLayout
+                android:id="@+id/task_due_layout"
+                style="@style/Preference.Layout.Row">
+                <TextView
+                    android:id="@+id/task_due_text"
+                    style="@style/Preference.Text" />
+                <TextView
+                    style="@style/Preference.Summary"
+                    android:text="@string/task_due" />
+            </LinearLayout>
         </LinearLayout>
 
         <com.gmail.sikambr.alib.PreferenceCategoryView

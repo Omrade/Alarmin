@@ -134,6 +134,7 @@ internal fun storeSetting(context: Context, before: Bundle, key: String, value: 
         context.getSharedPreferences(APPEARANCE_PREFS, Context.MODE_PRIVATE).commitSetting(
             key, if (key == APPEARANCE_MODE) result.getString(key) else result.getInt(key) != 0,
         )
+        if (key == APPEARANCE_MODE) com.omrade.alarmin.clock.ClockWidgetProvider.refresh(context)
         return result
     }
 

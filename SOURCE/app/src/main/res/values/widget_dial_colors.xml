@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AnalogAlarmPicker classic palette, shared by ClockFaceArt and the live hands. -->
+    <color name="widget_dial_paper">#FCF3DC</color>
+    <color name="widget_dial_ink">#2E1D11</color>
+    <color name="widget_dial_metal">#88522C</color>
+    <color name="widget_dial_accent">#8E2C18</color>
+
+    <!-- Burnished bronze, ivory markings and a warm coral hand on smoked enamel. -->
+    <color name="widget_dial_dark_paper">#252227</color>
+    <color name="widget_dial_dark_ink">#FFF1D8</color>
+    <color name="widget_dial_dark_metal">#CF9858</color>
+    <color name="widget_dial_dark_accent">#FF976D</color>
+
+    <!-- Alarmin Dawn -->
+    <color name="widget_dial_container">#D7E3FF</color>
+    <color name="widget_dial_surface">#EBEEF7</color>
+    <color name="widget_dial_numeral">#10294F</color>
+    <color name="widget_dial_primary">#3B557C</color>
+    <color name="widget_dial_secondary">#326657</color>
+</resources>

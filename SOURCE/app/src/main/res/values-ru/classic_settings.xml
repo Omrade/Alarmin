@@ -8,7 +8,7 @@
     <string name="cs_notifications">Уведомления</string>
     <string name="cs_notifications_detail">Время показа, пропуск сигнала и каналы Android</string>
     <string name="cs_events">Задачи и события</string>
-    <string name="cs_events_detail">Разделы, напоминания, контакты и календарь</string>
+    <string name="cs_events_detail">Разделы часов, задачи, напоминания и календарь</string>
     <string name="cs_widgets">Виджеты</string>
     <string name="cs_widgets_detail">Прозрачность виджета</string>
     <string name="cs_data">Данные и журнал</string>

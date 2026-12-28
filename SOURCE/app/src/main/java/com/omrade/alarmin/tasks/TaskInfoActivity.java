@@ -1,6 +1,10 @@
 package com.omrade.alarmin.tasks;
 
 import java.util.Calendar;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import android.app.DatePickerDialog;
 
 import android.app.Dialog;
 import android.app.TimePickerDialog;
@@ -41,6 +45,8 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 
 	private ActionKind actionKind;
 	private long taskId;
+	private long parentId, dueDay;
+	private TextView dueText;
 	private boolean lockFlag;
 	private EditText nameEdit;
 	// Notify
@@ -68,6 +74,8 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 		displayHomeAsUp(R.drawable.action_task);
 
 		nameEdit = (EditText) findViewById(R.id.name_edit);
+		dueText = findViewById(R.id.task_due_text);
+		findViewById(R.id.task_due_layout).setOnClickListener(v -> chooseDueDay());
 
 		/*
 		 * Notify
@@ -110,6 +118,8 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 					ActionKind
 							.convertFrom(savedInstanceState.getSerializable(TaskInfo.ACTION_KIND));
 			taskId = savedInstanceState.getLong(Columns.ID);
+			parentId = savedInstanceState.getLong(Columns.PARENT_ID);
+			dueDay = savedInstanceState.getLong(Columns.DUE_DAY);
 			lockFlag = savedInstanceState.getBoolean(Columns.LOCK_FLAG);
 			repeatController.readFromBundle(savedInstanceState);
 			notifyStartMillis = savedInstanceState.getLong(Columns.NOTIFY_START_MILLIS);
@@ -128,6 +138,8 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 				throw new NullPointerException("Info is null");
 
 			taskId = info.getId();
+			parentId = info.getParentId();
+			dueDay = info.getDueDay();
 			lockFlag = info.getLockFlag();
 
 			// Name
@@ -147,6 +159,8 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 		}
 
 		nameEdit.setHint(TaskInfo.getDefaultName(this, taskId));
+		if (actionKind == ActionKind.ADD && parentId != 0) setTitle(R.string.task_add_child);
+		showDueDay();
 
 		int iconId = ICON_ID;
 		if (actionKind == ActionKind.TEMPLATE) {
@@ -164,10 +178,29 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 
 	}
 
+	private void chooseDueDay() {
+		LocalDate day = dueDay == 0 ? LocalDate.now() : LocalDate.ofEpochDay(dueDay);
+		DatePickerDialog picker = new DatePickerDialog(this, (view, year, month, date) -> {
+			dueDay = LocalDate.of(year, month + 1, date).toEpochDay();
+			showDueDay();
+		}, day.getYear(), day.getMonthValue() - 1, day.getDayOfMonth());
+		picker.setButton(DialogInterface.BUTTON_NEUTRAL, getString(R.string.task_no_due), (dialog, which) -> {
+			dueDay = 0;
+			showDueDay();
+		});
+		picker.show();
+	}
+
+	private void showDueDay() {
+		dueText.setText(dueDay == 0 ? getString(R.string.task_no_due) :
+				LocalDate.ofEpochDay(dueDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)));
+	}
+
 	public static void show(Context context, ActionKind action, long id) {
 		TaskInfo info = TaskInfo.createFor(context, action, id);
 		if (info == null)
 			return;
+		if (action == ActionKind.ADD && id > 0) info.setParentId(id);
 		Intent intent = new Intent(context, TaskInfoActivity.class);
 		intent.putExtra(TaskInfo.INFO_KEY, info);
 		intent.putExtra(TaskInfo.ACTION_KIND, action);
@@ -179,6 +212,8 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 		super.onSaveInstanceState(outState);
 		outState.putSerializable(TaskInfo.ACTION_KIND, actionKind);
 		outState.putLong(Columns.ID, taskId);
+		outState.putLong(Columns.PARENT_ID, parentId);
+		outState.putLong(Columns.DUE_DAY, dueDay);
 		outState.putBoolean(Columns.LOCK_FLAG, lockFlag);
 		repeatController.writeToBundle(outState);
 		outState.putLong(Columns.NOTIFY_START_MILLIS, notifyStartMillis);
@@ -334,6 +369,8 @@ public class TaskInfoActivity extends CustomPreferencesActivity implements View.
 		info.setTemplating(actionKind == ActionKind.TEMPLATE);
 
 		info.setId(taskId);
+		info.setParentId(parentId);
+		info.setDueDay(dueDay);
 		info.setName(nameEdit.getText());
 
 		// Notify

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stopwatch_start">Старт</string>
+    <string name="stopwatch_pause">Пауза</string>
+    <string name="stopwatch_resume">Продолжить</string>
+    <string name="stopwatch_reset">Сброс</string>
+    <string name="stopwatch_lap">Круг</string>
+    <string name="stopwatch_split">Время круга</string>
+    <string name="stopwatch_total">Общее время</string>
+    <string name="stopwatch_result">Круг %1$d. Время круга %2$s. Общее время %3$s.</string>
+</resources>

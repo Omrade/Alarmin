@@ -7,7 +7,7 @@ import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.util.Log;
 
-/** SystemUI owns the header. Supply only the required monochrome shell glyph. */
+/** SystemUI owns the header. Supply only the required monochrome Expressive glyph. */
 public final class NotificationAppearance {
     private NotificationAppearance() {}
 

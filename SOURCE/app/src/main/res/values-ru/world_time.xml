@@ -1,0 +1,55 @@
+<resources>
+    <string name="world_add">Добавить город</string>
+    <string name="world_local">Местное время</string>
+    <string name="world_difference">%1$s к местному времени</string>
+    <string name="world_search">Город, страна или пояс</string>
+    <string name="world_empty">Города не найдены</string>
+    <string name="world_remove">Удалить город %1$s</string>
+    <string name="world_up">Переместить выше · %1$s</string>
+    <string name="world_down">Переместить ниже · %1$s</string>
+    <string name="world_utc">Всемирное время</string>
+    <string name="world_unknown">На устройстве нет этого часового пояса</string>
+    <string name="world_clear">Очистить поиск</string>
+    <string name="world_close">Закрыть поиск</string>
+    <string name="world_choose">Добавить · %1$s · %2$s</string>
+    <string-array name="world_alias_names">
+        <item>Санкт-Петербург</item>
+        <item>Казань</item>
+        <item>Нижний Новгород</item>
+        <item>Ростов-на-Дону</item>
+        <item>Сочи</item>
+        <item>Мурманск</item>
+        <item>Уфа</item>
+        <item>Челябинск</item>
+        <item>Пермь</item>
+        <item>Тюмень</item>
+        <item>Пекин</item>
+        <item>Шэньчжэнь</item>
+        <item>Осака</item>
+        <item>Нью-Дели</item>
+        <item>Мумбаи</item>
+        <item>Абу-Даби</item>
+        <item>Мекка</item>
+        <item>Тель-Авив</item>
+        <item>Анкара</item>
+        <item>Вашингтон</item>
+        <item>Майами</item>
+        <item>Бостон</item>
+        <item>Сан-Франциско</item>
+        <item>Сиэтл</item>
+        <item>Лас-Вегас</item>
+        <item>Даллас</item>
+        <item>Хьюстон</item>
+        <item>Оттава</item>
+        <item>Монреаль</item>
+        <item>Рио-де-Жанейро</item>
+        <item>Мюнхен</item>
+        <item>Франкфурт</item>
+        <item>Эдинбург</item>
+        <item>Женева</item>
+        <item>Барселона</item>
+        <item>Милан</item>
+        <item>Канберра</item>
+        <item>Кейптаун</item>
+    </string-array>
+</resources>
