@@ -332,6 +332,8 @@ public final class SectionsProbe {
         SystemClock.sleep(600);
         if (ours(ui.getRootInActiveWindow()) && nodes().stream().anyMatch(n -> n.isEditable() && label(n, first)))
             runner.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); // IME consumed first Back.
+        text("Отменить изменения?", false);
+        click("Отменить");
         text(add, false);
         localOnly();
         Shots.report("PASS Back discarded unsaved " + section + " draft");

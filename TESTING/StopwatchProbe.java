@@ -14,6 +14,7 @@ import java.util.Locale;
 public final class StopwatchProbe {
     private static final String APP = "com.omrade.alarmin";
     private static final String MARKER = "qa_watch4_path";
+    private static final String RUN_ID = "qa_watch4_run_id";
     private static final String ORIGINAL = "qa_watch4_original";
     private static final String PID = "qa_watch4_pid";
     private static final String SAVED = "qa_watch4_saved";
@@ -189,6 +190,7 @@ public final class StopwatchProbe {
     private void restore() {
         check(path.equals(prefs.getString(MARKER, null)), "Stopwatch QA marker");
         check(prefs.edit().putString("state", prefs.getString(ORIGINAL, null))
+                .putString("run_id", prefs.getString(RUN_ID, null)).remove(RUN_ID)
                 .remove(ORIGINAL).remove(MARKER).remove(PID).remove(SAVED).commit(), "Restore prior stopwatch");
     }
 
@@ -198,6 +200,7 @@ public final class StopwatchProbe {
         if (begin) {
             check(!watch.prefs.contains(MARKER), "Pending run. Use watch4Resume or watch4Clean");
             check(watch.prefs.edit().putString(MARKER, watch.path).putString(ORIGINAL, watch.prefs.getString("state", null))
+                    .putString(RUN_ID, watch.prefs.getString("run_id", null)).remove("run_id")
                     .putInt(PID, android.os.Process.myPid()).remove("state").commit(), "Isolate stopwatch");
         } else {
             check(watch.path.equals(watch.prefs.getString(MARKER, null)), "Missing stopwatch QA marker");

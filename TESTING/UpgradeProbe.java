@@ -51,7 +51,8 @@ final class UpgradeProbe {
         var ui = app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", 0);
         var options = (android.content.SharedPreferences)Class.forName(APP + ".database.DatabaseSnapshots", true,
                 app.getClassLoader()).getMethod("notificationPreferences", Context.class).invoke(null, app);
-        for (var prefs : new android.content.SharedPreferences[]{ui, options}) {
+        for (var prefs : new android.content.SharedPreferences[]{ui, options,
+                app.getSharedPreferences("clock_widgets",0),app.getSharedPreferences("widget_backgrounds",0)}) {
             var values = new TreeMap<String,Object>(prefs.getAll());
             // showUpcoming issues a fresh one-use dismissal key on every publication.
             if (prefs==options && !includeNonce) values.remove("upcoming_key");
@@ -92,7 +93,7 @@ final class UpgradeProbe {
         var ui = app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", 0);
         String session = STORE + "_work";
         var saved = app.getSharedPreferences(session, 0);
-        String[] keys = {"tasks","events","nearest","settings_advanced","add_icon_only","wheel_time","section_labels","show_timer","show_stopwatch","show_world","subtasks","task_swipes","classic_section_labels"};
+        String[] keys = {"tasks","events","nearest","settings_advanced","add_icon_only","wheel_time","section_labels","show_timer","show_stopwatch","show_world","subtasks","task_swipes","classic_section_labels","stopwatch_digits","stopwatch_history_button","stopwatch_volume_keys"};
         var flags = new java.util.ArrayList<>(java.util.Arrays.asList(keys));
         var navigation = new java.util.ArrayList<String>();
         for (String shell : new String[]{"classic_", "expressive_"}) {
@@ -103,7 +104,8 @@ final class UpgradeProbe {
         }
         keys = flags.toArray(new String[0]);
         String[] styles = {"classic_dial_style","classic_wheel_style","expressive_dial_style","expressive_wheel_style","task_swipe_left","task_swipe_right","classic_tab","expressive_tab",
-                "classic_timer_style","classic_stopwatch_style","expressive_timer_style","expressive_stopwatch_style","drum_theme","dial_theme"};
+                "classic_timer_style","classic_stopwatch_style","expressive_timer_style","expressive_stopwatch_style","drum_theme","dial_theme",
+                "stopwatch_key_start","stopwatch_key_lap","stopwatch_key_pause","stopwatch_key_resume","stopwatch_key_reset"};
         String path = saved.getString("path", "");
         if (test.equals("isolate")) {
             require(path.isEmpty() && !config.getBoolean("custom_enabled",false), "Existing work area");
@@ -205,7 +207,7 @@ final class UpgradeProbe {
     static String comparePublication(Context app) throws Exception {
         var info = app.getPackageManager().getPackageInfo(APP, 0);
         var state=app.getSharedPreferences(STORE,0);
-        require(info.versionName.equals("1.0.0-alpha.4") &&
+        require(info.versionName.equals("1.0.0-alpha.5") &&
                 info.firstInstallTime==state.getLong("installed",0),"Install identity");
         String raw=snapshot(app,true), stable=snapshot(app);
         boolean hasKey=!raw.equals(stable);
@@ -222,7 +224,7 @@ final class UpgradeProbe {
 
     static String run(Context app, boolean before) throws Exception {
         var info = app.getPackageManager().getPackageInfo(APP, 0);
-        require(info.versionName.equals("1.0.0-alpha.4") || (before && info.versionName.equals("1.0.0-alpha.3")), "Version");
+        require(info.versionName.equals("1.0.0-alpha.5") || (before && info.versionName.equals("1.0.0-alpha.4")), "Version");
         var state=app.getSharedPreferences(STORE,0);
         if (before) {
             require(state.getAll().isEmpty(), "Snapshot already present");
@@ -235,7 +237,7 @@ final class UpgradeProbe {
         require(snapshot(app).equals(state.getString(repeat?"repeat":"before","")), "Data mismatch");
         String previous = state.getString("version","alpha.2");
         require(app.deleteSharedPreferences(STORE), "Snapshot cleanup");
-        return "PASS " + (repeat?"alpha.4 repeat install":"in-place " + previous + " -> alpha.4") + ", install time, prefs, settings, alarms, tasks, events";
+        return "PASS " + (repeat?"alpha.5 repeat install":"in-place " + previous + " -> alpha.5") + ", install time, prefs, settings, alarms, tasks, events";
     }
 
     private static void checkWindow(Context app, Uri uri, String field, String where) {

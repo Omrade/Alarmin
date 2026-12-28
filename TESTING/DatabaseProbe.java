@@ -59,7 +59,8 @@ public final class DatabaseProbe {
             probe.exercise(34, false);
             probe.exercise(34, true);
             probe.exercise(35, true);
-            return "DB PASS 33/34/34+extensions/35 -> 36 -> 36, migration, task tree, settings, rows, integrity, rejection";
+            probe.exercise(36, true);
+            return "DB PASS 33/34/34+extensions/35/36 -> 37 -> 37, migration, stopwatch history, task tree, settings, integrity, rejection";
         } finally {
             probe.context.dispose();
         }
@@ -122,6 +123,11 @@ public final class DatabaseProbe {
                 db.execSQL("ALTER TABLE settings ADD COLUMN alarm_auto_edit INTEGER DEFAULT 1");
                 db.execSQL("INSERT INTO settings(_id,alarm_shake_to_stop) VALUES(1,'alarm_shake_to_stop')");
             }
+            if (version >= 36) {
+                call("addTaskColumns", new Class<?>[]{SQLiteDatabase.class}, db);
+                db.execSQL("INSERT INTO tasks(_id,parent_id,due_day,trashed_at,trashed_by) "
+                        + "VALUES (9,3,20002,1800000000010,9)");
+            }
             db.setVersion(version);
         }
     }
@@ -134,7 +140,7 @@ public final class DatabaseProbe {
 
     private static void inspect(Path file, int version, boolean extras) {
         try (SQLiteDatabase db = SQLiteDatabase.openDatabase(file.toString(), null, SQLiteDatabase.OPEN_READONLY)) {
-            check(db.getVersion() == 36, "Version");
+            check(db.getVersion() == 37, "Version");
             row(db, "PRAGMA integrity_check", "ok");
             row(db, "SELECT count(*) FROM alarms", "2");
             row(db, "SELECT seq FROM sqlite_sequence WHERE name='alarms'", "90");
@@ -165,10 +171,11 @@ public final class DatabaseProbe {
         // Invoke the production migration directly, without onOpen changing the live app's SettingsValues.
         try (SQLiteOpenHelper helper = (SQLiteOpenHelper)constructor.newInstance(context, upgraded.toString());
              SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(upgraded.toFile(), null)) {
+            int inputVersion = db.getVersion();
             db.beginTransaction();
             try {
-                helper.onUpgrade(db, db.getVersion(), 36);
-                db.setVersion(36);
+                helper.onUpgrade(db, db.getVersion(), 37);
+                db.setVersion(37);
                 db.setTransactionSuccessful();
             } finally {
                 db.endTransaction();
@@ -176,6 +183,9 @@ public final class DatabaseProbe {
             row(db, "PRAGMA integrity_check", "ok");
             row(db, "SELECT name FROM tasks WHERE _id=3 AND parent_id=0 AND due_day=0 AND trashed_at=0 AND trashed_by=0", "QA");
             row(db, "SELECT name FROM alarms WHERE _id=1 AND state_id=2 AND next_millis=1900000000123", "snooze");
+            row(db, "SELECT count(*) FROM stopwatch_history", "0");
+            row(db, "SELECT count(*) FROM tasks WHERE _id=9 AND parent_id=3 AND due_day=20002 AND trashed_by=9",
+                    inputVersion == 36 ? "1" : "0");
         }
         verify(upgraded);
     }
@@ -210,6 +220,9 @@ public final class DatabaseProbe {
             context.getSharedPreferences("alarmin_expressive", 0).edit().putString("appearance_mode", "dark")
                     .putBoolean("wallpaper_colors", false).apply();
             try (SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(work.toFile(), null)) {
+                row(db, "SELECT count(*) FROM stopwatch_history", "0");
+                db.execSQL("INSERT INTO stopwatch_history(_id,run_id,title,saved_at,snapshot) "
+                        + "VALUES(3,'e5827e93-4216-4305-8642-793e73e78200','QA laps',1800000000123,'1:6789:-1:-1:123:4567')");
                 db.execSQL("INSERT INTO tasks(_id,parent_id,due_day,trashed_at,trashed_by) "
                         + "VALUES (4,3,20000,0,0),(5,3,20001,1800000000000,5),"
                         + "(6,0,0,1800000000001,6),(7,6,0,1800000000001,6)");
@@ -221,6 +234,17 @@ public final class DatabaseProbe {
                 row(db, "SELECT count(*) FROM tasks WHERE parent_id=3 AND due_day=20000 AND trashed_at=0", "1");
                 row(db, "SELECT count(*) FROM tasks WHERE parent_id=3 AND due_day=20001 AND trashed_by=5", "1");
                 row(db, "SELECT count(*) FROM tasks WHERE trashed_at=1800000000001 AND trashed_by=6", "2");
+                row(db, "SELECT snapshot FROM stopwatch_history WHERE _id=3 AND title='QA laps' "
+                        + "AND saved_at=1800000000123 AND run_id='e5827e93-4216-4305-8642-793e73e78200'",
+                        "1:6789:-1:-1:123:4567");
+                db.execSQL("UPDATE stopwatch_history SET snapshot='1:6789:-1:-1:500:400'");
+            }
+            try {
+                verify(restored);
+                throw new AssertionError("A decreasing lap boundary was accepted");
+            } catch (IOException expected) { /* Rejected before activation. */ }
+            try (SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(restored.toFile(), null)) {
+                db.execSQL("UPDATE stopwatch_history SET snapshot='1:6789:-1:-1:123:4567'");
                 db.execSQL("UPDATE tasks SET parent_id=4 WHERE _id=5");
             }
             try {

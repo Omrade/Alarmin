@@ -1,6 +1,8 @@
 package com.omrade.alarmin;
 
 import com.omrade.alarmin.clock.Stopwatch;
+import com.omrade.alarmin.clock.Stopwatch.Command;
+import com.omrade.alarmin.clock.Stopwatch.Phase;
 
 public final class StopwatchTest {
     private static int checks;
@@ -20,10 +22,37 @@ public final class StopwatchTest {
         verify(one.lap(1024) == one && one.elapsedAt(1025) == 525);
         Stopwatch paused = one.pause(1624);
         verify(!paused.isRunning() && paused.elapsedAt(20000) == 1124 && paused.lap(22000) == paused);
+        // Each button has one legal phase. Stale clicks and unavailable commands do nothing.
+        verify(zero.phase() == Phase.READY && run.phase() == Phase.RUNNING && paused.phase() == Phase.PAUSED);
+        for (Stopwatch watch : new Stopwatch[] { zero, run, paused }) {
+            for (Command command : Command.values()) {
+                Stopwatch result = watch.execute(command, 2000, 7);
+                verify((watch.phase() == command.phase) == (result != watch));
+            }
+        }
+        Stopwatch commands = zero.execute(Command.START, 500, 7)
+                .execute(Command.LAP, 1024, 7).execute(Command.PAUSE, 1624, 7);
+        verify(commands.encode().equals(paused.encode()));
+        commands = commands.execute(Command.RESUME, 3000, 7)
+                .execute(Command.LAP, 3001, 7).execute(Command.LAP, 3002, 7);
+        verify(commands.isRunning() && commands.lapCount() == 3 && commands.lapDuration(2) == 1);
+        verify(commands.execute(Command.PAUSE, 3003, 7).execute(Command.RESET, 3004, 7) == zero);
         Stopwatch resumed = Stopwatch.restore(paused.encode(), 30000, 7).start(40000, 7);
         Stopwatch two = resumed.lap(40400);
         verify(two.isRunning() && two.lapCount() == 2 && two.lapDuration(1) == 1000);
         verify(two.lapTotal(1) == 1524 && two.elapsedAt(40401) == 1525);
+        Stopwatch frozen = two.snapshotAt(1124, 1);
+        verify(!frozen.isRunning() && frozen.elapsedAt(Long.MAX_VALUE) == 1124);
+        verify(frozen.lapCount() == 1 && frozen.lapDuration(0) == 524);
+        verify(two.isRunning() && two.lapCount() == 2);
+        verify(Stopwatch.restore(frozen.encode(), 9, 8).encode().equals(frozen.encode()));
+        verify(two.snapshotAt(300, 0).lapCount() == 0);
+        for (int[] invalid : new int[][] {{-1, 0}, {2, -1}, {523, 1}, {1524, 3}}) {
+            try {
+                two.snapshotAt(invalid[0], invalid[1]);
+                throw new AssertionError("Invalid snapshot accepted");
+            } catch (IllegalArgumentException expected) { verify(true); }
+        }
         Stopwatch saved = two.checkpoint(40500);
         Stopwatch restored = Stopwatch.restore(saved.encode(), 99999, 7);
         verify(restored.isRunning() && restored.lapCount() == 2 && restored.lapTotal(1) == 1524);

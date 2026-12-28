@@ -538,7 +538,8 @@ public final class NavigationProbe implements Application.ActivityLifecycleCallb
         check(marker.edit().putString("token", timer.getString("token", null)).putLong("duration", oldDuration)
                 .putLong("deadline", timer.getLong("elapsed", -1)).commit(), "Timer marker");
         select(3);
-        check(marker.edit().putBoolean("watch", true).putString("before", prior).commit(), "Watch marker");
+        check(marker.edit().putBoolean("watch", true).putString("before", prior)
+                .putString("watchRunId", watch.getString("run_id", null)).commit(), "Watch marker");
         mode.press("Старт");
         check(marker.edit().putLong("origin", watchOrigin()).commit(), "Stopwatch origin");
         select(4);
@@ -569,7 +570,8 @@ public final class NavigationProbe implements Application.ActivityLifecycleCallb
         if (marker.contains("watch")) {
             if (marker.contains("origin")) check(watchOrigin() == marker.getLong("origin", -1),
                     "Refuse to stop a different stopwatch");
-            check(watch.edit().putString("state", marker.getString("before", null)).commit()
+            check(watch.edit().putString("state", marker.getString("before", null))
+                    .putString("run_id", marker.getString("watchRunId", null)).commit()
                     && marker.edit().remove("watch").commit(), "Restore stopwatch");
         }
     }

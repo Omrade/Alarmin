@@ -80,7 +80,9 @@ final class ModeProbe {
                         .contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK))) return n;
                 n = n.getParent();
             }
-            if (all.isEmpty()) ((ProbeRunner)runner).announceHost(ui);
+            // The pre-34 accessibility cache can outlive a rapid Compose transition (lap → pause).
+            if (all.isEmpty() || (Build.VERSION.SDK_INT < 34 && attempts % 8 == 7))
+                ((ProbeRunner)runner).announceHost(ui);
             if (++attempts % 4 == 0) {
                 for (var item : all) if (item.isScrollable() && item.performAction(up ?
                         AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
@@ -120,15 +122,21 @@ final class ModeProbe {
             var heading = find(all, titleText);
             if (heading != null) {
                 heading.getBoundsInScreen(title);
+                AccessibilityNodeInfo overflow = null;
+                int rightmost = title.centerX();
                 for (var n : all) {
                     if (!n.isEnabled() || !n.isClickable() || n.getContentDescription() == null) continue;
                     n.getBoundsInScreen(candidate);
-                    if (candidate.centerX() > title.centerX() && candidate.top <= title.centerY()
-                            && candidate.bottom >= title.centerY()
-                            && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                        SystemClock.sleep(650);
-                        return;
+                    if (candidate.centerX() > rightmost && candidate.top <= title.centerY()
+                            && candidate.bottom >= title.centerY()) {
+                        rightmost = candidate.centerX();
+                        overflow = n;
                     }
+                }
+                // Classic may expose a save/history action immediately before the overflow.
+                if (overflow != null && overflow.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    SystemClock.sleep(650);
+                    return;
                 }
             }
             if (all.isEmpty()) ((ProbeRunner)runner).announceHost(ui);
@@ -136,7 +144,7 @@ final class ModeProbe {
         }
         throw new AssertionError("Native overflow not available");
     }
-    private void switchLevel(boolean modern, boolean advanced, String shot) {
+    void switchLevel(boolean modern, boolean advanced, String shot) {
         await("Настройки",true,false);
         var all = nodes();
         for (String obsolete : new String[]{"Простой", "Расширенный", "Режим настроек", SIMPLE, ADVANCED}) {

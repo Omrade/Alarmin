@@ -50,3 +50,4 @@
 | 2026-12-28 | `ba77732a4fd4c58517932984162a555573783007` | Test live hands, paired drums and per-instance settings across physical host restarts |
 | 2026-12-28 | `25512051cf80215329a252ccbc10d11539880bc7` | Document alpha.4 settings, time tools, migrations and device acceptance by APK |
 | 2026-12-28 | `0b82af1d8c10d5b1d10db5a474ac42c1d3f8211f` | Integrate stopwatch history, configurable keys, per-widget opacity, editor actions and settings search in alpha.5 |
+| 2026-12-28 | `4246a6e83f8389f01506dcd10b90bcbc14c4a8b7` | Exercise alpha.5 settings, history, volume keys, editors and widget updates on physical devices |

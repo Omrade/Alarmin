@@ -360,7 +360,7 @@ public final class WidgetProbe {
             runner.waitForIdleSync();
             var res = picker.getResources();
             String[] labels = res.getStringArray(res.getIdentifier("clock_widget_faces", "array", APP));
-            check(labels.length == 5, "Expected five configuration options");
+            check(labels.length == 8, "Expected eight configuration options");
             choose(labels[1]);
             Shots.show("alpha4-clock-" + theme + "-picker");
             choose(picker.getString(res.getIdentifier("clock_widget_apply", "string", APP)));

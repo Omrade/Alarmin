@@ -33,6 +33,12 @@ def events_ddl():
     return "CREATE TABLE" + "".join(re.findall(r'"([^"]*)"', '"' + body + '"'))
 
 
+def migrate_history(db):
+    body = source("clock/StopwatchHistory").split('db.execSQL("CREATE TABLE', 1)[1].split('");', 1)[0]
+    db.execute("CREATE TABLE" + "".join(re.findall(r'"([^"]*)"', '"' + body + '"')))
+    db.execute("PRAGMA user_version=37")
+
+
 def migrate_tasks(db):
     ddl = re.search(r'db.execSQL\("(ALTER TABLE tasks ADD COLUMN )" \+ column \+ "(.*?)"\);', SNAPSHOTS)
     for field in array("TASK_METADATA"):
@@ -52,6 +58,8 @@ def schema(db, version, extensions=False):
     db.execute(f"PRAGMA user_version={version}")
     if version >= 36:
         migrate_tasks(db)
+    if version >= 37:
+        migrate_history(db)
 
 
 class SnapshotContract(unittest.TestCase):
@@ -60,15 +68,15 @@ class SnapshotContract(unittest.TestCase):
             actual = [name for name, _ in columns(table)]
             self.assertEqual(len(actual), size)
             self.assertEqual(actual, array(field + "_COLUMNS"))
-        self.assertIn("DATABASE_VERSION = 36", source("database/DatabaseManager"))
+        self.assertIn("DATABASE_VERSION = 37", source("database/DatabaseManager"))
         self.assertIn("mode", LITERALS["MODE"])
 
     def test_legacy_to_current_fields(self):
-        for version, extended in ((33, False), (34, False), (34, True), (35, True), (36, True)):
+        for version, extended in ((33, False), (34, False), (34, True), (35, True), (36, True), (37, True)):
             with self.subTest(version=version, extended=extended), closing(sqlite3.connect(":memory:")) as src, \
                     closing(sqlite3.connect(":memory:")) as dst:
                 schema(src, version, extended)
-                schema(dst, 36)
+                schema(dst, 37)
                 src.execute("INSERT INTO alarms(_id,name,vibrate_pattern_text) VALUES (0,'Template','0 250 200 321')")
                 src.execute("INSERT INTO alarms(_id,state_id,repeat_id,next_millis,insert_datetime) "
                             "VALUES (9,2,25,1900000000123,'2026-12-27T07:01:02.321000000+00:00')")
@@ -83,7 +91,13 @@ class SnapshotContract(unittest.TestCase):
                 if version >= 34:
                     src.execute("INSERT INTO events(_id,event_key,title,month,day,year,yearly,reminder,calendar_dirty) "
                                 "VALUES (1,'fixture','Test',2,29,0,1,1,1)")
-                for table in ("alarms", "settings", "tasks", "events"):
+                if version >= 37:
+                    src.execute("INSERT INTO stopwatch_history VALUES "
+                                "(8,'7edfce62-eab9-4b79-b9bc-311a66a1d1b3','Замер',1900000100789,'1:6789:-1:-1:1:321:6789')")
+                for table in ("alarms", "settings", "tasks", "events", "stopwatch_history"):
+                    if version < 37 and table == "stopwatch_history":
+                        self.assertEqual(dst.execute("SELECT COUNT(*) FROM stopwatch_history").fetchone(), (0,))
+                        continue
                     if version == 33 and table == "events":
                         self.assertEqual(dst.execute("SELECT COUNT(*) FROM events").fetchone(), (0,))
                         continue
@@ -129,6 +143,61 @@ class SnapshotContract(unittest.TestCase):
             self.assertEqual(failure.execute("PRAGMA user_version").fetchone(), (35,))
             self.assertEqual(src.execute("PRAGMA user_version").fetchone(), (35,))
             self.assertEqual(list(src.execute("SELECT * FROM tasks ORDER BY _id")), before)
+
+    def test_alpha4_migration_and_rollback(self):
+        with closing(sqlite3.connect(":memory:")) as src, closing(sqlite3.connect(":memory:")) as failure:
+            schema(src, 36)
+            src.execute("INSERT INTO tasks(_id,parent_id,due_day,trashed_at,trashed_by) "
+                        "VALUES(1,0,20001,0,0),(2,1,20002,1800000000010,2)")
+            src.execute("INSERT INTO alarms(_id,name) VALUES(0,'Шаблон'),(8,'Работа')")
+            src.execute("INSERT INTO settings(_id,widget_transp_percent) VALUES(1,70)")
+            src.execute("INSERT INTO events(_id,event_key,title,month,day,year,yearly,reminder) "
+                        "VALUES(1,'qa','Год',2,29,0,1,1)")
+            src.commit()
+            src.backup(failure)
+            def existing(db):
+                return [list(db.execute(f"SELECT * FROM {table} ORDER BY _id"))
+                        for table in ("tasks", "alarms", "settings", "events")]
+            before = existing(src)
+            with src:
+                src.execute("BEGIN")
+                migrate_history(src)
+            self.assertEqual(src.execute("PRAGMA user_version").fetchone(), (37,))
+            self.assertEqual(before, existing(src))
+            self.assertEqual([r[1] for r in src.execute("PRAGMA table_info(stopwatch_history)")],
+                             array("HISTORY_COLUMNS"))
+            self.assertEqual(src.execute("SELECT count(*) FROM stopwatch_history").fetchone(), (0,))
+            failure.execute("CREATE TABLE stopwatch_history (test TEXT)")
+            failure.execute("INSERT INTO stopwatch_history VALUES ('original')")
+            failure.commit()
+            with self.assertRaisesRegex(sqlite3.OperationalError, "already exists"), failure:
+                failure.execute("BEGIN")
+                migrate_history(failure)
+            self.assertEqual(failure.execute("PRAGMA user_version").fetchone(), (36,))
+            self.assertEqual(failure.execute("SELECT test FROM stopwatch_history").fetchone(), ("original",))
+            self.assertEqual(before, existing(failure))
+
+    def test_history_identity_order_and_delete(self):
+        with closing(sqlite3.connect(":memory:")) as db:
+            schema(db, 37)
+            key = "77cd52aa-69e3-48d0-b738-e3566f0b5db4"
+            other = "77cd52aa-69e3-48d0-b738-e3566f0b5db5"
+            value = "1:1234:-1:-1:234:1001"
+            insert = "INSERT INTO stopwatch_history(run_id,title,saved_at,snapshot) VALUES(?,?,?,?)"
+            db.execute(insert, (key, "Замер", 20, value))
+            for invalid in [(key, "Повтор", 30, value), (other, " ", 35, value),
+                            (other, "Пусто", 40, ""), (other, "Дата", -1, value)]:
+                with self.assertRaises(sqlite3.IntegrityError):
+                    db.execute(insert, invalid)
+            db.execute(insert, (other, "Второй запуск", 10, value))
+            db.execute(insert, (key, "Новый круг", 20, value + ":1123"))
+            db.execute(insert, (key, "Дальше", 30, "1:1250:-1:-1:234:1001:1123"))
+            def ids():
+                return list(db.execute("SELECT _id FROM stopwatch_history ORDER BY saved_at DESC,_id DESC"))
+            self.assertEqual(ids(), [(4,), (3,), (1,), (2,)])
+            db.execute("DELETE FROM stopwatch_history WHERE _id=1")
+            self.assertEqual(ids(), [(4,), (3,), (2,)])
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
 
     def test_task_hierarchy(self):
         # Exercise the actual production snapshot validator, not a duplicate Python predicate.

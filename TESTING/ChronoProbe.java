@@ -132,7 +132,7 @@ public final class ChronoProbe {
         activity = null;
     }
 
-    private static View findFace(View view) {
+    static View findFace(View view) {
         if ("ChronoFace".equals(view.getClass().getSimpleName()) && view.isAttachedToWindow()
                 && view.getWidth() > 0 && view.getHeight() > 0) return view;
         if (view instanceof ViewGroup group) {
@@ -279,15 +279,21 @@ public final class ChronoProbe {
 
     private void stopwatch() throws Exception {
         check(!watch.contains("qa_watch4_path"), "Pending stopwatch QA session");
-        String prior = watch.getString("state", null);
+        String prior = watch.getString("state", null), runId = watch.getString("run_id", null);
         check(prior == null || "1:0:-1:-1".equals(prior), "Stopwatch not idle");
         // Seed a nonzero paused reading so overlapping hands at 12 cannot hide dial artwork.
-        check(watch.edit().putString("state", "1:4384237:-1:-1").commit(), "Seed test reading");
+        check(watch.edit().remove("run_id").putString("state", "1:4384237:-1:-1").commit(), "Seed test reading");
         tool = "stopwatch";
+        var restore = appearance.edit();
+        if (appearance.contains("stopwatch_digits"))
+            restore.putBoolean("stopwatch_digits", appearance.getBoolean("stopwatch_digits", true));
+        else restore.remove("stopwatch_digits");
         try {
+            check(appearance.edit().putBoolean("stopwatch_digits", true).commit(), "Expose exact time");
             exercise();
         } finally {
-            check(watch.edit().putString("state", prior).commit(), "Restore stopwatch");
+            check(watch.edit().putString("state", prior).putString("run_id", runId).commit()
+                    && restore.commit(), "Restore stopwatch");
         }
     }
 

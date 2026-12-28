@@ -225,12 +225,19 @@ public final class ProbeRunner extends Instrumentation {
         });
     }
     void setQaOrientation(int value) { qaOrientation = value; }
+    @Override public void callActivityOnCreate(Activity a, Bundle state) {
+        String action = args.getString("test", "");
+        if ((action.equals("aboutClassic") || action.equals("aboutBells")) && APP.equals(a.getPackageName()))
+            AboutProbe.classicTheme(a);
+        super.callActivityOnCreate(a, state);
+    }
+
     @Override public void callActivityOnStart(Activity a) {
         super.callActivityOnStart(a);
         String action = args.getString("test","");
         if (APP.equals(a.getPackageName()) && (action.equals("modes") || action.startsWith("simple")
                 || action.startsWith("fab") || action.startsWith("dial") || action.startsWith("wheel") || action.startsWith("drum") || action.startsWith("dials") || action.startsWith("about")
-                || action.startsWith("persisted") || action.startsWith("alarm") || action.startsWith("icons"))) {
+                || action.startsWith("search") || action.startsWith("persisted") || action.startsWith("alarm") || action.startsWith("icons"))) {
             a.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
         if(qaOrientation>=0 && APP.equals(a.getPackageName())) a.setRequestedOrientation(qaOrientation);
@@ -591,6 +598,14 @@ public final class ProbeRunner extends Instrumentation {
             case "faces4": result.putString("details", FaceThemeProbe.run(this, app)); break;
             case "chrono4": result.putString("details", ChronoProbe.run(this, app)); break;
             case "tools4": result.putString("details", ModeProbe.clocks(this, app)); break;
+            case "watchHistory5": case "watchHistoryResume5": case "watchHistoryBoot5":
+            case "watchHistoryAfter5": case "watchHistoryClean5":
+                result.putString("details", HistoryProbe.run(this, app, test)); break;
+            case "volume5": case "watchKeys5": case "watchResume5": case "watchBoot5": case "watchAfter5": case "watchClean5":
+                result.putString("details", WatchKeysProbe.run(this, app, test)); break;
+            case "opacity5": case "opacityPrepare5": case "opacityLive5": case "opacityCheck5": case "opacityAfter5": case "opacityClean5":
+                result.putString("details", OpacityProbe.run(this, app, test)); break;
+            case "editors5": result.putString("details", FabProbe.runEditors(this, app)); break;
             case "world4": result.putString("details", WorldTimeProbe.run(this, app)); break;
             case "watch4": case "watch4Resume": case "watch4Clean":
                 result.putString("details", StopwatchProbe.run(this, app, test)); break;
@@ -603,6 +618,10 @@ public final class ProbeRunner extends Instrumentation {
             case "beforeUpgrade": case "afterUpgrade":
                 result.putString("details", UpgradeProbe.run(app, test.equals("beforeUpgrade"))); break;
             case "empty": case "populated": layouts(test.equals("populated")); break;
+            case "search5": case "searchAfter5": case "searchClean5":
+                result.putString("details", SearchProbe.run(this, app, test)); break;
+            case "aboutBells":
+                result.putString("details", AboutProbe.bells(this, app, value -> qaOrientation = value)); break;
             case "aboutClassic": case "aboutModern":
                 result.putString("details", AboutProbe.run(this, app, test.equals("aboutModern"), value -> qaOrientation = value));
                 break;

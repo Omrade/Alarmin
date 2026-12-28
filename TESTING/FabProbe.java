@@ -480,17 +480,11 @@ public final class FabProbe {
         check(rect.height() >= 46 * scale && Math.abs(rect.width() - rect.height()) <= 3 * scale
                 && Math.abs(rect.right - add.right) <= 4 * scale && Math.abs(rect.bottom - add.bottom) <= 4 * scale,
                 "Save position " + rect + ", add " + add);
-        for (var node : all) if (node.isEditable() || node.isCheckable()) {
-            // Accessibility reports the entire switch even for a sliver at the edge of a
-            // scroll viewport. Check both the viewport and the visible portion of the node.
-            Rect visible = bounds(node);
-            for (var parent = node.getParent(); ours(parent); parent = parent.getParent()) {
-                if (!parent.isScrollable()) continue;
-                Rect viewport = bounds(parent);
-                check(!Rect.intersects(rect, viewport), "Editor viewport " + viewport + " under Save " + rect);
-                if (!visible.intersect(viewport)) visible.setEmpty();
-            }
-            check(!Rect.intersects(rect, visible), "Editor control " + visible + " hidden by Save "+rect);
+        // A short form need not scroll. A scrollable one must use both dimensions behind the FAB.
+        for (var node : all) if (node.isScrollable() && !node.isEditable()
+                && bounds(node).width() >= work.width() * .65f) {
+            Rect viewport = bounds(node);
+            check(viewport.contains(rect), "Reserved editor panel " + viewport + " save=" + rect);
         }
         return rect;
     }
@@ -547,10 +541,10 @@ public final class FabProbe {
         check(lightBars != dark, "Incorrect theme status bar");
     }
 
-    private void pass(int pass, boolean navigationOnly) {
-        boolean landscape = pass >= 2;
+    private void pass(int pass, boolean navigationOnly, Editors editors) {
+        boolean landscape = editors == null ? pass >= 2 : pass == 1;
         boolean icon = pass % 2 == 1;
-        boolean dark = full ? pass == 1 || pass == 2 : icon;
+        boolean dark = editors != null ? pass != 0 : full ? pass == 1 || pass == 2 : icon;
         int density = (pass + (full ? 1 : 0)) % 3;
         check(appearance.edit().putBoolean("add_icon_only", icon).commit()
                 && options.edit().putInt("interface_density", density).commit()
@@ -576,6 +570,10 @@ public final class FabProbe {
                     var checkWindow = new java.util.concurrent.FutureTask<Void>(() -> { window(a, dark); return null; });
                     runner.runOnMainSync(checkWindow);
                     try { checkWindow.get(); } catch (Exception e) { throw new AssertionError(e); }
+                    if (editors != null) {
+                        for (int page = 0; page < 3; page++) editors.form(a, page, pass);
+                        return;
+                    }
                     if (full && pass == 0) navigation(a);
                     if (!navigationOnly) for (int i = 0; i < 3; i++) page(i, pass);
                     return;
@@ -605,7 +603,7 @@ public final class FabProbe {
             check(appearance.edit().putBoolean("tasks", true).putBoolean("events", true)
                     .putBoolean("nearest", false).commit(), "Cannot enable sections");
             if (full) populate();
-            for (int pass = 0; pass < (navigationOnly ? 1 : 4); ++pass) pass(pass, navigationOnly);
+            for (int pass = 0; pass < (navigationOnly ? 1 : 4); ++pass) pass(pass, navigationOnly, null);
         } finally {
             runner.setQaOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
             try { cleanup(); }
@@ -618,6 +616,254 @@ public final class FabProbe {
         return "PASS 12 FAB layouts populated=" + full + ", both styles/orientations/themes, three densities,"
                 + " three editors, accessibility labels, fixed geometry, cleanup"
                 + (full ? ", overlay and final card clearance" : "");
+    }
+
+    /** Alpha.5 exercises the real FAB on the local, initially empty, isolated database.
+     * Each pass uses all three forms, so the second and third reopen the previous pass's rows. */
+    private final class Editors {
+        private final String run = UUID.randomUUID().toString().substring(0, 8);
+        private final String[][] saved = new String[3][];
+        private final String[][] fields = {
+                {"_id", "name", "state_id", "time_minutes", "startdate_millis_utc", "repeat_id",
+                        "everyweek_exclude_mask", "sound_flag", "sound_source_id", "volume_percent", "vibrate_flag",
+                        "vibrate_pattern_text", "snooze_minutes", "autostop_seconds", "fade_in_seconds", "voice_flag"},
+                {"_id", "name", "notify_flag", "notify_start_millis", "notify_sound_flag", "notify_vibrate_flag",
+                        "repeat_id", "everyweek_exclude_mask", "state_id", "lock_flag", "due_day", "parent_id"},
+                {"_id", "title", "reminder", "event_key", "calendar_id", "calendar_event_id", "day", "month", "year", "yearly"}
+        };
+
+        private String title(int page, int step) {
+            return TITLES[page][step] + " " + run;
+        }
+
+        private void verifyRow(int page, int step) {
+            var names = fields[page];
+            try (var row = app.getContentResolver().query(table(page), names, "_id>0", null, null)) {
+                check(row != null && row.getCount() == 1 && row.moveToFirst(), "Expected a single " + SECTION[page]);
+                check(title(page, Math.min(1, step)).equals(row.getString(1)), "Unexpected stored name");
+                check(row.getInt(2) == 0, "Test alarms and reminders must stay disabled");
+                if (page == 0) check(row.getInt(3) >= 0 && row.getInt(3) < 1440 && row.getInt(5) == 100
+                        && row.getInt(6) == 67, "Weekly alarm or excluded weekdays");
+                if (page == 2) check(!row.isNull(3) && row.getLong(4) == 0 && row.getLong(5) == 0
+                        && row.getInt(9) == 1, "Local yearly event");
+                if (step == 0) saved[page] = new String[names.length];
+                for (int i = 0; i < names.length; i++) {
+                    if (i == 1) continue;
+                    if (step == 0) saved[page][i] = row.getString(i);
+                    else check(java.util.Objects.equals(saved[page][i], row.getString(i)),
+                            "Changed " + SECTION[page] + " field " + names[i]);
+                }
+            }
+        }
+
+        private void removeRows() {
+            for (int page = 0; page < 3; ++page) {
+                String where = "_id>0 AND " + fields[page][1] + " IN (?,?,?)";
+                if (page == 2) where += " AND calendar_id=0 AND calendar_event_id=0";
+                app.getContentResolver().delete(table(page), where,
+                        new String[]{title(page, 0), title(page, 1), title(page, 2)});
+            }
+            empty();
+        }
+
+        private AccessibilityNodeInfo name(List<AccessibilityNodeInfo> all, String expected) {
+            for (var n : all) if (n.isEditable()
+                    && (expected == null || String.valueOf(n.getText()).contains(expected))) return n;
+            return null;
+        }
+
+        private int keyboardTop(Activity host, boolean shown) {
+            Rect visible = new Rect();
+            View window = host.getWindow().getDecorView();
+            for (int i = 0; i < 50; ++i) {
+                runner.runOnMainSync(() -> window.getWindowVisibleDisplayFrame(visible));
+                if ((work.bottom - visible.bottom > 72 * scale) == shown) {
+                    SystemClock.sleep(350);
+                    runner.runOnMainSync(() -> window.getWindowVisibleDisplayFrame(visible));
+                    if ((work.bottom - visible.bottom > 72 * scale) == shown) return visible.bottom;
+                }
+                SystemClock.sleep(100);
+            }
+            throw new AssertionError("Expected keyboard visible=" + shown + ", window=" + visible + " safe=" + work);
+        }
+
+        private void type(Activity host, int page, int step, Rect save) {
+            String previous = step == 0 ? null : title(page, step - 1);
+            var all = await("name", a -> name(a, previous) != null);
+            var input = name(all, previous);
+            if (step == 0) {
+                check(input.performAction(AccessibilityNodeInfo.ACTION_CLICK), "Focus name");
+                int keyboard = keyboardTop(host, true);
+                var withIme = await("IME and checkmark", a -> has(a, "Сохранить") && name(a, previous) != null);
+                Rect lifted = bounds(withIme.stream().filter(n -> label(n, "Сохранить")).findFirst().orElseThrow(AssertionError::new));
+                Rect field = bounds(name(withIme, previous));
+                check(work.contains(lifted) && lifted.bottom <= keyboard && lifted.bottom < save.bottom
+                        && Math.abs(save.right - lifted.right) <= 4 * scale && field.centerY() < keyboard
+                        && !lifted.contains(field.centerX(), field.centerY()),
+                        "IME occlusion " + lifted + " keyboard=" + keyboard + " field=" + field);
+                Shots.report("PASS IME " + SECTION[page] + " keyboardTop=" + keyboard + " save=" + lifted + " field=" + field);
+                input = name(withIme, previous);
+            }
+            String value = title(page, step);
+            var args = new android.os.Bundle();
+            args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
+            check(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args), "Type name");
+            await("changed name", a -> name(a, value) != null);
+            if (step == 0) {
+                runner.runOnMainSync(() -> host.getSystemService(android.view.inputmethod.InputMethodManager.class)
+                        .hideSoftInputFromWindow(host.getWindow().getDecorView().getWindowToken(), 0));
+                keyboardTop(host, false);
+                runner.announceHost(ui);
+            }
+        }
+
+        private AccessibilityNodeInfo seek(String text) {
+            for (int i = 0; i < 8; i++) {
+                var all = await("editor controls", a -> has(a, "Сохранить"));
+                var n = control(all, text);
+                if (n != null) return n;
+                act(scrollList(all), AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+                SystemClock.sleep(500);
+            }
+            throw new AssertionError("Editor control " + text);
+        }
+
+        private void configure(int page) {
+            if (page == 0) {
+                act(seek("Один раз"), AccessibilityNodeInfo.ACTION_CLICK);
+                click("По дням недели");
+                SystemClock.sleep(500);
+                var monday = new java.text.DateFormatSymbols(app.getResources().getConfiguration()
+                        .getLocales().get(0)).getShortWeekdays()[2];
+                act(seek(monday), AccessibilityNodeInfo.ACTION_CLICK);
+            } else {
+                var reminder = seek("Напоминание");
+                check(reminder.isCheckable(), "Reminder control");
+                if (reminder.isChecked()) act(reminder, AccessibilityNodeInfo.ACTION_CLICK);
+            }
+            SystemClock.sleep(300);
+        }
+
+        private void scrollEnd(int page, Rect save, Rect add) {
+            String last = page == 2 ? "Выбрать календарь" : "Сохранить как шаблон";
+            for (int step = 0; step < 22; step++) {
+                var all = await("editor scroll", a -> control(a, "Сохранить") != null);
+                check(save.equals(saveButton(all, add)), "Save moved during scroll");
+                var list = scrollList(all);
+                check(bounds(list).contains(save), "Editor viewport ends before checkmark");
+                var tail = control(all, last);
+                if (step > 0 && tail != null && bounds(list).contains(bounds(tail))
+                        && bounds(tail).bottom <= save.top && bounds(tail).height() >= 40 * scale) {
+                    Shots.report("PASS full viewport " + SECTION[page] + " " + bounds(list)
+                            + " last=" + bounds(tail) + " save=" + save);
+                    return;
+                }
+                check(list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD), "Cannot clear save button " + last);
+                SystemClock.sleep(500);
+                runner.announceHost(ui);
+            }
+            throw new AssertionError("End of editor inaccessible " + last);
+        }
+
+        private AccessibilityNodeInfo record(List<AccessibilityNodeInfo> all, String title) {
+            for (var n : all) if (!n.isEditable() && String.valueOf(n.getText()).contains(title)) {
+                var target = button(n);
+                if (target != null && !target.isCheckable()) return target;
+            }
+            return null;
+        }
+
+        private void save(int page) {
+            var all = await("checkmark", a -> control(a, "Сохранить") != null);
+            var action = control(all, "Сохранить");
+            act(action, AccessibilityNodeInfo.ACTION_CLICK);
+            // Use the very same semantics node. A second coordinate tap may otherwise hit Add.
+            boolean accepted = action.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            Shots.report("Double click " + SECTION[page] + " second action accepted=" + accepted);
+        }
+
+        private void form(Activity host, int page, int step) {
+            if (page != 0) click(TAB[page]);
+            String old = step == 0 ? null : title(page, step - 1);
+            var all = await("ready " + TAB[page], a -> control(a, ADD[page]) != null
+                    && (old == null ? has(a, EMPTY[page]) : record(a, old) != null));
+            Rect add = bounds(control(all, ADD[page]));
+            if (step == 0) {
+                click(ADD[page]);
+                await("clean form", a -> has(a, EDITOR[page]) && has(a, "Сохранить"));
+                back();
+                await("Back without changes", a -> control(a, ADD[page]) != null);
+                click(ADD[page]);
+            } else act(record(all, old), AccessibilityNodeInfo.ACTION_CLICK);
+            await("editor", a -> has(a, "Сохранить") && !has(a, ADD[page]));
+            SystemClock.sleep(450);
+            var first = await("settled editor", a -> has(a, "Сохранить") && !has(a, ADD[page]));
+            Rect save = saveButton(first, add);
+            check(work.contains(save) && Math.abs(56 * scale - save.height()) <= 3 * scale, "Save size or insets");
+            for (String section : TAB) {
+                var nav = tab(first, section);
+                if (nav != null) check(!Rect.intersects(save, bounds(nav)), "Save overlaps navigation");
+            }
+            String frame = "alpha5-editor-" + SECTION[page] + new String[]{"-light", "-landscape", "-compact"}[step];
+            Shots.show(frame);
+            type(host, page, step, save);
+            if (step == 0) configure(page);
+            if (step == 1) {
+                scrollEnd(page, save, add);
+                Shots.show(frame + "-end");
+            }
+            if (step == 2) {
+                back();
+                await("discard confirmation", a -> has(a, "Отменить изменения?"));
+                click("Продолжить");
+                await("recover draft", a -> name(a, title(page, step)) != null);
+                SystemClock.sleep(300);
+                back();
+                click("Отменить");
+            } else save(page);
+            await("saved list", a -> control(a, ADD[page]) != null
+                    && record(a, title(page, Math.min(step, 1))) != null && !has(a, "Сохранить"));
+            verifyRow(page, step);
+        }
+
+        private void run() {
+            var db = app.getSharedPreferences("database", 0);
+            String path = app.getSharedPreferences("qa_alpha_3_update_work", 0).getString("path", "");
+            check(APP.equals(app.getPackageName()) && appearance.getBoolean("expressive", false)
+                    && path.startsWith(app.getFilesDir() + "/alarmin-qa3-") && db.getBoolean("custom_enabled", false)
+                    && path.equals(db.getString("custom_folder", null)), "Expected isolated Expressive session");
+            for (String permission : new String[]{Manifest.permission.READ_CONTACTS,
+                    Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR})
+                check(app.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED, "Local-only test required");
+            empty();
+            Runnable layout = restore(appearance, "nearest", "add_icon_only", "section_labels", "expressive_order",
+                    "expressive_selected", "expressive_visible_alarms", "expressive_visible_tasks", "expressive_visible_events",
+                    "expressive_visible_timer", "expressive_visible_stopwatch", "expressive_visible_world");
+            Runnable colors = restore(theme, "appearance_mode", "wallpaper_colors");
+            Runnable spacing = restore(options, "interface_density", "alarm_auto_new", "alarm_auto_edit");
+            try {
+                check(appearance.edit().remove("expressive_order").putBoolean("nearest", false)
+                        .putBoolean("expressive_visible_alarms", true).putBoolean("expressive_visible_tasks", true)
+                        .putBoolean("expressive_visible_events", true).putBoolean("expressive_visible_timer", false)
+                        .putBoolean("expressive_visible_stopwatch", false).putBoolean("expressive_visible_world", false)
+                        .putBoolean("section_labels", true).commit() && options.edit().putBoolean("alarm_auto_new", false)
+                        .putBoolean("alarm_auto_edit", false).commit(), "Could not set editor test profile");
+                for (int step = 0; step < 3; step++) pass(step, false, this);
+            } finally {
+                runner.setQaOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                try { removeRows(); }
+                finally {
+                    try { layout.run(); }
+                    finally { try { colors.run(); } finally { spacing.run(); } }
+                }
+            }
+        }
+    }
+
+    public static String runEditors(Instrumentation runner, Context app) throws Exception {
+        new FabProbe(runner, app, false).new Editors().run();
+        return "PASS three local editors: full viewport, IME, portrait/landscape, 3 densities, light/dark, "
+                + "create, double click, edit same ID, retained fields, unchanged Back and discard draft";
     }
 
     public static String run(Instrumentation runner, Context app, boolean populated) throws Exception {
