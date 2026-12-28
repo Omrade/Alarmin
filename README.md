@@ -101,7 +101,7 @@ python -B ./SCRIPTS/Audit-Apk.py ./SOURCE/app/build/outputs/apk/release/app-rele
 
 ## Авторы и лицензия
 
-- Разработчик форка Alarmin — [Område](https://github.com/Omrade).
+- Разработчик форка Alarmin — [Område](https://github.com/Omrade) · [Тема Alarmin на 4PDA](https://4pda.to/forum/index.php?showtopic=1132654).
 - Разработчик оригинального приложения Alarmius — [Андрей (Sikambr)](https://github.com/Sikambr) · [Оригинальная тема Alarmius на 4PDA](https://4pda.to/forum/index.php?showtopic=610308).
 
 Лицензия Alarmin — [GPL-3.0-or-later](LICENSE). Программа предоставляется без гарантий. См. [сведения об авторах](AUTHORS.md), [NOTICE](NOTICE) и [условия для сторонних материалов](THIRD_PARTY_NOTICES.md). Для значка разрешений Google сохранено [исходное уведомление](DOCS/Android-Design-Icons-NOTICE.txt).
