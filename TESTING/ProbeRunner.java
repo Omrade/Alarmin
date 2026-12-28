@@ -582,6 +582,7 @@ public final class ProbeRunner extends Instrumentation {
             case "counts": result.putString("details", UpgradeProbe.counts(app)); break;
             case "classic4": result.putString("details", ClassicTasksProbe.run(this, app)); break;
             case "widgets4": case "widgetsBoot": case "widgetsAfter": case "widgetsClean":
+            case "secondsSettings4": case "seconds4": case "secondsBoot4": case "secondsAfter4": case "secondsWake4": case "secondsClean4":
                 result.putString("details", WidgetProbe.run(this, app, test)); break;
             case "systemIcon": launcher(prefs().getBoolean("expressive", false)); Shots.settingsIcon(app); break;
             case "nav4": case "navQuick4": case "navClean4": case "navResume4":

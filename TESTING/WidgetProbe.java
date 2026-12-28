@@ -39,18 +39,19 @@ public final class WidgetProbe {
     private static final String[] STYLES = {"classic", "roman", "mechanical", "digital", "analog"};
     private final ProbeRunner runner;
     private final Context app;
-    private final SharedPreferences marker, prefs;
+    private final SharedPreferences marker, prefs, appearance;
     private final String path;
     private final AppWidgetManager manager;
     private final ComponentName provider = new ComponentName(APP, PROVIDER);
-    private final Method render, configure, style;
+    private final Method render, configure, style, seconds;
+    private static final int[] SECONDS_FACES = {0, 1, 2, 3, 4, 2};
     private final int root, plate, clock, hour, minute, digital;
     private AppWidgetHost host;
     private Activity activity;
     private FrameLayout stage;
     private View[] views;
     private int[] ids;
-    private boolean bound;
+    private boolean bound, preserveOptions;
     private String theme;
     private float scale;
 
@@ -64,10 +65,12 @@ public final class WidgetProbe {
                 && path.equals(db.getString("custom_folder", null)), "Isolated widget session required");
         marker = app.getSharedPreferences("qa_alpha4_widget_host", 0);
         prefs = app.getSharedPreferences("clock_widgets", 0);
+        appearance = app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", 0);
         manager = AppWidgetManager.getInstance(app);
         var type = Class.forName(PROVIDER, true, app.getClassLoader());
-        render = type.getMethod("render", Context.class, int.class, int.class, int.class);
-        configure = type.getMethod("configure", Context.class, int.class, int.class);
+        render = type.getMethod("render", Context.class, int.class, int.class, int.class, boolean.class);
+        configure = type.getMethod("configure", Context.class, int.class, int.class, boolean.class);
+        seconds = type.getMethod("seconds", Context.class, int.class, int.class);
         style = type.getMethod("style", Context.class, int.class);
         root = resource("clock_widget_root");
         plate = resource("widget_dial_plate");
@@ -132,7 +135,7 @@ public final class WidgetProbe {
                 return;
             }
             check(owned(id), "Wrong provider after binding");
-            configure(i, i);
+            configure(i, count == SECONDS_FACES.length ? SECONDS_FACES[i] : i);
         }
         bound = true;
         check(host.getAppWidgetIds().length == count, "Missing QA bindings");
@@ -148,7 +151,7 @@ public final class WidgetProbe {
         int number = marker.getInt("host", -1);
         int count = marker.getInt("count", -1);
         check(path.equals(marker.getString("path", null)) && number >= 0x41000000 && number < 0x4fffffff
-                && (count == 2 || count == 5), "No matching private QA widget host");
+                && (count == 2 || count == 5 || count == SECONDS_FACES.length), "No matching private QA widget host");
         host = main(() -> new AppWidgetHost(app, number));
         ids = new int[count];
         for (int i = 0; i < count; i++) ids[i] = marker.getInt("id" + i, 0);
@@ -157,7 +160,15 @@ public final class WidgetProbe {
     private int style(int id) throws Exception { return (int) style.invoke(null, app, id); }
 
     private void configure(int index, int value) throws Exception {
-        check(main(() -> (boolean) configure.invoke(null, app, ids[index], value)), "Cannot configure " + index);
+        configure(index, value, false);
+    }
+
+    private boolean seconds(int index) throws Exception {
+        return (boolean) seconds.invoke(null, app, ids[index], SECONDS_FACES[index]);
+    }
+
+    private void configure(int index, int value, boolean enable) throws Exception {
+        check(main(() -> (boolean) configure.invoke(null, app, ids[index], value, enable)), "Cannot configure " + index);
         check(style(ids[index]) == value && prefs.contains(Integer.toString(ids[index])), "Style not saved");
     }
 
@@ -196,7 +207,7 @@ public final class WidgetProbe {
     }
 
     private View apply(Context context, int which, int width, int height) throws Exception {
-        var remote = (RemoteViews) render.invoke(null, context, which, width, height);
+        var remote = (RemoteViews) render.invoke(null, context, which, width, height, false);
         return remote.apply(context, stage);
     }
 
@@ -204,7 +215,7 @@ public final class WidgetProbe {
 
     private void place(int index, int x, int y, int width, int height) throws Exception {
         if (bound) {
-            manager.updateAppWidgetOptions(ids[index], options(width, height));
+            if (!preserveOptions) manager.updateAppWidgetOptions(ids[index], options(width, height));
         } else {
             stage.removeView(views[index]);
             views[index] = apply(activity, index, width, height);
@@ -223,7 +234,7 @@ public final class WidgetProbe {
             check(w > 0 && h > 0 && activity.hasWindowFocus(), "Host window not visible");
             if (selected >= 0) {
                 for (View v : views) v.setVisibility(View.GONE);
-                boolean wide = selected == 2 || selected == 3;
+                boolean wide = selected == 2 || selected == 3 || selected == 5;
                 int width = Math.min(wide ? 300 : 256, (int) (w / scale) - 16);
                 int height = Math.min(wide ? 142 : width, (int) (h / scale) - 16);
                 place(selected, (w - dp(width)) / 2, (h - dp(height)) / 2, width, height);
@@ -362,6 +373,298 @@ public final class WidgetProbe {
         SystemClock.sleep(450);
     }
 
+    private void shot(String kind) {
+        Shots.show("alpha4-seconds-" + theme + "-" + kind);
+    }
+
+    private static String label(int face) {
+        return switch (face) {
+            case 2 -> "Дополнительный барабан секунд";
+            case 3 -> "Показывать секунды";
+            default -> "Секундная стрелка";
+        };
+    }
+
+    private void pickerSeconds(int index, boolean enabled) throws Exception {
+        int face = SECONDS_FACES[index];
+        check(style(ids[index]) == face && seconds(index) != enabled, "Initial setting for " + index);
+        var picker = runner.startActivitySync(new Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                .setClassName(APP, APP + ".expressive.ClockWidgetActivity")
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, ids[index]).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            var mode = new ModeProbe(runner, app);
+            String key = label(face);
+            var row = mode.await(key, false, true);
+            check(row.isCheckable() && row.isChecked() != enabled, "Wrong initial seconds switch " + face);
+            choose(key);
+            row = mode.await(key, false, true);
+            check(row.isCheckable() && row.isChecked() == enabled && seconds(index) != enabled,
+                    "Seconds toggle must be preview-only until Apply " + face);
+            if (enabled) shot("picker-" + STYLES[face]);
+            choose(picker.getString(picker.getResources().getIdentifier("clock_widget_apply", "string", APP)));
+            for (int i = 0; i < 50 && !picker.isFinishing(); i++) SystemClock.sleep(100);
+            check(picker.isFinishing() && style(ids[index]) == face && seconds(index) == enabled,
+                    "Seconds setting not saved for " + face);
+        } finally {
+            if (!picker.isFinishing()) runner.runOnMainSync(picker::finish);
+        }
+        runner.waitForIdleSync();
+        SystemClock.sleep(450);
+    }
+
+    private void verifyBindings(boolean enabled) throws Exception {
+        check(ids.length == SECONDS_FACES.length, "Expected six saved QA widgets");
+        for (int i = 0; i < ids.length; ++i) {
+            check(owned(ids[i]) && style(ids[i]) == SECONDS_FACES[i] && seconds(i) == (enabled && i != 5),
+                    "Changed widget style, ownership or seconds setting " + i);
+        }
+    }
+
+    // Compare the moving pixels in the hand's outer half with the two successive wall-clock rays.
+    // This detects a moving but offset hand and does not rely on private AnalogClock fields.
+    private static void hand(Bitmap a, Bitmap b, long wall, int index) {
+        int w = a.getWidth(), h = a.getHeight(), side = Math.min(w, h);
+        int[] old = new int[w * h], now = new int[w * h];
+        a.getPixels(old, 0, w, 0, 0, w, h);
+        b.getPixels(now, 0, w, 0, 0, w, h);
+        double angle = ((wall / 1000) % 60 - .5) * Math.PI / 30;
+        double sin = Math.sin(angle), cos = Math.cos(angle);
+        int changed = 0, aligned = 0;
+        for (int p = 0; p < old.length; p++) {
+            int from = old[p], to = now[p];
+            if (from == to) continue;
+            // Ignore subpixel antialiasing of the hour and minute hands on newer hosts.
+            int delta = Math.abs((from & 255) - (to & 255))
+                    + Math.abs(((from >> 8) & 255) - ((to >> 8) & 255))
+                    + Math.abs(((from >> 16) & 255) - ((to >> 16) & 255));
+            if (delta < 90) continue;
+            double x = p % w + .5 - w / 2., y = p / w + .5 - h / 2.;
+            double radius = Math.hypot(x, y);
+            if (radius < .22 * side || radius > .45 * side) continue;
+            changed++;
+            // A 12-degree sector allows a one-tick host delay or a sub-second sweep.
+            if (x * sin - y * cos >= .978 * radius) aligned++;
+        }
+        check(aligned >= Math.max(8, side / 16) && aligned * 2 > changed,
+                "Second hand " + index + " at " + wall / 1000 % 60 + "s: aligned " + aligned + "/" + changed);
+    }
+
+    private Bitmap[] readFrame(boolean enabled, long at) {
+        check(activity.hasWindowFocus() && stage.isShown(), "Inactive widget window");
+        if (Build.VERSION.SDK_INT < 31) {
+            for (int i : new int[]{0, 1, 4}) {
+                TextClock hand = views[i].findViewById(resource("widget_dial_second"));
+                check((hand != null && hand.isShown()) == enabled, "Missing or unexpected hand " + i);
+            }
+        }
+        int field = resource("widget_digit_seconds");
+        for (int i : new int[]{2, 3, 5}) {
+            TextClock digits = views[i].findViewById(field);
+            if (!enabled || i == 5) check(digits == null || !digits.isShown(), "Unexpected seconds " + i);
+            else {
+                check(digits != null && digits.isShown() && digits.getWidth() > 0 && digits.getHeight() > 0,
+                        "Missing seconds field " + i);
+                String actual = digits.getText().toString();
+                // Android 9 TextClock ticks on uptime boundaries and may lag real time by one tick.
+                check(actual.equals(DateFormat.format("ss", at).toString())
+                        || actual.equals(DateFormat.format("ss", at - 1000).toString()),
+                        "Wrong seconds " + i + " " + actual + " at " + at / 1000 % 60);
+                check(digits.getPaint().measureText(actual) <= digits.getWidth() + 1,
+                        "Clipped seconds " + i);
+            }
+        }
+        Bitmap[] result = new Bitmap[views.length];
+        for (int i = 0; i < views.length; i++) result[i] = capture(i);
+        return result;
+    }
+
+    private void sample(boolean enabled) throws Exception {
+        // Stay in a single minute so the reference drum and all disabled faces remain unchanged.
+        long now = System.currentTimeMillis();
+        // Keep clear of both uptime and wall-clock second boundaries on older TextClock hosts.
+        long phase = Build.VERSION.SDK_INT < 31 ? Math.floorMod(now - SystemClock.uptimeMillis(), 1000L) : 0;
+        long offset = phase < 500 ? (1000 + phase) / 2 : phase / 2;
+        long start = now / 1000 * 1000 + 1000 + offset;
+        if (start % 60_000 > 56_000) start = (start / 60_000 + 1) * 60_000 + 1000 + offset;
+        Bitmap[][] frames = new Bitmap[3][];
+        try {
+            for (int i = 0; i < frames.length; i++) {
+                long target = start + i * 1000L;
+                SystemClock.sleep(Math.max(0, target - System.currentTimeMillis()));
+                frames[i] = main(() -> readFrame(enabled, System.currentTimeMillis()));
+                check(System.currentTimeMillis() / 1000 == target / 1000, "Missed sampling window");
+            }
+            for (int i = 1; i < frames.length; ++i) {
+                for (int j = 0; j < views.length; ++j) {
+                    var before = frames[i-1][j];
+                    var after = frames[i][j];
+                    boolean ticking = enabled && j != 5;
+                    check(ticking != before.sameAs(after), "Unexpected movement " + j + " seconds=" + ticking);
+                    if (ticking && (j == 0 || j == 1 || j == 4)) hand(before, after, start + i * 1000L, j);
+                }
+            }
+        } finally {
+            for (var frame : frames) if (frame != null) for (var picture : frame) picture.recycle();
+        }
+        Shots.report("PASS 3 consecutive second samples " + theme + " enabled=" + enabled + " across six live bindings");
+    }
+
+    private void waitGrid(boolean enabled) throws Exception {
+        verifyBindings(enabled);
+        for (int i = 0; i < ids.length; ++i) await(i, SECONDS_FACES[i]);
+    }
+
+    private String secondsExercise() throws Exception {
+        var snapshot = marker.edit().putBoolean("forced", true);
+        for (String key : new String[]{"dial_theme", "drum_theme"})
+            if (appearance.contains(key)) snapshot.putInt(key, appearance.getInt(key, 0));
+        check(snapshot.commit(), "Cannot back up theme settings");
+        open();
+        for (int tone : new int[]{1, 2}) {
+            check(appearance.edit().putInt("dial_theme", tone).putInt("drum_theme", tone).commit(),
+                    "Cannot set widget face theme");
+            theme = tone == 1 ? "light" : "dark";
+            runner.runOnMainSync(() -> stage.setBackgroundColor(tone == 1 ? 0xfff0eff7 : 0xff14151e));
+            // Only refresh our six bindings, leaving unrelated widget instances intact.
+            for (int i = 0; i < ids.length; ++i) configure(i, SECONDS_FACES[i], false);
+            testPalette();
+        }
+        return "PASS six bound widgets, light/dark dial and drum, switches on/off, simultaneous 3 analog + digital + 2 drums, resize and cleanup";
+    }
+
+    private void testPalette() throws Exception {
+        layout(-1);
+        waitGrid(false);
+        sample(false);
+        shot("off");
+        for (int i = 0; i < 5; i++) pickerSeconds(i, true);
+        waitGrid(true);
+        sample(true);
+        shot("on");
+        for (int i = 0; i < ids.length; i++) {
+            layout(i);
+            await(i, SECONDS_FACES[i]);
+            shot(i == 5 ? "mechanical-off" : STYLES[i]);
+        }
+        layout(-2);
+        waitGrid(true);
+        shot("minimum");
+        layout(-1);
+        waitGrid(true);
+        sample(true);
+        for (int i = 0; i < 5; i++) pickerSeconds(i, false);
+        waitGrid(false);
+        sample(false);
+    }
+
+    private String secondsPrepare() throws Exception {
+        for (int i = 0; i < 5; i++) configure(i, SECONDS_FACES[i], true);
+        open();
+        layout(-1);
+        waitGrid(true);
+        sample(true);
+        shot("before");
+        return "PASS six seconds QA bindings saved. Run secondsAfter4 after reboot or secondsWake4 after wake, boot=" + boot();
+    }
+
+    private boolean onlyTestWidgets() {
+        int[] actual = manager.getAppWidgetIds(provider), expected = ids.clone();
+        Arrays.sort(actual);
+        Arrays.sort(expected);
+        return expected.length == 6 && Arrays.equals(expected, actual);
+    }
+
+    private AccessibilityNodeInfo drumRow(ModeProbe menu) {
+        String title = "ID " + ids[2] + " · Механические часы";
+        // Never dump labels from a list which could also contain personal widget IDs.
+        for (int attempt = 0; attempt < 36; ++attempt) {
+            var nodes = menu.nodes();
+            var row = ModeProbe.find(nodes, title);
+            if (ours(row)) {
+                String description = row.getText() + " " + row.getContentDescription();
+                check(description.contains("С секундами"), "Drum status not shown");
+                while (ours(row) && !row.isClickable()) row = row.getParent();
+                if (ours(row) && row.isEnabled()) return row;
+            }
+            if (attempt % 4 == 3) {
+                for (var item : nodes) if (item.isScrollable()
+                        && item.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) break;
+            }
+            SystemClock.sleep(180);
+        }
+        throw new AssertionError("Missing test drum in widget settings");
+    }
+
+    private String secondsSettings() throws Exception {
+        verifyBindings(true);
+        var menu = new ModeProbe(runner, app);
+        boolean modern = appearance.getBoolean("expressive", false);
+        String shell = modern ? "expressive" : "classic";
+        var restore = appearance.edit();
+        if (appearance.contains("settings_advanced"))
+            restore.putBoolean("settings_advanced", appearance.getBoolean("settings_advanced", false));
+        else restore.remove("settings_advanced");
+        String active = shell + "_selected";
+        restore.putString(active, appearance.getString(active, null));
+        var monitor = runner.addMonitor(APP + ".expressive.ClockWidgetActivity", null, false);
+        Activity picker = null;
+        try {
+            check(appearance.edit().putBoolean("settings_advanced", true).commit(), "Advanced settings");
+            activity = runner.startActivitySync(new Intent().setClassName(APP, APP
+                    + (modern ? ".expressive.ExpressiveMainActivity" : ".settings.SettingsActivity"))
+                    .putExtra("tab", 0).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            runner.waitForIdleSync();
+            if (modern) {
+                menu.press("Дополнительно");
+                menu.press("Настройки");
+            }
+            menu.press("Виджеты");
+            boolean privateList = onlyTestWidgets();
+            menu.press("Часы на рабочем столе");
+            var target = drumRow(menu);
+            if (privateList && onlyTestWidgets()) Shots.show("alpha4-seconds-settings-" + shell);
+            check(target.performAction(AccessibilityNodeInfo.ACTION_CLICK), "Choose QA drum ID");
+            picker = runner.waitForMonitorWithTimeout(monitor, 8000);
+            check(picker != null && AppWidgetManager.ACTION_APPWIDGET_CONFIGURE.equals(picker.getIntent().getAction())
+                    && picker.getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) == ids[2],
+                    "Unexpected widget picker or ID");
+            String key = label(2);
+            check(menu.await(key, false, true).isChecked(), "Drum seconds not loaded");
+            menu.press(key);
+            check(!menu.await(key, false, true).isChecked(), "Drum preview still enabled");
+            verifyBindings(true);
+            menu.press(picker.getString(android.R.string.cancel));
+            check(picker.isFinishing() || picker.isDestroyed(), "Picker not dismissed");
+            menu.await("Часы на рабочем столе", false, true);
+            verifyBindings(true);
+            menu.back();
+            menu.back();
+            return "PASS " + shell + " widget settings, QA drum ID, seconds toggled then cancelled, all six bindings unchanged";
+        } finally {
+            runner.removeMonitor(monitor);
+            try {
+                if (picker != null && !picker.isFinishing()) runner.runOnMainSync(picker::finish);
+                close();
+            } finally { check(restore.commit(), "Cannot restore settings mode"); }
+        }
+    }
+
+    private String secondsRestored(boolean reboot) throws Exception {
+        int previous = marker.getInt("boot", -1);
+        check(marker.getInt("pid", -1) != android.os.Process.myPid() && previous >= 0
+                && (reboot ? boot() > previous : boot() == previous), "Wrong restart condition");
+        verifyBindings(true);
+        bound = true;
+        open();
+        // Keep the host options from the first process. No forced resize, configure or refresh.
+        preserveOptions = true;
+        layout(-1);
+        waitGrid(true);
+        sample(true);
+        shot(reboot ? "reboot" : "wake");
+        return "PASS six existing widget bindings and seconds after " + (reboot ? "reboot" : "same-boot host restart");
+    }
+
     private void click() throws Exception {
         boolean modern = app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", 0)
                 .getBoolean("expressive", false);
@@ -388,6 +691,14 @@ public final class WidgetProbe {
 
     private void cleanup() throws Exception {
         check(path.equals(marker.getString("path", null)), "No marked QA host for cleanup");
+        if (marker.getBoolean("forced", false)) {
+            var restore = appearance.edit();
+            for (String key : new String[]{"dial_theme", "drum_theme"}) {
+                if (marker.contains(key)) restore.putInt(key, marker.getInt(key, 0));
+                else restore.remove(key);
+            }
+            check(restore.commit() && marker.edit().remove("forced").commit(), "Cannot restore widget theme");
+        }
         for (int id : ids) {
             if (id <= 0) continue;
             if (Arrays.stream(host.getAppWidgetIds()).anyMatch(value -> value == id)) {
@@ -401,8 +712,10 @@ public final class WidgetProbe {
         for (int id : ids) {
             if (id <= 0) continue;
             String key = Integer.toString(id);
-            for (int i = 0; i < 80 && prefs.contains(key); i++) SystemClock.sleep(100);
-            check(!prefs.contains(key) && style(id) == -1, "Widget preferences not released: " + id);
+            for (int i = 0; i < 80 && (prefs.contains(key) || prefs.contains("seconds_" + key)); i++)
+                SystemClock.sleep(100);
+            check(!prefs.contains(key) && !prefs.contains("seconds_" + key) && style(id) == -1,
+                    "Widget preferences not released: " + id);
         }
         check(marker.edit().clear().commit(), "Cannot clear widget test marker");
     }
@@ -454,11 +767,23 @@ public final class WidgetProbe {
     static String run(ProbeRunner runner, Context app, String test) throws Exception {
         var probe = new WidgetProbe(runner, app);
         boolean pending = false;
-        boolean begin = test.equals("widgets4") || test.equals("widgetsBoot");
+        boolean begin = test.equals("widgets4") || test.equals("widgetsBoot")
+                || test.equals("seconds4") || test.equals("secondsBoot4");
         if (!begin) probe.recover();
         else check(probe.marker.getAll().isEmpty(), "Existing widget test. Run widgetsClean");
+        // This intermediate check must retain all six binding IDs even when a UI assertion fails.
+        if (test.equals("secondsSettings4")) return probe.secondsSettings();
         try {
-            if (test.equals("widgetsClean")) return "PASS cleaned QA widget host";
+            if (test.equals("widgetsClean") || test.equals("secondsClean4")) return "PASS cleaned QA widget host";
+            if (test.startsWith("seconds")) {
+                if (!begin) return probe.secondsRestored(test.equals("secondsAfter4"));
+                probe.create(SECONDS_FACES.length);
+                check(probe.bound, "Seconds test requires a real grant for six widgets");
+                if (test.equals("seconds4")) return probe.secondsExercise();
+                String message = probe.secondsPrepare();
+                pending = true;
+                return message;
+            }
             if (test.equals("widgetsAfter")) return probe.after();
             if (test.equals("widgets4")) {
                 probe.create(5);
