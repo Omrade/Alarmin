@@ -68,6 +68,41 @@ final class UpgradeProbe {
         return android.util.Base64.encodeToString(digest.digest(), android.util.Base64.NO_WRAP);
     }
 
+    // Read the same effective values as the router and both navigation bars.
+    // Never edit the owner's settings, even if a setup case is selected by mistake.
+    static String defaults(Context app, String test) throws Exception {
+        var info = app.getPackageManager().getPackageInfo(APP, 0);
+        var ui = Class.forName(APP + ".UiSettings", true, app.getClassLoader());
+        var prefs = app.createDeviceProtectedStorageContext().getSharedPreferences("appearance", 0);
+        if (test.equals("defaultsDisable")) {
+            require(!android.os.Process.myUserHandle().equals(android.os.UserHandle.getUserHandleForUid(0)),
+                    "Requires a separate test user");
+            ui.getMethod("setTasks", Context.class, boolean.class).invoke(null, app, false);
+            ui.getMethod("setEvents", Context.class, boolean.class).invoke(null, app, false);
+            // Instrumentation.finish can terminate this process before queued apply() writes finish.
+            require(prefs.edit().commit(), "Wait for section preferences to reach disk");
+        }
+        boolean modern = (boolean)ui.getMethod("expressive", Context.class).invoke(null, app);
+        boolean tasks = (boolean)ui.getMethod("tasks", Context.class).invoke(null, app);
+        boolean events = (boolean)ui.getMethod("events", Context.class).invoke(null, app);
+        var nav = Class.forName(APP + ".NavSection", true, app.getClassLoader());
+        var visible = (java.util.List<?>)nav.getMethod("visibleOrder", Context.class).invoke(null, app);
+        if (test.equals("defaultsFresh")) {
+            require(info.versionCode == 6 && "1.0.0".equals(info.versionName), "Stable expected");
+            require(modern && tasks && events && "[ALARMS, TASKS, EVENTS]".equals(visible.toString()),
+                    "Incorrect first launch");
+            for (String key : new String[]{"expressive", "tasks", "events"})
+                require(prefs.getBoolean(key, false), "Missing initial " + key);
+        } else if (test.equals("defaultsDisable") || test.equals("defaultsDisabled")) {
+            String prefix = modern ? "expressive_visible_" : "classic_visible_";
+            require(!tasks && !events && !prefs.getBoolean(prefix + "tasks", true)
+                    && !prefs.getBoolean(prefix + "events", true), "Visibility not preserved");
+        }
+        return "version=" + info.versionName + " installed=" + info.firstInstallTime
+                + " modern=" + modern + " tasks=" + tasks + " events=" + events
+                + " tabs=" + visible + " digest=" + snapshot(app);
+    }
+
     static String counts(Context app) {
         StringBuilder s = new StringBuilder();
         for (String path : new String[]{"settings","alarms","tasks","custom/events"}) {

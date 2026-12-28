@@ -22,6 +22,17 @@ public final class UiSettings {
     public static SharedPreferences prefs(Context c) {
         return c.createDeviceProtectedStorageContext().getSharedPreferences("appearance", Context.MODE_PRIVATE);
     }
+    static void initializeAppearance(Context c) {
+        SharedPreferences ui = prefs(c);
+        // Earlier launches save a selected tab even if the user never changed shells.
+        // On upgrades, missing individual keys must keep their old implicit values.
+        if (!ui.getAll().isEmpty()) return;
+        ui.edit().putBoolean("expressive", true)
+                .putBoolean("tasks", true)
+                .putBoolean("events", true)
+                .apply();
+    }
+
     public static boolean expressive(Context c) { return prefs(c).getBoolean("expressive", false); }
     // Device preferences deliberately independent of the working database and launcher alias.
     public static boolean advanced(Context c) { return prefs(c).getBoolean("settings_advanced", false); }
@@ -121,7 +132,7 @@ public final class UiSettings {
         boolean modern = expressive(c);
         ComponentName classic = new ComponentName(c, c.getPackageName() + ".ClassicLauncher");
         ComponentName expressive = new ComponentName(c, c.getPackageName() + ".ExpressiveLauncher");
-        if (enabled(pm, classic, true) == !modern && enabled(pm, expressive, false) == modern) return;
+        if (enabled(pm, classic, false) == !modern && enabled(pm, expressive, true) == modern) return;
         ComponentName on = modern ? expressive : classic, off = modern ? classic : expressive;
         int yes = PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
         int no = PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
@@ -154,8 +165,15 @@ public final class UiSettings {
         com.omrade.alarmin.alarms.AlarmReceiver.refreshPresentation(activity);
         NotificationAppearance.refreshPosted(activity);
         com.omrade.alarmin.clock.ClockWidgetProvider.refresh(activity);
-        activity.startActivity(new Intent(activity, RouterActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        Intent next = new Intent(activity, RouterActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (Build.VERSION.SDK_INT >= 37) {
+            // Android 17 can remove the task rooted at the disabled launcher alias
+            // after the new shell has already resumed. Do not reuse that task.
+            activity.startActivity(next.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+            activity.finishAffinity();
+        } else {
+            activity.startActivity(next.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        }
     }
 
     public static void applySpacing(View row) {

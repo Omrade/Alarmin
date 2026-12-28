@@ -16,6 +16,7 @@ public class MyApplication extends Application {
 		if (Log.LOGD)
 			Log.d(getClass(), "onCreate");
 
+		UiSettings.initializeAppearance(this);
 		UiSettings.applyIcon(this);
         LanguageUtils.appOnCreate(this);
 		

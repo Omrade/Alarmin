@@ -586,6 +586,12 @@ public final class ProbeRunner extends Instrumentation {
             case "modes": result.putString("details", ModeProbe.run(this, app)); break;
             case "simpleClassic": case "simpleModern":
                 result.putString("details", SimpleProbe.run(this, app, test.equals("simpleModern"))); break;
+            case "defaultsState": case "defaultsFresh": case "defaultsDisable": case "defaultsDisabled":
+                // Instrumentation starts before Application.onCreate on some Android versions.
+                waitForIdleSync();
+                result.putString("details", UpgradeProbe.defaults(app, test));
+                launcher(prefs().getBoolean("expressive", false));
+                break;
             case "counts": result.putString("details", UpgradeProbe.counts(app)); break;
             case "classic4": result.putString("details", ClassicTasksProbe.run(this, app)); break;
             case "widgets4": case "widgetsBoot": case "widgetsAfter": case "widgetsClean":
