@@ -1,10 +1,10 @@
 # Alarmin
 
-**1.0.1 · Android 8.0+ · Classic и Material 3 Expressive**
+**1.0.1 Stable · Android 8.0+ · Classic и Material 3 Expressive**
 
 Alarmin объединяет будильники, задачи, события и инструменты для измерения времени. Это самостоятельный форк Alarmius. Приложение устанавливается рядом с оригиналом и хранит свои данные на телефоне. Для работы не нужна учётная запись. В манифесте нет разрешения `INTERNET`.
 
-[Предыдущий выпуск 1.0.0](https://github.com/Omrade/Alarmin/releases/tag/v1.0.0) · [Руководство](DOCS/USAGE.md) · [Что входит в 1.0.1](CHANGELOG.md) · [Архитектура](RESEARCH/ARCHITECTURE.md) · [Условия распространения](THIRD_PARTY_NOTICES.md)
+[Скачать Alarmin 1.0.1 Stable](https://github.com/Omrade/Alarmin/releases/tag/v1.0.1) · [Руководство](DOCS/USAGE.md) · [Что входит в 1.0.1](CHANGELOG.md) · [Архитектура](RESEARCH/ARCHITECTURE.md) · [Условия распространения](THIRD_PARTY_NOTICES.md)
 
 При чистой установке открывается Material 3 Expressive. На панели доступны будильники, задачи и события. В настройках можно выбрать Classic, включить инструменты времени и изменить состав панели. После перезапуска сохраняются выбранная оболочка и видимость разделов.
 
@@ -25,7 +25,7 @@ Alarmin объединяет будильники, задачи, события 
 
 ## Исходный выпуск
 
-Исходники этой редакции входят в `Alarmin-1.0.1-source.zip`. Контрольные суммы файлов приложения записаны в `SOURCE_FILES.sha256`.
+Исходники версии 1.0.1 доступны по [тегу `v1.0.1`](https://github.com/Omrade/Alarmin/tree/v1.0.1) и в архиве [`Alarmin-1.0.1-source.zip`](https://github.com/Omrade/Alarmin/releases/download/v1.0.1/Alarmin-1.0.1-source.zip). Контрольные суммы файлов приложения записаны в `SOURCE_FILES.sha256`.
 
 [Происхождение и изменения](DOCS/ORIGIN.md) · [Модули и контрольные суммы](DOCS/dependencies/DEPENDENCIES.md) · [Состав исходников](SOURCE_FILES.sha256).
 
