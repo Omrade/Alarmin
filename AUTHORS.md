@@ -1,10 +1,8 @@
 # Авторы
 
-Разработчик форка Alarmin
+Разработчик форка Alarmin — [Område](https://github.com/Omrade).
 
-[Område](https://github.com/Omrade)
-
-Разработчик оригинального приложения Alarmius — [Андрей (Sikambr)](https://github.com/Sikambr).
+Разработчик оригинального приложения Alarmius — [Андрей (Sikambr)](https://github.com/Sikambr) · [Оригинальная тема Alarmius на 4PDA](https://4pda.to/forum/index.php?showtopic=610308).
 
 Разрешение автора на самостоятельный форк, использование и изменение кода и ресурсов оригинала, распространение приложения под новым названием и открытую публикацию исходников проверено. Автор предоставил выбор редакции GPL. Для Alarmin выбрана GPL-3.0-or-later.
 
