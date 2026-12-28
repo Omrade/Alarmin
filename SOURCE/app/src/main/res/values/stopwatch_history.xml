@@ -1,0 +1,30 @@
+<resources>
+    <string name="stopwatch_history_name">Name</string>
+    <string name="stopwatch_history_auto">Measurement %1$s</string>
+    <string name="stopwatch_history_date">MMM d, yyyy HH:mm:ss</string>
+    <string name="stopwatch_history_save">Save</string>
+    <string name="stopwatch_history_saved">Result saved</string>
+    <string name="stopwatch_history_duplicate">This result is already saved</string>
+    <string name="stopwatch_history_empty">No saved results yet</string>
+    <string name="stopwatch_history_result">Result</string>
+    <string name="stopwatch_history_best">Best lap · %1$s</string>
+    <string name="stopwatch_history_count">Laps · %1$d</string>
+    <string name="stopwatch_history_remove">Delete result</string>
+    <string name="stopwatch_history_confirm">Delete result?</string>
+    <string name="stopwatch_history_question">“%1$s” and its laps will be deleted permanently.</string>
+    <string name="stopwatch_history_delete">Delete</string>
+    <string name="stopwatch_history_save_error">Could not save this result. Try again.</string>
+    <string name="stopwatch_history_load_error">Could not load stopwatch history.</string>
+    <string name="stopwatch_history_delete_error">Could not delete the result.</string>
+    <string name="stopwatch_history_retry">Retry</string>
+    <string name="stopwatch_history_expired">This measurement is no longer available.</string>
+    <style name="StopwatchSaveTheme" parent="@style/ExpressiveWindowTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

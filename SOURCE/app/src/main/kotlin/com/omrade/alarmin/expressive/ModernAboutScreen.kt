@@ -59,7 +59,6 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold)
                 Text("$version · Material 3 Expressive", Modifier.padding(top = 8.dp))
-                Text("GPL-3.0-or-later", Modifier.padding(top = 4.dp))
             }
         }
         Surface(
@@ -75,8 +74,8 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 val forum = stringResource(R.string.about_profile_role)
                 Text(stringResource(R.string.about_fork_role), fontWeight = FontWeight.Bold)
                 FlowRow {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AboutLink(stringResource(R.string.about_fork_name), github) { openLink(forkUrl) }
+                    Row(Modifier.sizeIn(minHeight = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.about_fork_name), style = MaterialTheme.typography.bodyLarge)
                         Text(stringResource(R.string.about_arrow), Modifier.padding(horizontal = 8.dp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -88,6 +87,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.about_original_role), Modifier.padding(top = 8.dp),
                     fontWeight = FontWeight.Bold)
                 AboutLink(stringResource(R.string.about_original_name), github) { openLink(originalUrl) }
+                Text(stringResource(R.string.about_license), Modifier.padding(top = 4.dp))
             }
         }
         if (failed) Text(

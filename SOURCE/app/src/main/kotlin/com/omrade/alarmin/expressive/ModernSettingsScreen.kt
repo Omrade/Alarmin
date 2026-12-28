@@ -1,6 +1,8 @@
 package com.omrade.alarmin.expressive
 
 import com.omrade.alarmin.clock.ClockTool
+import com.omrade.alarmin.clock.Stopwatch.Command
+import com.omrade.alarmin.clock.StopwatchOptions
 import com.omrade.alarmin.R
 
 import android.Manifest
@@ -34,6 +36,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -107,6 +112,12 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var rightSwipe by remember { mutableIntStateOf(UiSettings.taskSwipe(app, false)) }
     var iconOnly by remember { mutableStateOf(UiSettings.iconOnly(app)) }
     var category by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    val search = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK && UiSettings.advanced(app)) {
+            val id = SettingsSearchActivity.selection(result.data)
+            SettingsSection.entries.firstOrNull { it.id == id }?.let { category = it }
+        }
+    }
     val sectionScroll = key(category) { rememberScrollState() }
     var panel by rememberSaveable { mutableStateOf("") }
     val rootScroll = key(advanced) { rememberScrollState() }
@@ -337,7 +348,7 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
         "task-template" -> {
             val close = { panel = "" }
-            TaskEditor(CustomInfo.ActionKind.TEMPLATE, 0L, modifier.then(predictiveBackModifier(close)), close)
+            TaskEditor(CustomInfo.ActionKind.TEMPLATE, 0L, modifier, close)
             return
         }
         "language" -> {
@@ -395,6 +406,11 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         root = active == null,
         density = density,
         actions = {
+            if (advanced) IconButton(onClick = {
+                afterWrites { search.launch(SettingsSearchActivity.intent(context)) }
+            }) {
+                Icon(painterResource(R.drawable.ex_symbol_search), stringResource(R.string.search_settings_title))
+            }
             SettingsModeMenu(advanced) {
                 UiSettings.setAdvanced(app, it)
                 advanced = UiSettings.advanced(app)
@@ -594,15 +610,16 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
         }
+        if (active == null || active == SettingsSection.Stopwatch) {
+            StopwatchSettings(advanced = active != null)
+        }
         if (active == SettingsSection.Widgets) {
             SettingsGroup(settingsCopy("Appearance", "Внешний вид")) {
                 SettingsLink(stringResource(R.string.clock_widget_settings),
                     stringResource(R.string.clock_widget_settings_detail)) { dialog = "clock-widgets" }
-                SettingsSlider(
-                    settingsCopy("Widget transparency, %", "Прозрачность виджета, %"),
-                    current.getInt("widget_transp_percent").coerceIn(0, 100),
-                    maximum = 100, reset = writeFailures, step = 10,
-                ) { patch("widget_transp_percent", it) }
+                SettingsLink(stringResource(R.string.widget_opacity), stringResource(R.string.widget_opacity_hint)) {
+                    context.startActivity(android.content.Intent(context, WidgetOpacityActivity::class.java))
+                }
             }
         }
         if (active == SettingsSection.Voice) {
@@ -882,22 +899,115 @@ private fun ClockToolSettings(tool: ClockTool, advanced: Boolean) {
         visible = tool.visible(app)
         if (visible != it) Toast.makeText(app, R.string.nav_order_last, Toast.LENGTH_SHORT).show()
     }
-    if (!advanced || !visible || tool == ClockTool.WORLD) return
+    if (advanced && visible && tool != ClockTool.WORLD) StyleChoice(tool)
+}
 
+@Composable
+private fun StyleChoice(tool: ClockTool) {
+    val app = LocalContext.current.applicationContext
     val title = stringResource(if (tool == ClockTool.TIMER) R.string.chrono_timer_style
         else R.string.chrono_stopwatch_style)
     val styles = stringArrayResource(R.array.chrono_styles)
-    var selected by remember(tool) { mutableIntStateOf(tool.style(app)) }
+    val selected = rememberClockStyle(tool)
     var choosing by rememberSaveable(tool.key) { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { selected = tool.style(app) }
     SettingsLink(title, styles[selected]) { choosing = true }
     if (choosing) SettingsDialog(title, { choosing = false }) {
         styles.forEachIndexed { index, label ->
             SettingsChoice(label, selected == index) {
                 tool.setStyle(app, index)
-                selected = tool.style(app)
                 choosing = false
             }
+        }
+    }
+}
+
+@Composable
+private fun StopwatchSettings(advanced: Boolean) {
+    val context = LocalContext.current
+    val options = remember(context) { StopwatchOptions(context) }
+    var history by remember(options) { mutableStateOf(options.historyButton()) }
+    var digits by remember(options) { mutableStateOf(options.digits()) }
+    var enabled by remember(options) { mutableStateOf(options.enabled()) }
+    val commands = remember { Command.values().asList() }
+    var assignments by remember(options) { mutableStateOf(commands.associateWith(options::button)) }
+    fun reload() {
+        history = options.historyButton()
+        digits = options.digits()
+        enabled = options.enabled()
+        assignments = commands.associateWith(options::button)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reload() }
+    SettingsGroup(stringResource(if (advanced) R.string.stopwatch_display else R.string.a4_stopwatch)) {
+        if (advanced) StyleChoice(ClockTool.STOPWATCH)
+        SettingsSwitch(stringResource(R.string.stopwatch_digits), digits,
+            stringResource(R.string.stopwatch_digits_detail)) {
+            options.setDigits(it)
+            digits = it
+        }
+    }
+    SettingsGroup(stringResource(R.string.watch_history_open)) {
+        SettingsSwitch(stringResource(R.string.watch_history_button), history) {
+            options.setHistoryButton(it)
+            history = it
+        }
+    }
+    SettingsGroup(stringResource(R.string.watch_controls)) {
+        SettingsSwitch(stringResource(R.string.stopwatch_volume), enabled) {
+            options.setEnabled(it)
+            enabled = it
+        }
+        if (!advanced || !enabled) return@SettingsGroup
+        val buttons = stringArrayResource(R.array.stopwatch_buttons)
+        var choosing by rememberSaveable { mutableStateOf<Command?>(null) }
+        var pending by rememberSaveable { mutableIntStateOf(-1) }
+        var conflict by rememberSaveable { mutableStateOf<Command?>(null) }
+        fun dismiss() {
+            choosing = null
+            pending = -1
+            conflict = null
+        }
+        for (command in commands) {
+            SettingsLink(stringResource(StopwatchOptions.title(command)), buttons[assignments.getValue(command)]) {
+                choosing = command
+            }
+        }
+        val command = choosing ?: return@SettingsGroup
+        val title = stringResource(StopwatchOptions.title(command))
+        val other = conflict
+        val button = pending
+        if (other == null) {
+            SettingsDialog(title, ::dismiss) {
+                buttons.forEachIndexed { index, label ->
+                    SettingsChoice(label, index == assignments[command]) {
+                        val existing = options.conflict(command, index)
+                        if (existing != null) {
+                            pending = index
+                            conflict = existing
+                        } else {
+                            options.assign(command, index, null)
+                            reload()
+                            dismiss()
+                        }
+                    }
+                }
+            }
+        } else {
+            PredictiveAlertDialog(
+                onDismissRequest = ::dismiss,
+                title = { Text(stringResource(R.string.stopwatch_conflict)) },
+                text = { Text(stringResource(R.string.stopwatch_conflict_detail,
+                    buttons[button], stringResource(StopwatchOptions.title(other)), title)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        options.assign(command, button, other)
+                        reload()
+                        dismiss()
+                    }) { Text(stringResource(R.string.stopwatch_replace)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = ::dismiss) { Text(stringResource(android.R.string.cancel)) }
+                },
+            )
         }
     }
 }

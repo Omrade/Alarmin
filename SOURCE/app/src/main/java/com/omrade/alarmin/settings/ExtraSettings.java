@@ -44,12 +44,16 @@ import static com.omrade.alarmin.tables.SettingsTable.Columns.*;
 public final class ExtraSettings extends SettingsActivity {
     private static final String PAGE = "settings_page";
     private static final int CONTACTS = 401, CALENDARS = 402;
+    static void open(SettingsActivity root, int section) {
+        root.startActivity(new Intent(root, ExtraSettings.class).putExtra(PAGE, section));
+    }
+
     static void index(SettingsActivity root) {
         var engines = SettingsStorageKt.installedVoices(root);
         for (SettingsSection section : SettingsSection.values()) {
             if (!section.available(root.values, engines)) continue;
             root.link(section.getId(), section.getTitle(), root.getString(section.getDetail()), () ->
-                    root.startActivity(new Intent(root, ExtraSettings.class).putExtra(PAGE, section.getId())));
+                    open(root, section.getId()));
         }
     }
 
@@ -68,6 +72,7 @@ public final class ExtraSettings extends SettingsActivity {
         else if (page == R.string.cs_stop) stopControls();
         else if (page == R.string.cs_notifications) notifications();
         else if (page == R.string.cs_events) events();
+        else if (page == R.string.a4_stopwatch) stopwatch(true);
         else if (page == R.string.cs_widgets) widgets();
         else if (page == R.string.settings_voice_features) SettingDialogs.speech(this);
         else if (page == R.string.cs_data) data();
@@ -237,9 +242,8 @@ public final class ExtraSettings extends SettingsActivity {
             }
             dialog.show();
         });
-        int percent = values.getInt(WIDGET_TRANSP_PERCENT);
-        link(R.id.settings_widget_transp_label, R.string.settings_widget_transparency, percent + "%",
-                () -> SettingDialogs.transparency(this, percent));
+        link(R.id.settings_widget_transp_label, R.string.widget_opacity, getString(R.string.widget_opacity_hint),
+                () -> startActivity(new android.content.Intent(this, com.omrade.alarmin.expressive.WidgetOpacityActivity.class)));
     }
 
     private void data() {

@@ -20,7 +20,6 @@ public class AboutActivity extends CustomActivity {
         int rowWidth = links.getMeasuredWidth();
         links.addOnLayoutChangeListener((v, left, top, right, bottom, l, t, r, b) ->
                 links.setOrientation(right - left < rowWidth ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL));
-        findViewById(R.id.about_fork).setOnClickListener(v -> openProfile(R.string.about_fork_url));
         findViewById(R.id.about_github).setOnClickListener(v -> openProfile(R.string.about_fork_url));
         findViewById(R.id.about_profile).setOnClickListener(v -> openProfile(R.string.about_profile_url));
         findViewById(R.id.about_original).setOnClickListener(v -> openProfile(R.string.about_original_url));

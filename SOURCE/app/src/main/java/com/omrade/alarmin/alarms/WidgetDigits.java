@@ -4,28 +4,37 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
 import android.graphics.drawable.GradientDrawable;
 import android.util.DisplayMetrics;
 import android.widget.RemoteViews;
 
 import com.omrade.alarmin.R;
 import com.omrade.alarmin.UiSettings;
+import com.omrade.alarmin.clock.WidgetOpacity;
 
 /** The host's TextClocks keep time. Only the empty mechanical housing crosses Binder. */
 public final class WidgetDigits {
     private WidgetDigits() {}
 
-    public static RemoteViews create(Context context, int style, int widthDp, int heightDp, boolean seconds) {
+    public static RemoteViews create(Context context, int style, int widthDp, int heightDp,
+                                     boolean seconds, int opacity) {
+        int alpha = WidgetOpacity.alpha(opacity);
         // Different layout IDs force a fresh inflation when seconds are turned off. There is
         // then no seconds clock (including a hidden one) left ticking in the host process.
-        if (style == 3) return new RemoteViews(context.getPackageName(), seconds
-                ? R.layout.widget_digit_modern_seconds : R.layout.widget_digit_modern);
+        if (style == 3) {
+            var views = new RemoteViews(context.getPackageName(), seconds
+                    ? R.layout.widget_digit_modern_seconds : R.layout.widget_digit_modern);
+            // The seconds capsule is part of the same surface, not the live TextClock.
+            views.setInt(R.id.widget_digit_surface, "setImageAlpha", alpha);
+            return views;
+        }
         if (style != 2) throw new IllegalArgumentException("Unknown digital clock style");
         RemoteViews views = new RemoteViews(context.getPackageName(), seconds
                 ? R.layout.widget_digit_mechanical_seconds : R.layout.widget_digit_mechanical);
         boolean dark = UiSettings.darkComponent(context, true, UiSettings.appDark(context));
         var palette = new DrumFace.Palette(false, dark, 0, 0);
-        views.setImageViewBitmap(R.id.widget_digit_housing, housing(context, palette, widthDp, heightDp, seconds));
+        views.setImageViewBitmap(R.id.widget_digit_housing, housing(context, palette, widthDp, heightDp, seconds, alpha));
         views.setTextColor(R.id.widget_digit_hour, palette.ink);
         views.setTextColor(R.id.widget_digit_minute, palette.ink);
         views.setTextColor(R.id.widget_digit_period, palette.ink);
@@ -34,7 +43,7 @@ public final class WidgetDigits {
     }
 
     private static Bitmap housing(Context context, DrumFace.Palette palette, int widthDp, int heightDp,
-                                  boolean seconds) {
+                                  boolean seconds, int alpha) {
         int count = seconds ? 3 : 2;
         float preferred = widthDp > 0 && heightDp > 0 ? (float) widthDp / heightDp : count;
         float ratio = Math.max(.71f * count, Math.min(1.3f * count, preferred));
@@ -66,7 +75,11 @@ public final class WidgetDigits {
             band.drawWidgetBand(canvas);
             if (seconds && i == 2) drawFold(canvas, detail, bandWidth, bandHeight);
             canvas.restore();
-            if (i == 0) continue;
+        }
+        // Fade the completed housing once, including its shadows, rails and hinge.
+        // Punctuation belongs to the time display and stays opaque with the digits.
+        if (alpha < 255) canvas.drawColor(alpha << 24, PorterDuff.Mode.DST_IN);
+        for (int i = 1; i < count; i++) {
             float centre = (float) width * i / count;
             float size = gap * .22f;
             for (float y : new float[]{height * .435f, height * .565f}) {

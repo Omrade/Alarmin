@@ -1,0 +1,6 @@
+<resources>
+    <item type="id" name="classic_settings_search"/>
+    <string name="search_settings_title">Search settings</string>
+    <string name="search_settings_clear">Clear query</string>
+    <string name="search_settings_none">Nothing found</string>
+</resources>

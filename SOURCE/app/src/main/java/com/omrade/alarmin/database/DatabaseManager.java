@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.text.TextUtils;
 
+import com.omrade.alarmin.clock.StopwatchHistory;
 import com.omrade.alarmin.events.EventStore;
 import com.omrade.alarmin.settings.SettingsValues;
 import com.omrade.alarmin.tables.Tables;
@@ -51,9 +52,10 @@ public class DatabaseManager {
 	// 4184 / 4183  | 34 | local events and optional vibration/notification fields
 	// Alarmin 1.0  | 35 | common schema and versioned UI snapshot
 	// Alarmin 1.0  | 36 | task relationships, local due days and trash
+	// Alarmin 1.0  | 37 | immutable stopwatch results and cumulative laps
 	// @formatter:on
 
-	public static final int DATABASE_VERSION = 36;
+	public static final int DATABASE_VERSION = 37;
 	public static final String DATABASE_NAME = "alarmin.db";
 	public static final String CONFIG_KEY_CUSTOM_ENABLED = "custom_enabled";
 	public static final String CONFIG_KEY_CUSTOM_FOLDER = "custom_folder";
@@ -102,13 +104,16 @@ public class DatabaseManager {
 		static void createSchema(SQLiteDatabase db) {
 			for (TableInfo table : Tables.TABLE_INFO_LIST)
 				table.createTable(db);
-			addExtensions(db);
+			addExtensions(db, 0);
 		}
 
-		private static void addExtensions(SQLiteDatabase db) {
-			EventStore.createSchema(db);
-			DatabaseSnapshots.addAlarmColumns(db);
-			DatabaseSnapshots.addTaskColumns(db);
+		private static void addExtensions(SQLiteDatabase db, int oldVersion) {
+			if (oldVersion < 36) {
+				EventStore.createSchema(db);
+				DatabaseSnapshots.addAlarmColumns(db);
+				DatabaseSnapshots.addTaskColumns(db);
+			}
+			if (oldVersion < 37) StopwatchHistory.createSchema(db);
 		}
 
 		@Override
@@ -116,7 +121,7 @@ public class DatabaseManager {
 			if (oldVersion < 33 || newVersion != DATABASE_VERSION)
 				throw new IllegalStateException("Unsupported database migration");
 			// Preserves row 0, all scheduling fields and optional Expressive columns.
-			addExtensions(db);
+			addExtensions(db, oldVersion);
 		}
 
 		@Override

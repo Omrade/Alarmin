@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.widget.RemoteViews;
 
 import com.omrade.alarmin.Log;
+import com.omrade.alarmin.clock.WidgetOpacity;
 import com.omrade.alarmin.MainActivity;
 import com.omrade.alarmin.Misc;
 import com.omrade.alarmin.PlatformAlarm;
@@ -46,25 +47,39 @@ public class AlarmWidgetProvider extends AppWidgetProvider implements Tables.Ala
 		super.onReceive(context, intent);
 	}
 
-	@Override
-	public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+    @Override public void onDeleted(Context context, int[] ids) {
+        WidgetOpacity.deleted(context, ids);
+    }
+
+    @Override public void onRestored(Context context, int[] before, int[] after) {
+        WidgetOpacity.restored(context, before, after);
+    }
+
+    public static int defaultOpacity(Context context) {
+        // alpha.4 stores transparency, the inverse of background opacity.
+        return 100 - Tables.getTableIntValue(context, Tables.Settings.TABLE_NAME,
+                Tables.Settings.Constraints.VALID_WHERE, Tables.Settings.Columns.WIDGET_TRANSP_PERCENT,
+                Tables.Settings.Constraints.WIDGET_TRANSP_DEFAULT);
+    }
+
+    @Override
+    public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
 
 		if (Log.LOGD)
 			Log.d(getClass(), "onUpdate");
 
 		super.onUpdate(context, appWidgetManager, appWidgetIds);
 
-		ContentResolver resolver = context.getContentResolver();
-		assert resolver != null;
+        int fallback = defaultOpacity(context);
+        for (int id : appWidgetIds) {
+            appWidgetManager.updateAppWidget(id, preview(context, WidgetOpacity.read(context, id, fallback)));
+        }
+    }
 
-		int widgetTranspPrecent =
-				Tables.getTableIntValue(context, Tables.Settings.TABLE_NAME,
-						Tables.Settings.Constraints.VALID_WHERE,
-						Tables.Settings.Columns.WIDGET_TRANSP_PERCENT,
-						Tables.Settings.Constraints.WIDGET_TRANSP_DEFAULT);
-		int widgetColor = ((int) ((100 - widgetTranspPrecent) * 0xFF / 100.0)) << (3 * 8);
-
-		boolean modern = com.omrade.alarmin.UiSettings.expressive(context);
+    public static RemoteViews preview(Context context, int opacity) {
+        ContentResolver resolver = context.getContentResolver();
+        int widgetColor = WidgetOpacity.alpha(opacity) << 24;
+        boolean modern = com.omrade.alarmin.UiSettings.expressive(context);
         if (modern) widgetColor |= 0x30274a;
         int color = 0;
 		int drawableResId = Tables.Alarms.Constraints.StateParam.OFF.drawableId;
@@ -99,32 +114,23 @@ public class AlarmWidgetProvider extends AppWidgetProvider implements Tables.Ala
 		PendingIntent pendingIntent =
 				MainActivity.PageParam.ALARMS.createStartActivityPendingIntent(context);
 
-		// Perform this loop procedure for each App Widget that belongs to this provider
-		for (int appWidgetId : appWidgetIds) {
-
-			// AppWidgetProviderInfo info = appWidgetManager.getAppWidgetInfo(appWidgetId);
-
-			RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.alarm_widget);
-			views.setInt(R.id.alarm_widget_layout, "setBackgroundColor", widgetColor);
-			views.setOnClickPendingIntent(R.id.alarm_widget_layout, pendingIntent);
-			// image
-			views.setImageViewResource(R.id.alarm_widget_state_image, modern ? R.drawable.ex_symbol_alarm : drawableResId);
-            if (modern) color = alertMillis > 0 ? 0xffd5c6ff : Color.LTGRAY;
-			views.setInt(R.id.alarm_widget_state_image, "setColorFilter", color);
-			if (color == 0)
-				color = Color.LTGRAY;
-			// time_text
-			views.setTextViewText(R.id.alarm_widget_time_text, timeText);
-			views.setTextViewText(R.id.alarm_widget_time_ampm, timeAMPM);
-			// views.setTextColor(R.id.alarm_widget_time_text, color);
-			// alert_time_text
-			views.setTextViewText(R.id.alarm_widget_date_text, dateText != null ? dateText
-					: context.getString(R.string.app_name));
-			views.setTextColor(R.id.alarm_widget_date_text, color);
-			// update
-			appWidgetManager.updateAppWidget(appWidgetId, views);
-		}
-
-	}
-
+		RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.alarm_widget);
+		views.setInt(R.id.alarm_widget_layout, "setBackgroundColor", widgetColor);
+		views.setOnClickPendingIntent(R.id.alarm_widget_layout, pendingIntent);
+		// image
+		views.setImageViewResource(R.id.alarm_widget_state_image, modern ? R.drawable.ex_symbol_alarm : drawableResId);
+        if (modern) color = alertMillis > 0 ? 0xffd5c6ff : Color.LTGRAY;
+		views.setInt(R.id.alarm_widget_state_image, "setColorFilter", color);
+		if (color == 0)
+			color = Color.LTGRAY;
+		// time_text
+		views.setTextViewText(R.id.alarm_widget_time_text, timeText);
+		views.setTextViewText(R.id.alarm_widget_time_ampm, timeAMPM);
+		// views.setTextColor(R.id.alarm_widget_time_text, color);
+		// alert_time_text
+		views.setTextViewText(R.id.alarm_widget_date_text, dateText != null ? dateText
+				: context.getString(R.string.app_name));
+		views.setTextColor(R.id.alarm_widget_date_text, color);
+        return views;
+    }
 }

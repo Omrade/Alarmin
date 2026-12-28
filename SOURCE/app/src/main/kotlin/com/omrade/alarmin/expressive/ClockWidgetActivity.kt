@@ -46,7 +46,7 @@ class ClockWidgetActivity : ComponentActivity() {
             return
         }
         enableEdgeToEdge()
-        val initial = ClockWidgetProvider.style(this, id).coerceIn(0, 4)
+        val initial = ClockWidgetProvider.style(this, id).coerceIn(0, ClockWidgetProvider.WORLD)
         val modern = UiSettings.expressive(this)
         setContent {
             val picker: @Composable () -> Unit = {
@@ -57,8 +57,8 @@ class ClockWidgetActivity : ComponentActivity() {
                         isAppearanceLightNavigationBars = light
                     }
                 }
-                SelectFace(id, initial) { face, seconds ->
-                    if (ClockWidgetProvider.configure(this, id, face, seconds)) {
+                SelectFace(id, initial) { face, seconds, city ->
+                    if (ClockWidgetProvider.configure(this, id, face, seconds, city)) {
                         setResult(RESULT_OK, response)
                         finish()
                     } else Toast.makeText(this, R.string.clock_widget_failure, Toast.LENGTH_SHORT).show()
@@ -70,9 +70,20 @@ class ClockWidgetActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun SelectFace(id: Int, initial: Int, save: (Int, Boolean) -> Unit) {
+    private fun SelectFace(id: Int, initial: Int, save: (Int, Boolean, String) -> Unit) {
         val labels = stringArrayResource(R.array.clock_widget_faces)
         var selected by rememberSaveable(id) { mutableIntStateOf(initial) }
+        var city by rememberSaveable(id) { mutableStateOf(ClockWidgetProvider.city(this, id)) }
+        var choosing by rememberSaveable { mutableStateOf(false) }
+        val opacity = remember(id) { com.omrade.alarmin.clock.WidgetOpacity.read(this, id, 100) }
+        if (choosing) {
+            val cities by produceState<List<City>?>(null) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    catalog(this@ClockWidgetActivity, resources.configuration.locales[0])
+                }
+            }
+            CityPicker(cities, emptyList(), { choosing = false }) { city = it.id; choosing = false }
+        }
         // Keep each face's preview independent. Only Apply commits the selected draft.
         var seconds by rememberSaveable(id) {
             mutableStateOf(BooleanArray(labels.size) { ClockWidgetProvider.seconds(this, id, it) })
@@ -107,9 +118,9 @@ class ClockWidgetActivity : ComponentActivity() {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 // Toggling seconds may change the RemoteViews layout, including the number of drums.
-                                key(index, ticking) {
+                                key(index, ticking, if (index == ClockWidgetProvider.WORLD) city else null) {
                                     AndroidView(factory = { ctx ->
-                                        ClockWidgetProvider.preview(ctx, index, 92, 64, ticking).apply(ctx, null)
+                                        ClockWidgetProvider.preview(ctx, index, 92, 64, ticking, opacity, city).apply(ctx, null)
                                     }, modifier = Modifier.size(92.dp, 64.dp).clearAndSetSemantics {})
                                 }
                                 Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -118,7 +129,12 @@ class ClockWidgetActivity : ComponentActivity() {
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                if (selected == ClockWidgetProvider.WORLD) {
+                    OutlinedButton(onClick = { choosing = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.widget_city))
+                    }
+                }
+                if (selected < ClockWidgetProvider.TIMER) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     .toggleable(value = seconds[selected], role = Role.Switch) { enabled ->
                         seconds = seconds.copyOf().also { it[selected] = enabled }
                     }.semantics { contentDescription = toggleLabel }.padding(horizontal = 10.dp, vertical = 2.dp),
@@ -131,7 +147,7 @@ class ClockWidgetActivity : ComponentActivity() {
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { finish() }) { Text(stringResource(android.R.string.cancel)) }
-                    Button(onClick = { save(selected, seconds[selected]) }) {
+                    Button(onClick = { save(selected, seconds[selected], city) }) {
                         Text(stringResource(R.string.clock_widget_apply))
                     }
                 }

@@ -8,4 +8,27 @@
     <string name="stopwatch_split">Время круга</string>
     <string name="stopwatch_total">Общее время</string>
     <string name="stopwatch_result">Круг %1$d. Время круга %2$s. Общее время %3$s.</string>
+    <string name="watch_controls">Управление</string>
+    <string name="watch_history_open">История секундомера</string>
+    <string name="watch_history_save">Сохранить результат</string>
+    <string name="watch_history_button">Показывать кнопку истории</string>
+    <string name="stopwatch_face">Циферблат секундомера</string>
+    <string name="stopwatch_settings_detail">Отображение, история и кнопки громкости</string>
+    <string name="stopwatch_display">Отображение</string>
+    <string name="stopwatch_digits">Цифровое время под циферблатом</string>
+    <string name="stopwatch_digits_detail">В современном стиле цифровое время отображается всегда.</string>
+    <string name="stopwatch_volume">Управление кнопками громкости</string>
+    <string name="stopwatch_key_start">Запуск секундомера</string>
+    <string name="stopwatch_key_lap">Запись круга</string>
+    <string name="stopwatch_key_resume">Продолжение после паузы</string>
+    <string name="stopwatch_key_reset">Сброс секундомера</string>
+    <string name="stopwatch_conflict">Кнопка уже назначена</string>
+    <string name="stopwatch_conflict_detail">В этом состоянии %1$s выполняет действие «%2$s». Назначить вместо него «%3$s»? Действие «%2$s» останется без кнопки.</string>
+    <string name="stopwatch_replace">Заменить</string>
+    <string name="stopwatch_unassigned">Не назначено</string>
+    <string-array name="stopwatch_buttons">
+        <item>@string/stopwatch_unassigned</item>
+        <item>Volume Up</item>
+        <item>Volume Down</item>
+    </string-array>
 </resources>

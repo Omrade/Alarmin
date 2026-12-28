@@ -93,8 +93,7 @@ internal fun TasksScreen(modifier: Modifier, editor: MutableState<EditorRoute?>,
     val collapsed = remember(folded) { folded.toSet() }
     val active = route
     if (active != null) {
-        val backMotion = predictiveBackModifier(onBack = { route = null })
-        TaskEditor(active.action, active.id, modifier.then(backMotion)) {
+        TaskEditor(active.action, active.id, modifier) {
             route = null
             revision.intValue++
         }
@@ -379,7 +378,7 @@ internal fun TaskEditor(kind: ActionKind, id: Long, modifier: Modifier, close: (
     }
     val task = loaded?.getOrNull()
     if (task == null) {
-        Column(modifier.fillMaxSize().padding(16.dp)) {
+        Column(modifier.then(predictiveBackModifier(close)).fillMaxSize().padding(16.dp)) {
             TextButton(onClick = close) { Text(featureLabel("Back", "Назад")) }
             if (loaded == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else Text(featureLabel("This task is unavailable", "Задача сейчас недоступна"))
@@ -387,7 +386,8 @@ internal fun TaskEditor(kind: ActionKind, id: Long, modifier: Modifier, close: (
         return
     }
     val zone = ZoneId.systemDefault()
-    val initial = Instant.ofEpochMilli(task.notifyStartMillis.takeIf { it > 0 } ?: System.currentTimeMillis()).atZone(zone)
+    val initialMillis = rememberSaveable { task.notifyStartMillis.takeIf { it > 0 } ?: System.currentTimeMillis() }
+    val initial = Instant.ofEpochMilli(initialMillis).atZone(zone)
     var title by rememberSaveable { mutableStateOf(task.name.orEmpty()) }
     var reminder by rememberSaveable { mutableStateOf(task.notifyFlag) }
     var sound by rememberSaveable { mutableStateOf(task.isNotifySoundFlag) }
@@ -420,7 +420,11 @@ internal fun TaskEditor(kind: ActionKind, id: Long, modifier: Modifier, close: (
     }
 
     var saving by remember { mutableStateOf(false) }
-    FeatureEditor(modifier, close, save = if (!editable) null else ({
+    val changed = title != task.name.orEmpty() || reminder != task.notifyFlag || sound != task.isNotifySoundFlag ||
+        vibration != task.isNotifyVibrateFlag || dueDay != task.dueDay || repeat != RepeatOptions(task.repeatData) ||
+        day != initial.toLocalDate().toEpochDay() || minute != initial.hour * 60 + initial.minute
+    val back = editorBack(editable && changed, close, saving)
+    FeatureEditor(modifier.then(predictiveBackModifier(back, !saving)), close, save = if (!editable) null else ({
         if (!saving) {
             saving = true
             error = !runCatching { draft().saveEditor(context, kind) }.getOrDefault(false)

@@ -43,13 +43,13 @@ import java.util.Locale
 import java.util.TimeZone
 
 private const val CITIES = "cities"
-private data class City(val id: String, val name: String, val country: String, val search: String) {
+internal data class City(val id: String, val name: String, val country: String, val search: String) {
     val zone get() = id.substringBefore('#')
 }
 
 // CLDR provides the region, localized exemplar city and canonical IDs. A few major cities
 // share another city's rules, so they get distinct stable keys with the same IANA prefix.
-private fun catalog(context: Context, locale: Locale): List<City> {
+internal fun catalog(context: Context, locale: Locale): List<City> {
     val resources = context.resources
     val localized = TimeZoneNames.getInstance(locale)
     val ids = ZoneId.getAvailableZoneIds()
@@ -230,7 +230,7 @@ private fun CityRow(name: String, moment: ZonedDateTime?, local: ZonedDateTime, 
 }
 
 @Composable
-private fun CityPicker(cities: List<City>?, order: List<String>, close: () -> Unit, choose: (City) -> Unit) {
+internal fun CityPicker(cities: List<City>?, order: List<String>, close: () -> Unit, choose: (City) -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     val filtered = remember(search, cities, order) {
         val words = WorldTime.normalize(search).split(' ')

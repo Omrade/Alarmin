@@ -108,6 +108,7 @@ public final class TimerEngine {
                     .putLong("elapsed", elapsed).putLong("wall", wall)
                     .putInt("boot", boot(context)).putBoolean("exact", exact).commit()) {
                 cancel(context, previous.token);
+                refreshWidget(context);
                 return true;
             }
             // SharedPreferences can change in memory even if its disk commit fails.
@@ -139,6 +140,7 @@ public final class TimerEngine {
         boolean saved = prefs(context).edit().putInt("phase", PAUSED)
                 .putLong("interval", state.left).commit();
         cancel(context, state.token);
+        refreshWidget(context);
         return saved;
     }
 
@@ -148,6 +150,7 @@ public final class TimerEngine {
         boolean saved = prefs(context).edit().clear().putLong("duration", state.duration).commit();
         cancel(context, token);
         if (state.phase == FINISHED) TimerSignalService.dismiss(context);
+        refreshWidget(context);
         return saved;
     }
 
@@ -163,6 +166,11 @@ public final class TimerEngine {
         prefs(context).edit().putInt("phase", FINISHED).commit();
         cancel(context, token);
         TimerSignalService.signal(context, token);
+        refreshWidget(context);
+    }
+
+    private static void refreshWidget(Context context) {
+        ClockWidgetProvider.refreshTool(context, ClockWidgetProvider.TIMER);
     }
 
     /** Called on screen entry and system changes, never during ordinary display ticks. */

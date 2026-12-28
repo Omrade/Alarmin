@@ -1,0 +1,21 @@
+<resources>
+    <string name="stopwatch_history_name">Название</string>
+    <string name="stopwatch_history_auto">Замер %1$s</string>
+    <string name="stopwatch_history_date">dd.MM.yyyy HH:mm:ss</string>
+    <string name="stopwatch_history_save">Сохранить</string>
+    <string name="stopwatch_history_saved">Результат сохранён</string>
+    <string name="stopwatch_history_duplicate">Этот результат уже сохранён</string>
+    <string name="stopwatch_history_empty">Сохранённых результатов пока нет</string>
+    <string name="stopwatch_history_result">Результат</string>
+    <string name="stopwatch_history_best">Лучший · %1$s</string>
+    <string name="stopwatch_history_count">Кругов · %1$d</string>
+    <string name="stopwatch_history_remove">Удалить результат</string>
+    <string name="stopwatch_history_confirm">Удалить результат?</string>
+    <string name="stopwatch_history_question">Замер «%1$s» и все его круги будут удалены без возможности восстановления.</string>
+    <string name="stopwatch_history_delete">Удалить</string>
+    <string name="stopwatch_history_save_error">Не удалось сохранить результат. Повторите попытку.</string>
+    <string name="stopwatch_history_load_error">Не удалось загрузить историю секундомера.</string>
+    <string name="stopwatch_history_delete_error">Не удалось удалить результат.</string>
+    <string name="stopwatch_history_retry">Повторить</string>
+    <string name="stopwatch_history_expired">Этот замер больше недоступен.</string>
+</resources>

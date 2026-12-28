@@ -1,6 +1,8 @@
 package com.omrade.alarmin.expressive
 
+import android.content.SharedPreferences
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,6 +11,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -19,8 +24,32 @@ import com.omrade.alarmin.clock.ClockTool
 
 internal val LocalClassicClock = staticCompositionLocalOf { false }
 
+/** Observe the persisted shell-specific value, including Classic’s native menu and Settings. */
+@Composable
+internal fun rememberClockStyle(tool: ClockTool?): Int {
+    if (tool == null || tool == ClockTool.WORLD) return 0
+    val context = LocalContext.current
+    var style by remember(tool, context) { mutableIntStateOf(tool.style(context)) }
+    DisposableEffect(tool, context) {
+        val prefs = UiSettings.prefs(context)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == tool.styleKey(context)) style = tool.style(context)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        style = tool.style(context)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return style
+}
+
 class ClockToolsActivity : ComponentActivity() {
     companion object { const val EXTRA_TOOL = "tool" }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        StopwatchKeys.dispatch(this, event) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        StopwatchKeys.dispatch(this, event) || super.onKeyUp(keyCode, event)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,18 +81,13 @@ class ClockToolsActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun Content(tool: ClockTool) {
-        var style by remember(tool) { mutableIntStateOf(tool.style(this)) }
-        CompositionLocalProvider(LocalChronoStyle provides style) {
-            ToolScreen(tool) {
-                tool.setStyle(this, it)
-                style = it
-            }
-        }
+        val style = rememberClockStyle(tool)
+        CompositionLocalProvider(LocalChronoStyle provides style) { ToolScreen(tool, style) }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun ToolScreen(tool: ClockTool, changeStyle: (Int) -> Unit) {
+    private fun ToolScreen(tool: ClockTool, style: Int) {
         Scaffold(
             topBar = {
                 TopAppBar(title = { Text(stringResource(tool.title)) }, navigationIcon = {
@@ -71,7 +95,16 @@ class ClockToolsActivity : ComponentActivity() {
                         Icon(painterResource(R.drawable.ex_symbol_back), tr("Back", "Назад"))
                     }
                 }, actions = {
-                    ClockStyleMenu(tool, changeStyle)
+                    val history = if (tool == ClockTool.STOPWATCH) rememberHistoryAction() else null
+                    history?.Button()
+                    ClockStyleMenu(tool, style)
+                    if (history != null) Box {
+                        var menu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { menu = true }) {
+                            Icon(painterResource(R.drawable.ex_symbol_more), tr("More options", "Дополнительно"))
+                        }
+                        DropdownMenu(menu, { menu = false }) { history.Entries { menu = false } }
+                    }
                 })
             }
         ) { inset ->
@@ -83,7 +116,8 @@ class ClockToolsActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun ClockStyleMenu(tool: ClockTool, changeStyle: (Int) -> Unit) {
+internal fun ClockStyleMenu(tool: ClockTool, style: Int) {
+    val context = LocalContext.current
     if (tool != ClockTool.WORLD) Box {
         var expanded by remember { mutableStateOf(false) }
         IconButton(onClick = { expanded = true }) {
@@ -91,11 +125,12 @@ internal fun ClockStyleMenu(tool: ClockTool, changeStyle: (Int) -> Unit) {
         }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             stringArrayResource(R.array.chrono_styles).forEachIndexed { index, label ->
-                DropdownMenuItem(text = { Text(label) }, leadingIcon = {
-                    RadioButton(selected = LocalChronoStyle.current == index, onClick = null)
+                DropdownMenuItem(modifier = Modifier.semantics { selected = style == index },
+                    text = { Text(label) }, leadingIcon = {
+                    RadioButton(selected = style == index, onClick = null)
                 }, onClick = {
                     expanded = false
-                    changeStyle(index)
+                    tool.setStyle(context, index)
                 })
             }
         }
@@ -114,21 +149,24 @@ internal fun ClockBody(tool: ClockTool) {
 /** Classic pager pages share the clock state with direct notification entry. */
 @Composable
 internal fun EmbeddedClock(tool: ClockTool, classic: Boolean) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var style by remember(tool) { mutableIntStateOf(tool.style(context)) }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-        style = tool.style(context)
-    }
+    val context = LocalContext.current
+    val style = rememberClockStyle(tool)
     CompositionLocalProvider(LocalClassicClock provides classic, LocalChronoStyle provides style) {
         ClassicToolTheme(context) {
             Surface(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().imePadding()) {
-                    if (tool != ClockTool.WORLD) Row(Modifier.fillMaxWidth(),
+                    if (tool == ClockTool.TIMER) Row(Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End) {
-                        ClockStyleMenu(tool) {
-                            tool.setStyle(context, it)
-                            style = it
+                        val history = if (tool == ClockTool.STOPWATCH) rememberHistoryAction() else null
+                    history?.Button()
+                    ClockStyleMenu(tool, style)
+                    if (history != null) Box {
+                        var menu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { menu = true }) {
+                            Icon(painterResource(R.drawable.ex_symbol_more), tr("More options", "Дополнительно"))
                         }
+                        DropdownMenu(menu, { menu = false }) { history.Entries { menu = false } }
+                    }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) { ClockBody(tool) }
                 }

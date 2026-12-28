@@ -1,0 +1,5 @@
+<resources>
+    <string name="search_settings_title">Поиск по настройкам</string>
+    <string name="search_settings_clear">Очистить запрос</string>
+    <string name="search_settings_none">Ничего не найдено</string>
+</resources>

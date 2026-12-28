@@ -18,6 +18,7 @@ import android.database.ContentObserver
 import com.omrade.alarmin.database.DatabaseProvider.CONTENT_URI_SETTINGS
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -60,7 +61,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -149,6 +149,12 @@ class ExpressiveMainActivity : ComponentActivity() {
     private val settingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = refreshNavigation()
     }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        StopwatchKeys.dispatch(this, event) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        StopwatchKeys.dispatch(this, event) || super.onKeyUp(keyCode, event)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -258,7 +264,8 @@ private fun MainShell(requested: HomeTab?, consumed: () -> Unit) {
     val visibleTabs = NavSection.visibleOrder(context).map { HomeTab.from(it) }
     val usePanel = visibleTabs.size > 1
     val tool = tab.tool
-    var style by remember(tool, page) { mutableIntStateOf(tool?.style(context) ?: 0) }
+    val style = rememberClockStyle(tool)
+    val history = if (tool == ClockTool.STOPWATCH && page == null) rememberHistoryAction() else null
     LaunchedEffect(tab, requested, visibleTabs) {
         if (requested == null && tab in visibleTabs && UiSettings.expressive(context))
             tab.section.select(context)
@@ -309,10 +316,8 @@ private fun MainShell(requested: HomeTab?, consumed: () -> Unit) {
                         }
                     },
                     actions = {
-                        if (tool != null) ClockStyleMenu(tool) {
-                            tool.setStyle(context, it)
-                            style = it
-                        }
+                        history?.Button()
+                        if (tool != null) ClockStyleMenu(tool, style)
                         when {
                             taskList && !inTrash -> IconButton(onClick = {
                                 taskEditor.value = EditorRoute(CustomInfo.ActionKind.TEMPLATE, 0)
@@ -332,6 +337,7 @@ private fun MainShell(requested: HomeTab?, consumed: () -> Unit) {
                                 Icon(painterResource(R.drawable.ex_symbol_more), tr("More options", "Дополнительно"))
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                history?.Entries { menu = false }
                                 if (tab == HomeTab.Alarms && alarmEditor.value == null) {
                                     DropdownMenuItem(
                                         text = { Text(tr("Edit alarm template", "Изменить шаблон")) },

@@ -17,6 +17,26 @@
             android:icon="@drawable/action_template"
             android:title="@string/template"/>
     <item
+            android:id="@+id/action_watch_button"
+            android:visible="false"
+            android:showAsAction="always"
+            android:title="@string/watch_history_open"/>
+    <item
+            android:id="@+id/action_stopwatch_face"
+            android:visible="false"
+            android:showAsAction="never"
+            android:title="@string/stopwatch_face"/>
+    <item
+            android:id="@+id/action_watch_save"
+            android:visible="false"
+            android:showAsAction="never"
+            android:title="@string/watch_history_save"/>
+    <item
+            android:id="@+id/action_watch_history"
+            android:visible="false"
+            android:showAsAction="never"
+            android:title="@string/watch_history_open"/>
+    <item
             android:id="@+id/action_settings"
             android:icon="@drawable/action_settings"
             android:title="@string/settings"/>

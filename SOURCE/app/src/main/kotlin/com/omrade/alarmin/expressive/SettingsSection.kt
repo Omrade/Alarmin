@@ -22,6 +22,7 @@ internal enum class SettingsSection(
     Stop(R.id.classic_stop, R.string.cs_stop, R.string.cs_stop_detail, R.drawable.ex_symbol_repeat),
     Notifications(R.id.classic_notifications, R.string.cs_notifications, R.string.cs_notifications_detail, R.drawable.ex_symbol_info),
     Events(R.id.classic_events, R.string.cs_events, R.string.cs_events_detail, R.drawable.ex_symbol_event),
+    Stopwatch(R.id.stopwatch_settings, R.string.a4_stopwatch, R.string.stopwatch_settings_detail, R.drawable.ex_nav_stopwatch),
     Widgets(R.id.classic_widgets, R.string.cs_widgets, R.string.cs_widgets_detail, R.drawable.ex_symbol_widgets),
     Voice(R.id.classic_voice, R.string.settings_voice_features, R.string.settings_voice_detail, R.drawable.ex_symbol_sound),
     Data(R.id.classic_data, R.string.cs_data, R.string.cs_data_detail, R.drawable.ex_symbol_backup);

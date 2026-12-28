@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_index_wallpaper">Цвета обоев</string>
+    <string name="search_index_add">Кнопка добавления</string>
+    <string name="search_index_interface">Classic или Material 3 Expressive и соответствующий значок приложения</string>
+    <string name="search_index_upcoming">Включите уведомление для настройки времени показа и пропуска ближайшего сигнала.</string>
+    <string name="search_index_timer">Включите раздел таймера для выбора циферблата.</string>
+    <string name="search_index_labels">Текст под значками разделов</string>
+    <string name="search_index_actions">Выбор действия для каждого направления свайпа.</string>
+    <string name="search_index_tools">Показать или скрыть раздел на главном экране.</string>
+    <string name="search_index_controls">Назначение кнопок увеличения и уменьшения громкости.</string>
+    <string name="search_index_calendar">Выберите календарь для раздела «События».</string>
+</resources>

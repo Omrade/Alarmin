@@ -30,7 +30,8 @@ internal class ClockWidgetChoice private constructor(private val id: Int, val la
                 val style = ClockWidgetProvider.style(context, id)
                 val label = if (style in styles.indices) {
                     val seconds = ClockWidgetProvider.seconds(context, id, style)
-                    context.getString(R.string.clock_widget_instance, id, styles[style],
+                    if (style >= ClockWidgetProvider.TIMER) "ID $id · ${styles[style]}"
+                    else context.getString(R.string.clock_widget_instance, id, styles[style],
                         context.getString(if (seconds) R.string.clock_widget_seconds_on
                                           else R.string.clock_widget_seconds_off))
                 } else context.getString(R.string.clock_widget_unset, id)

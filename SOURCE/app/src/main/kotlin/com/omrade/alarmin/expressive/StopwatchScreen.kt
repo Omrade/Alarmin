@@ -44,7 +44,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.omrade.alarmin.R
+import com.omrade.alarmin.clock.ClockWidgetProvider
 import com.omrade.alarmin.clock.Stopwatch
+import com.omrade.alarmin.clock.Stopwatch.Command
+import com.omrade.alarmin.clock.StopwatchOptions
+import com.omrade.alarmin.clock.StopwatchSession
 import kotlinx.coroutines.delay
 
 /** The on-screen ticker only requests a repaint. Start, lap and pause sample the clock independently. */
@@ -62,12 +66,24 @@ internal fun StopwatchScreen() {
     fun read() = Stopwatch.restore(preferences.getString("state", null), SystemClock.elapsedRealtime(), boot)
     var watch by remember(preferences) { mutableStateOf(read()) }
     var visible by remember { mutableStateOf(false) }
+    val options = remember(context) { StopwatchOptions(context) }
+    var digits by remember(options) { mutableStateOf(options.digits()) }
     fun save(next: Stopwatch) {
+        if (next === watch) return
+        val newRun = watch.isEmpty && next.isRunning
         watch = next
-        preferences.edit().putString("state", next.encode()).apply()
+        StopwatchSession.store(preferences, next, newRun)
+        ClockWidgetProvider.refreshTool(context, ClockWidgetProvider.WATCH)
+    }
+    fun perform(command: Command) {
+        save(watch.execute(command, SystemClock.elapsedRealtime(), boot))
+    }
+    StopwatchKeyHandler(options) { button ->
+        options.resolve(watch, button)?.let(::perform)
     }
     LifecycleStartEffect(preferences) {
         watch = read()
+        digits = options.digits()
         visible = true
         onStopOrDispose {
             visible = false
@@ -86,7 +102,10 @@ internal fun StopwatchScreen() {
         Column(Modifier.widthIn(max = 640.dp).fillMaxHeight().padding(horizontal = 16.dp, vertical = 10.dp)) {
             LazyColumn(Modifier.weight(1f), state = list) {
                 item {
-                    StopwatchReadout(watch, visible, Modifier.fillMaxWidth().heightIn(min = panelHeight))
+                    val showDigits = digits || LocalChronoStyle.current == 0
+                    val panel = Modifier.fillMaxWidth()
+                    StopwatchReadout(watch, visible, showDigits,
+                        if (showDigits) panel.heightIn(min = panelHeight) else panel)
                 }
                 if (count > 0) {
                     item { LapHeading() }
@@ -96,18 +115,13 @@ internal fun StopwatchScreen() {
                     }
                 }
             }
-            StopwatchControls(watch, primary = {
-                val now = SystemClock.elapsedRealtime()
-                save(if (watch.isRunning) watch.pause(now) else watch.start(now, boot))
-            }, secondary = {
-                save(if (watch.isRunning) watch.lap(SystemClock.elapsedRealtime()) else Stopwatch.ZERO)
-            })
+            StopwatchControls(watch, ::perform)
         }
     }
 }
 
 @Composable
-private fun StopwatchReadout(watch: Stopwatch, visible: Boolean, modifier: Modifier) {
+private fun StopwatchReadout(watch: Stopwatch, visible: Boolean, showDigits: Boolean, modifier: Modifier) {
     var elapsed by remember(watch, visible) { mutableLongStateOf(watch.elapsedAt(SystemClock.elapsedRealtime())) }
     LaunchedEffect(watch, visible) {
         if (watch.isRunning && visible) {
@@ -124,10 +138,17 @@ private fun StopwatchReadout(watch: Stopwatch, visible: Boolean, modifier: Modif
         contentColor = if (classic) colors.onSurfaceVariant else colors.onPrimaryContainer) {
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-            Text(stringResource(R.string.stopwatch_total), style = MaterialTheme.typography.titleMedium)
+            val time = Stopwatch.time(elapsed)
+            val title = stringResource(R.string.stopwatch_total)
+            Text(title, style = MaterialTheme.typography.titleMedium,
+                modifier = if (showDigits) Modifier else Modifier.clearAndSetSemantics {
+                    contentDescription = "$title $time"
+                })
             ChronoReadout(elapsed, countdown = false)
-            val limit = if (LocalChronoStyle.current == 0) 640.dp else 212.dp
-            StopwatchDigits(Stopwatch.time(elapsed), Modifier.widthIn(max = limit).fillMaxWidth(), big = true)
+            if (showDigits) {
+                val limit = if (LocalChronoStyle.current == 0) 640.dp else 212.dp
+                StopwatchDigits(time, Modifier.widthIn(max = limit).fillMaxWidth(), big = true)
+            }
         }
     }
 }
@@ -147,22 +168,28 @@ private fun StopwatchDigits(time: String, modifier: Modifier, big: Boolean = fal
 }
 
 @Composable
-private fun StopwatchControls(watch: Stopwatch, primary: () -> Unit, secondary: () -> Unit) {
+private fun StopwatchControls(watch: Stopwatch, perform: (Command) -> Unit) {
     val shape = if (LocalClassicClock.current) MaterialTheme.shapes.small else CircleShape
-    val start = when {
-        watch.isRunning -> R.string.stopwatch_pause
-        watch.isEmpty -> R.string.stopwatch_start
+    val primary = when (watch.phase()) {
+        Stopwatch.Phase.RUNNING -> Command.PAUSE
+        Stopwatch.Phase.READY -> Command.START
+        Stopwatch.Phase.PAUSED -> Command.RESUME
+    }
+    val start = when (primary) {
+        Command.PAUSE -> R.string.stopwatch_pause
+        Command.START -> R.string.stopwatch_start
         else -> R.string.stopwatch_resume
     }
+    val secondary = if (watch.isRunning) Command.LAP else Command.RESET
     val other = if (watch.isRunning) R.string.stopwatch_lap else R.string.stopwatch_reset
     val padding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         val actions: @Composable (Modifier) -> Unit = { modifier ->
-            OutlinedButton(onClick = secondary, modifier = modifier.heightIn(min = 56.dp),
+            OutlinedButton(onClick = { perform(secondary) }, modifier = modifier.heightIn(min = 56.dp),
                 enabled = !watch.isEmpty, shape = shape, contentPadding = padding) {
                 Text(stringResource(other), textAlign = TextAlign.Center)
             }
-            Button(onClick = primary, modifier = modifier.heightIn(min = 56.dp), shape = shape, contentPadding = padding) {
+            Button(onClick = { perform(primary) }, modifier = modifier.heightIn(min = 56.dp), shape = shape, contentPadding = padding) {
                 Text(stringResource(start), textAlign = TextAlign.Center)
             }
         }
@@ -175,7 +202,7 @@ private fun StopwatchControls(watch: Stopwatch, primary: () -> Unit, secondary: 
 }
 
 @Composable
-private fun LapHeading() {
+internal fun LapHeading() {
     Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
         val style = MaterialTheme.typography.labelLarge
@@ -186,7 +213,7 @@ private fun LapHeading() {
 }
 
 @Composable
-private fun LapResult(number: Int, duration: Long, total: Long) {
+internal fun LapResult(number: Int, duration: Long, total: Long) {
     val split = Stopwatch.time(duration)
     val overall = Stopwatch.time(total)
     val caption = stringResource(R.string.stopwatch_result, number, split, overall)

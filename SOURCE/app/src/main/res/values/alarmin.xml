@@ -7,10 +7,11 @@
     <string name="invalid_ramp">Shorten the vibration fade-in or set it to zero for this pattern.</string>
     <string name="audio_file">Audio file</string>
     <string name="system_sound">System ringtone</string>
-    <string name="about_fork_role">Fork developer</string>
+    <string name="about_fork_role">Alarmin fork developer</string>
     <string name="about_original_role">Original Alarmius developer</string>
     <string name="about_no_handler">No suitable application is available.</string>
-    <string name="about_fork_name" translatable="false"><u>Område</u></string>
+    <string name="about_fork_name" translatable="false">Område</string>
+    <string name="about_license" translatable="false">GPL-3.0-or-later</string>
     <string name="about_original_name" translatable="false"><u>Андрей (Sikambr)</u></string>
     <string name="about_fork_url" translatable="false">https://github.com/Omrade</string>
     <string name="about_original_url" translatable="false">https://github.com/Sikambr</string>

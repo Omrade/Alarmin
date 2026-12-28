@@ -13,7 +13,7 @@
         android:adjustViewBounds="true"
         android:importantForAccessibility="no"
         android:scaleType="fitCenter"
-        android:src="@drawable/widget_digit_surface" />
+        android:src="@drawable/widget_digit_seconds_pill" />
 
     <!-- Keep the locale's native hour/minute pattern, including its AM/PM placement.
          Percentages use the fitted surface so a resized, letterboxed widget stays aligned. -->
@@ -64,7 +64,6 @@
                 android:layout_height="0dp"
                 android:layout_weight="50"
                 android:paddingHorizontal="3dp"
-                android:background="@drawable/widget_digit_seconds_pill"
                 android:format12Hour="ss"
                 android:format24Hour="ss" />
         </LinearLayout>

@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/widget_digit_seconds_fill" />
-    <corners android:radius="120dp" />
-</shape>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="600dp" android:height="236dp"
+    android:viewportWidth="600" android:viewportHeight="236">
+    <path
+        android:fillColor="@color/widget_digit_container"
+        android:pathData="M96,0 H504 Q600,0 600,96 V184 Q600,236 548,236 H96 Q0,236 0,140 V96 Q0,0 96,0 Z" />
+    <!-- The seconds cell spans 70–94% horizontally and 25–75% vertically.
+         Applying alpha after composition avoids a darker overlapping background. -->
+    <path
+        android:fillColor="@color/widget_digit_seconds_fill"
+        android:pathData="M479,59 H505 A59,59 0,0 1,505 177 H479 A59,59 0,0 1,479 59 Z" />
+</vector>

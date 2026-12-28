@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/clock_widget_root" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:padding="2dp">
+    <ImageView android:id="@+id/widget_tool_background"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_tool_background" android:scaleType="fitXY"
+        android:importantForAccessibility="no" />
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:paddingHorizontal="8dp" android:paddingVertical="4dp">
+        <TextView android:id="@+id/widget_tool_label" style="@style/widget_digit_digital"
+            android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1" android:autoSizeMaxTextSize="18dp" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2">
+            <Chronometer android:id="@+id/widget_tool_live" style="@style/widget_digit_digital"
+                android:layout_width="match_parent" android:layout_height="match_parent" />
+            <TextClock android:id="@+id/widget_tool_world" style="@style/widget_digit_digital"
+                android:layout_width="match_parent" android:layout_height="match_parent" />
+            <TextView android:id="@+id/widget_tool_value" style="@style/widget_digit_digital"
+                android:layout_width="match_parent" android:layout_height="match_parent" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

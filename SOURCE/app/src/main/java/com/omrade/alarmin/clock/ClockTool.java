@@ -1,5 +1,6 @@
 package com.omrade.alarmin.clock;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import com.omrade.alarmin.NavSection;
 import com.omrade.alarmin.R;
@@ -28,7 +29,7 @@ public enum ClockTool {
         NavSection.valueOf(name()).setVisible(context, visible);
     }
 
-    private String styleKey(Context context) {
+    public String styleKey(Context context) {
         return (UiSettings.expressive(context) ? "expressive_" : "classic_") + key + "_style";
     }
 
@@ -36,6 +37,15 @@ public enum ClockTool {
         if (this == WORLD) return 0;
         int choice = UiSettings.prefs(context).getInt(styleKey(context), 0);
         return choice >= 0 && choice <= 4 ? choice : 0;
+    }
+
+    public void chooseStyle(Context context, int title, Runnable onChanged) {
+        new AlertDialog.Builder(context).setTitle(title)
+                .setSingleChoiceItems(R.array.chrono_styles, style(context), (dialog, index) -> {
+                    setStyle(context, index);
+                    dialog.dismiss();
+                    onChanged.run();
+                }).setNegativeButton(android.R.string.cancel, null).show();
     }
 
     public void setStyle(Context context, int style) {

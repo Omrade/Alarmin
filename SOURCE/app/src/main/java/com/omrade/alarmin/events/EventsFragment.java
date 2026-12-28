@@ -38,6 +38,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.RelativeLayout;
 import android.widget.SearchView;
@@ -66,6 +67,7 @@ public final class EventsFragment extends ListFragment implements PageFragment {
     private static final int CTX_REMOVE_CALENDAR = 0x547;
     private static final String DATABASE_REOPENED = "com.omrade.alarmin.DATABASE_REOPENED";
     private static final int COUNTDOWN_ID = View.generateViewId();
+    private static final int BELL_ID = View.generateViewId();
 
     private static final ExecutorService READS = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -425,7 +427,15 @@ public final class EventsFragment extends ListFragment implements PageFragment {
             com.omrade.alarmin.UiSettings.applySpacing(view);
             Row row = getItem(position);
             ((TextView) view.findViewById(android.R.id.text1)).setText(row.title);
-            ((TextView) view.findViewById(android.R.id.text2)).setText(describe(row, quantities) + "\n" + row.note);
+            TextView detail = view.findViewById(android.R.id.text2);
+            detail.setText(describe(row, quantities) + " · " + getString(row.originLabel));
+            ImageView bell = view.findViewById(BELL_ID);
+            boolean active = row.reminderLabel == R.string.event_reminder_on;
+            boolean warning = row.reminderLabel == R.string.event_reminder_blocked
+                    || row.reminderLabel == R.string.event_reminder_unknown;
+            bell.setImageResource(active ? R.drawable.ex_bell_active : R.drawable.ex_bell_muted);
+            bell.setContentDescription(getString(row.reminderLabel));
+            bell.setColorFilter(active ? accent : warning ? error : detail.getCurrentTextColor());
             TextView remaining = view.findViewById(COUNTDOWN_ID);
             if (row.daysUntil < 0) {
                 remaining.setText(null);
@@ -438,6 +448,8 @@ public final class EventsFragment extends ListFragment implements PageFragment {
             return view;
         }
 
+        private int accent, error;
+
         private View createRowView(ViewGroup parent) {
             RelativeLayout view = (RelativeLayout) getLayoutInflater().inflate(android.R.layout.simple_list_item_2,
                     parent, false);
@@ -449,6 +461,23 @@ public final class EventsFragment extends ListFragment implements PageFragment {
             detail.setMaxLines(5);
             view.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
             detail.setEllipsize(TextUtils.TruncateAt.END);
+
+            float density = view.getResources().getDisplayMetrics().density;
+            int size = Math.round(20 * density);
+            ImageView bell = new ImageView(view.getContext());
+            bell.setId(BELL_ID);
+            RelativeLayout.LayoutParams icon = new RelativeLayout.LayoutParams(size, size);
+            icon.addRule(RelativeLayout.ALIGN_PARENT_END);
+            icon.addRule(RelativeLayout.ALIGN_TOP, android.R.id.text2);
+            view.addView(bell, icon);
+            RelativeLayout.LayoutParams details = (RelativeLayout.LayoutParams) detail.getLayoutParams();
+            details.setMarginEnd(size + Math.round(8 * density));
+            detail.setLayoutParams(details);
+            android.content.res.TypedArray colors = view.getContext().obtainStyledAttributes(
+                    new int[]{android.R.attr.colorAccent, android.R.attr.colorError});
+            accent = colors.getColor(0, title.getCurrentTextColor());
+            error = colors.getColor(1, detail.getCurrentTextColor());
+            colors.recycle();
 
             TextView remaining = new TextView(view.getContext());
             remaining.setId(COUNTDOWN_ID);

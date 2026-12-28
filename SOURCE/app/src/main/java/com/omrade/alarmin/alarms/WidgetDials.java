@@ -5,18 +5,23 @@ import android.os.Build;
 import android.widget.RemoteViews;
 import com.omrade.alarmin.R;
 import com.omrade.alarmin.UiSettings;
+import com.omrade.alarmin.clock.WidgetOpacity;
 import java.util.Locale;
 
 /** Static plates only. The host's AnalogClock owns local time, hand rotation and ticks. */
 public final class WidgetDials {
     private WidgetDials() {}
 
-    public static RemoteViews create(Context context, int style, int widthDp, int heightDp, boolean seconds) {
+    public static RemoteViews create(Context context, int style, int widthDp, int heightDp,
+                                     boolean seconds, int opacity) {
+        int alpha = WidgetOpacity.alpha(opacity);
         // Separate layout IDs force fresh hand resources when switching between families.
         if (style == 4) {
             var views = new RemoteViews(context.getPackageName(), seconds
                     ? R.layout.widget_dial_material_seconds : R.layout.widget_dial_material);
-            views.setImageViewResource(R.id.widget_dial_plate, R.drawable.widget_dial_material_face);
+            // The layered vector contains only the two background colours. Marks and
+            // hands are siblings, so changing the plate cannot attenuate either of them.
+            views.setInt(R.id.widget_dial_plate, "setImageAlpha", alpha);
             return views;
         }
         boolean dark = UiSettings.darkComponent(context, false, UiSettings.appDark(context));
@@ -36,7 +41,7 @@ public final class WidgetDials {
         int sideDp = hint > 0 ? Math.max(128, Math.min(600, hint)) : 220;
         int px = Math.min(480, Math.round(sideDp * resources.getDisplayMetrics().density * 1.25f));
         var art = ClockFaceArt.classic(context, locale, style == 1, dark);
-        views.setImageViewBitmap(R.id.widget_dial_plate, art.plate(px));
+        views.setImageViewBitmap(R.id.widget_dial_plate, art.plate(px, alpha));
         return views;
     }
 }

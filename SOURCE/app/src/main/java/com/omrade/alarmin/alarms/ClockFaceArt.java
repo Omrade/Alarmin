@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.SweepGradient;
@@ -25,6 +26,7 @@ final class ClockFaceArt {
     private final int paper, ink, metal, accent;
     private final String[] numerals = new String[12];
     private Bitmap plate;
+    private int plateAlpha;
 
     /** Keep the host's dynamic colours when compatible, otherwise use Alarmin's opposite scheme. */
     static ClockFaceArt create(Context context, Locale locale, boolean roman, boolean modern,
@@ -80,7 +82,7 @@ final class ClockFaceArt {
         c.drawCircle(0,0,radius,p);
     }
 
-    private void paintPlate(Canvas c) {
+    private void paintPlate(Canvas c, int alpha) {
         int bronze = dark && modern ? mix(metal, 0xffc68d50, .55f) : metal;
         int shadow = mix(bronze, Color.BLACK, dark ? .78f : .62f);
         int light = mix(bronze, Color.WHITE, dark ? .49f : .67f);
@@ -97,19 +99,7 @@ final class ClockFaceArt {
                 new float[]{0,.44f,.92f,1}, Shader.TileMode.CLAMP));
         c.drawCircle(0,0,140,p);
         ring(c,136,mix(ink,paper,.4f),.55f);
-        for(int i=0;i<60;i++) {
-            boolean hour = i%5==0;
-            solid(ink);
-            if (roman && hour) {
-                c.drawCircle(0,-132,2.4f,p);
-                solid(metal);
-                c.drawCircle(-.45f,-132.6f,1.15f,p);
-            } else {
-                p.setStrokeWidth(hour?2.45f:1.15f);
-                c.drawLine(0,-134,0,hour?-127:-130,p);
-            }
-            c.rotate(6);
-        }
+        if (alpha == 255) paintTicks(c);
         int filigree = mix(paper, bronze, dark ? .54f : modern ? .42f : .76f);
         int center = mix(paper, bronze, dark ? .055f : roman ? .06f : modern ? .12f : .25f);
         disk(c,roman?85:81,center);
@@ -143,6 +133,24 @@ final class ClockFaceArt {
             ring(c,49,filigree,.75f);
             ring(c,51,filigree,.75f);
         }
+        if (!roman) {
+            for (int i = 0; i < 12; i++) {
+                double theta = Math.PI * i / 6;
+                c.save();
+                c.translate((float) Math.sin(theta) * 105, -(float) Math.cos(theta) * 105);
+                disk(c, 21, paper);
+                ring(c, 21, modern ? filigree : ink, .85f);
+                ring(c, 19.5f, filigree, .5f);
+                c.restore();
+            }
+        }
+        // The entire plate, including each numeral's medallion, is decoration. Fade
+        // it in place once so overlapping rings have the same opacity as the paper.
+        // On opaque plates keep the original drawing order, also used by the editors.
+        if (alpha < 255) {
+            c.drawColor(alpha << 24, PorterDuff.Mode.DST_IN);
+            paintTicks(c);
+        }
         p.setTypeface(Typeface.create(roman || !modern ? "serif" : "sans-serif-medium",
                 !roman && !modern ? Typeface.BOLD : Typeface.NORMAL));
         p.setTextAlign(Paint.Align.CENTER);
@@ -150,20 +158,38 @@ final class ClockFaceArt {
             double theta = Math.PI*i/6;
             float radius = roman ? 107 : 105;
             float x=(float)Math.sin(theta)*radius, y=-(float)Math.cos(theta)*radius;
-            if(!roman) {
-                c.save();
-                c.translate(x,y);
-                disk(c,21,paper);
-                ring(c,21,modern ? filigree : ink,.85f);
-                ring(c,19.5f,filigree,.5f);
-                c.restore();
-            }
             solid(ink);
             p.setTextSize(roman?24:27);
             float max = roman?43:33;
             float width = p.measureText(numerals[i]);
             if(width>max) p.setTextSize(p.getTextSize()*max/width);
-            c.drawText(numerals[i],x,y-(p.ascent()+p.descent())/2,p);
+            float baseline = y - (p.ascent() + p.descent()) / 2;
+            if (alpha < 255) {
+                // A contrasting hairline only under the glyph edge keeps thin serifs
+                // legible on a wallpaper close to the ink colour.
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(1.6f);
+                p.setColor(ColorUtils.setAlphaComponent(paper, 255 - alpha));
+                c.drawText(numerals[i], x, baseline, p);
+                solid(ink);
+            }
+            c.drawText(numerals[i], x, baseline, p);
+        }
+    }
+
+    private void paintTicks(Canvas c) {
+        for(int i=0;i<60;i++) {
+            boolean hour = i%5==0;
+            solid(ink);
+            if (roman && hour) {
+                c.drawCircle(0,-132,2.4f,p);
+                solid(metal);
+                c.drawCircle(-.45f,-132.6f,1.15f,p);
+            } else {
+                p.setStrokeWidth(hour?2.45f:1.15f);
+                c.drawLine(0,-134,0,hour?-127:-130,p);
+            }
+            c.rotate(6);
         }
     }
 
@@ -227,13 +253,16 @@ final class ClockFaceArt {
     }
 
     /** Static art only. Widget hosts provide live hands instead of the editor selection. */
-    Bitmap plate(int size) {
-        if(plate==null || plate.getWidth()!=size) {
+    Bitmap plate(int size) { return plate(size, 255); }
+
+    Bitmap plate(int size, int alpha) {
+        if (plate == null || plate.getWidth() != size || plateAlpha != alpha) {
+            plateAlpha = alpha;
             plate=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
             Canvas layer=new Canvas(plate);
             layer.scale(size/300f,size/300f);
             layer.translate(150,150);
-            paintPlate(layer);
+            paintPlate(layer, alpha);
         }
         return plate;
     }

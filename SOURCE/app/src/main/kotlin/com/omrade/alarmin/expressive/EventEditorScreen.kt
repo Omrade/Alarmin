@@ -35,9 +35,8 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
         value = withContext(Dispatchers.IO) { runCatching { if (id > 0) EventsData.load(context, id, expectedKey) else null } }
     }
     var saving by remember { mutableStateOf(false) }
-    val backMotion = predictiveBackModifier(onBack = { if (!saving) close() }, animateBack = !saving)
     if (loaded == null || loaded?.isFailure == true) {
-        Column(modifier.then(backMotion).fillMaxSize().padding(16.dp)) {
+        Column(modifier.then(predictiveBackModifier(close)).fillMaxSize().padding(16.dp)) {
             TextButton(onClick = close) { Text(featureLabel("Back", "Назад")) }
             if (loaded == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else Text(featureLabel("This event is unavailable", "Событие сейчас недоступно"))
@@ -46,10 +45,12 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
     }
     val original = loaded?.getOrNull()
     var preferredYear by rememberSaveable { mutableIntStateOf(original?.year ?: 0) }
-    val initial = original?.let { EventDates.editorDate(MonthDay.of(it.month, it.day), preferredYear, LocalDate.now()) }
-        ?: LocalDate.now()
+    val initialDay = rememberSaveable {
+        (original?.let { EventDates.editorDate(MonthDay.of(it.month, it.day), preferredYear, LocalDate.now()) }
+            ?: LocalDate.now()).toEpochDay()
+    }
     var name by rememberSaveable { mutableStateOf(original?.title.orEmpty()) }
-    var dateNumber by rememberSaveable { mutableLongStateOf(initial.toEpochDay()) }
+    var dateNumber by rememberSaveable { mutableLongStateOf(initialDay) }
     var yearKnown by rememberSaveable { mutableStateOf(original?.year?.let { it > 0 } == true) }
     var yearly by rememberSaveable { mutableStateOf(original?.yearly ?: true) }
     var reminder by rememberSaveable { mutableStateOf(original?.reminder ?: true) }
@@ -110,7 +111,11 @@ internal fun EventEditorScreen(id: Long, expectedKey: String, modifier: Modifier
         }
     }
 
-    FeatureEditor(modifier.then(backMotion), close, save = ::save, enabled = name.isNotBlank(), busy = saving) {
+    val dirty = name != original?.title.orEmpty() || dateNumber != initialDay ||
+        yearKnown != (original?.year?.let { it > 0 } == true) || yearly != (original?.yearly ?: true) ||
+        reminder != (original?.reminder ?: true) || calendarId != (original?.calendarId ?: 0L)
+    val back = editorBack(dirty, close, saving)
+    FeatureEditor(modifier.then(predictiveBackModifier(back, !saving)), close, save = ::save, enabled = name.isNotBlank(), busy = saving) {
         FeatureHeading(if (id > 0) featureLabel("Event details", "Параметры события")
             else featureLabel("New event", "Новое событие"))
         OutlinedTextField(

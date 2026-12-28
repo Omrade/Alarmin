@@ -41,7 +41,10 @@
 
                     <TextView
                         android:id="@+id/about_fork"
-                        style="@style/Preference.Summary.AboutLink"
+                        style="@style/Preference.Summary"
+                        android:layout_width="wrap_content"
+                        android:minHeight="48dp"
+                        android:gravity="start|center_vertical"
                         android:text="@string/about_fork_name" />
 
                     <TextView
@@ -92,6 +95,11 @@
         </LinearLayout>
 
         <View style="@style/Preference.Separator" />
-        <TextView style="@style/Preference.Text" android:text="GPL-3.0-or-later" />
+        <LinearLayout style="@style/Preference.Layout.Row" android:background="@null">
+            <TextView
+                style="@style/Preference.Text"
+                android:singleLine="false"
+                android:text="@string/about_license" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

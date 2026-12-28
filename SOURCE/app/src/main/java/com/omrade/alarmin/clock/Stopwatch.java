@@ -24,6 +24,31 @@ public final class Stopwatch {
 
     public boolean isRunning() { return anchor != PAUSED; }
     public boolean isEmpty() { return !isRunning() && total == 0 && laps.isEmpty(); }
+    /** The screen and hardware keys share exactly the same state transitions. */
+    public enum Phase { READY, RUNNING, PAUSED }
+
+    public enum Command {
+        START(Phase.READY), LAP(Phase.RUNNING), PAUSE(Phase.RUNNING),
+        RESUME(Phase.PAUSED), RESET(Phase.PAUSED);
+
+        public final Phase phase;
+        Command(Phase phase) { this.phase = phase; }
+    }
+
+    public Phase phase() {
+        return isRunning() ? Phase.RUNNING : isEmpty() ? Phase.READY : Phase.PAUSED;
+    }
+
+    public Stopwatch execute(Command command, long now, int bootCount) {
+        if (phase() != command.phase) return this;
+        return switch (command) {
+            case START, RESUME -> start(now, bootCount);
+            case LAP -> lap(now);
+            case PAUSE -> pause(now);
+            case RESET -> ZERO;
+        };
+    }
+
     public int lapCount() { return laps.size(); }
     public long lapTotal(int index) { return laps.get(index); }
     public long lapDuration(int index) { return lapTotal(index) - (index == 0 ? 0 : lapTotal(index - 1)); }
@@ -39,6 +64,15 @@ public final class Stopwatch {
 
     public Stopwatch pause(long now) {
         return isRunning() ? new Stopwatch(elapsedAt(now), PAUSED, boot, laps) : this;
+    }
+
+    /** Rebuild an immutable snapshot captured when the save dialog was opened. */
+    public Stopwatch snapshotAt(long elapsed, int count) {
+        if (count < 0 || count > laps.size() || elapsed < 0 ||
+                (count > 0 && lapTotal(count - 1) > elapsed)) {
+            throw new IllegalArgumentException("Invalid stopwatch snapshot");
+        }
+        return new Stopwatch(elapsed, PAUSED, -1, new ArrayList<>(laps.subList(0, count)));
     }
 
     public Stopwatch checkpoint(long now) {
@@ -59,6 +93,12 @@ public final class Stopwatch {
         var out = new StringBuilder("1:").append(total).append(':').append(anchor).append(':').append(boot);
         for (long at : laps) out.append(':').append(at);
         return out.toString();
+    }
+
+    /** History has no running anchor or dependency on the phone's current boot. */
+    String historyValue() {
+        if (isRunning() || isEmpty()) throw new IllegalArgumentException("Expected a non-empty paused result");
+        return new Stopwatch(total, PAUSED, -1, laps).encode();
     }
 
     public static Stopwatch restore(String value, long now, int bootCount) {

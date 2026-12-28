@@ -45,7 +45,7 @@
         <activity android:name=".MainActivity" android:exported="false" android:launchMode="singleTop" />
         <activity android:name=".settings.ExtraSettings" android:exported="false" android:label="@string/advanced"/>
         <activity android:name=".PermissionsActivity" android:exported="false" android:label="@string/permissions"/>
-        <activity android:name=".expressive.ExpressiveMainActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/ExpressiveWindowTheme" />
+        <activity android:name=".expressive.ExpressiveMainActivity" android:windowSoftInputMode="adjustResize" android:exported="false" android:launchMode="singleTop" android:theme="@style/ExpressiveWindowTheme" />
         <activity android:name=".expressive.NavigationOrderActivity" android:exported="false" android:theme="@style/ExpressiveWindowTheme"/>
         <activity android:name=".expressive.ClockToolsActivity" android:exported="false" android:theme="@style/ExpressiveWindowTheme"/>
         <service android:name=".clock.TimerSignalService" android:exported="false" android:directBootAware="true" android:foregroundServiceType="mediaPlayback"/>
@@ -131,6 +131,14 @@
                 <action android:name="com.omrade.alarmin.BIRTHDAY_ALERT"/>
             </intent-filter>
         </receiver>
+        <activity android:name=".expressive.SettingsSearchActivity" android:label="@string/search_settings_title"
+            android:exported="false" android:windowSoftInputMode="adjustResize" android:theme="@style/ExpressiveWindowTheme" />
+        <activity android:name=".expressive.StopwatchHistoryActivity" android:label="@string/watch_history_open"
+            android:exported="false" android:theme="@style/ExpressiveWindowTheme" />
+        <activity android:name=".expressive.StopwatchSaveActivity" android:label="@string/watch_history_save"
+            android:exported="false" android:windowSoftInputMode="adjustResize" android:theme="@style/StopwatchSaveTheme" />
+        <activity android:name=".expressive.WidgetOpacityActivity" android:label="@string/widget_opacity"
+            android:exported="false" android:theme="@style/ExpressiveWindowTheme" />
         <activity android:name=".expressive.ClockWidgetActivity" android:label="@string/clock_widget_title"
             android:exported="true" android:excludeFromRecents="true" android:theme="@style/ExpressiveWindowTheme">
             <intent-filter>

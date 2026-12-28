@@ -22,5 +22,16 @@
         <item>Mechanical clock</item>
         <item>Material 3 Expressive Digital</item>
         <item>Material 3 Expressive Analog</item>
+        <item>@string/a4_timer</item>
+        <item>@string/a4_stopwatch</item>
+        <item>@string/a4_world</item>
     </string-array>
+    <string name="widget_opacity">Background opacity</string>
+    <string name="widget_opacity_hint">Adjust each home screen widget separately</string>
+    <string name="widget_next_alarm">Next alarm</string>
+    <string name="widget_empty">Add an Alarmin widget to the home screen first.</string>
+    <string name="widget_instant">Changes are applied immediately.</string>
+    <string name="widget_select">Select a widget</string>
+    <string name="widget_city">Choose a city</string>
+    <string name="widget_opacity_title">ID %1$d · %2$s · %3$d%%</string>
 </resources>

@@ -630,10 +630,9 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
     var pickTime by rememberSaveable { mutableStateOf(false) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var discard by rememberSaveable { mutableStateOf(false) }
     var saveTemplate by rememberSaveable { mutableStateOf(false) }
     val draftChanged = draft != original
-    val back = { if (draftChanged) discard = true else onClose() }
+    val back = editorBack(draftChanged, onClose)
     val backMotion = predictiveBackModifier(back)
     fun openSoundPicker(launch: () -> Unit) {
         try {
@@ -675,8 +674,8 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
         else if (onSave(draft, original)) onClose()
         else error = tr("Could not save the alarm.", "Не удалось сохранить будильник.")
     }
-    EditorFrame(modifier.then(backMotion), action = if (readable) ::commitDraft else null) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
+    EditorFrame(modifier.then(backMotion), action = if (readable) ::commitDraft else null) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -834,10 +833,6 @@ private fun AlarmEditor(alarm: AlarmInfo, options: IntArray, action: CustomInfo.
             tr("Template saved", "Шаблон сохранён"), android.widget.Toast.LENGTH_SHORT).show()
         else error = tr("Could not save the template.", "Не удалось сохранить шаблон.")
     }
-    if (discard) PredictiveAlertDialog(onDismissRequest = { discard = false },
-        title = { Text(tr("Discard changes?", "Отменить изменения?")) },
-        confirmButton = { TextButton(onClick = onClose) { Text(tr("Discard", "Отменить")) } },
-        dismissButton = { TextButton(onClick = { discard = false }) { Text(tr("Keep editing", "Продолжить")) } })
     error?.let { message -> PredictiveAlertDialog(onDismissRequest = { error = null }, title = { Text(message) },
         confirmButton = { TextButton(onClick = { error = null }) { Text(tr("OK", "ОК")) } }) }
 }

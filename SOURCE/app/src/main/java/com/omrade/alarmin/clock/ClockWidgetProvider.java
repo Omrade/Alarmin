@@ -21,6 +21,16 @@ import static android.appwidget.AppWidgetManager.*;
 
 /** The launcher owns the clock ticks. No service, alarm or per-minute bitmap IPC. */
 public final class ClockWidgetProvider extends AppWidgetProvider {
+    public static final int TIMER = 5, WATCH = 6, WORLD = 7;
+
+    public static String city(Context context, int id) {
+        return prefs(context).getString("city_" + id, "UTC");
+    }
+
+    public static String cityLabel(Context context, int id) {
+        return ToolWidget.cityLabel(context, city(context, id));
+    }
+
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences("clock_widgets", Context.MODE_PRIVATE);
     }
@@ -46,8 +56,14 @@ public final class ClockWidgetProvider extends AppWidgetProvider {
     }
 
     public static RemoteViews render(Context context, int style, int widthDp, int heightDp, boolean seconds) {
-        RemoteViews view = preview(context, style, widthDp, heightDp, seconds);
-        var open = PendingIntent.getActivity(context, 0x434c4b, RouterActivity.intent(context, 0)
+        return render(context, style, widthDp, heightDp, seconds, 100, "UTC");
+    }
+
+    private static RemoteViews render(Context context, int style, int widthDp, int heightDp, boolean seconds,
+                                      int opacity, String city) {
+        RemoteViews view = preview(context, style, widthDp, heightDp, seconds, opacity, city);
+        int page = switch (style) { case TIMER -> 4; case WATCH -> 3; case WORLD -> 5; default -> 0; };
+        var open = PendingIntent.getActivity(context, 0x434c4b + page, RouterActivity.intent(context, page)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         view.setOnClickPendingIntent(R.id.clock_widget_root, open);
         return view;
@@ -58,9 +74,15 @@ public final class ClockWidgetProvider extends AppWidgetProvider {
     }
 
     public static RemoteViews preview(Context context, int style, int widthDp, int heightDp, boolean seconds) {
+        return preview(context, style, widthDp, heightDp, seconds, 100, "UTC");
+    }
+
+    public static RemoteViews preview(Context context, int style, int widthDp, int heightDp, boolean seconds,
+                                       int opacity, String city) {
         return switch (style) {
-            case 0, 1, 4 -> WidgetDials.create(context, style, widthDp, heightDp, seconds);
-            case 2, 3 -> WidgetDigits.create(context, style, widthDp, heightDp, seconds);
+            case 0, 1, 4 -> WidgetDials.create(context, style, widthDp, heightDp, seconds, opacity);
+            case 2, 3 -> WidgetDigits.create(context, style, widthDp, heightDp, seconds, opacity);
+            case TIMER, WATCH, WORLD -> ToolWidget.create(context, style, opacity, city);
             default -> throw new IllegalArgumentException("Invalid clock face");
         };
     }
@@ -70,10 +92,17 @@ public final class ClockWidgetProvider extends AppWidgetProvider {
     }
 
     public static boolean configure(Context context, int id, int style, boolean seconds) {
-        if (style < 0 || style > 4 || !owns(context, id)) return false;
+        return configure(context, id, style, seconds, city(context, id));
+    }
+
+    public static boolean configure(Context context, int id, int style, boolean seconds, String city) {
+        if (style < 0 || style > WORLD || !owns(context, id)) return false;
         var manager = AppWidgetManager.getInstance(context);
-        if (!update(context, manager, id, style, seconds, manager.getAppWidgetOptions(id))) return false;
-        return prefs(context).edit().putInt(Integer.toString(id), style).putBoolean(secondsKey(id), seconds).commit();
+        seconds = style < TIMER && seconds;
+        if (!update(context, manager, id, style, seconds, city, manager.getAppWidgetOptions(id),
+                WidgetOpacity.read(context, id, 100))) return false;
+        return prefs(context).edit().putInt(Integer.toString(id), style).putBoolean(secondsKey(id), seconds)
+                .putString("city_" + id, city).commit();
     }
 
     private static int size(Bundle options, String key) {
@@ -81,13 +110,20 @@ public final class ClockWidgetProvider extends AppWidgetProvider {
         return value <= 0 ? 145 : Math.min(value, 650);
     }
 
-    private static boolean update(Context context, AppWidgetManager manager, int id, int face, boolean seconds, Bundle options) {
+    static boolean publish(Context context, AppWidgetManager manager, int id, int opacity) {
+        int face = style(context, id);
+        return face >= 0 && update(context, manager, id, face, seconds(context, id, face),
+                city(context, id), manager.getAppWidgetOptions(id), opacity);
+    }
+
+    private static boolean update(Context context, AppWidgetManager manager, int id, int face, boolean seconds,
+                                  String city, Bundle options, int opacity) {
         try {
             // The launcher gives extrema for the two device orientations.
             boolean wide = context.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
             int width = size(options, wide ? OPTION_APPWIDGET_MAX_WIDTH : OPTION_APPWIDGET_MIN_WIDTH);
             int height = size(options, wide ? OPTION_APPWIDGET_MIN_HEIGHT : OPTION_APPWIDGET_MAX_HEIGHT);
-            var view = render(context, face, width, height, seconds);
+            var view = render(context, face, width, height, seconds, opacity, city);
             manager.updateAppWidget(id, view);
             return true;
         } catch (RuntimeException error) {
@@ -98,32 +134,51 @@ public final class ClockWidgetProvider extends AppWidgetProvider {
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) {
-            int face = style(context, id);
-            if (face >= 0) update(context, manager, id, face, seconds(context, id, face), manager.getAppWidgetOptions(id));
+            publish(context, manager, id, WidgetOpacity.read(context, id, 100));
         }
     }
 
     @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
         int face = style(context, id);
-        if (face >= 0) update(context, manager, id, face, seconds(context, id, face), options);
+        if (face >= 0) update(context, manager, id, face, seconds(context, id, face),
+                city(context, id), options, WidgetOpacity.read(context, id, 100));
     }
 
     @Override public void onDeleted(Context context, int[] ids) {
+        WidgetOpacity.deleted(context, ids);
         var edit = prefs(context).edit();
-        for (int id : ids) edit.remove(Integer.toString(id)).remove(secondsKey(id));
+        for (int id : ids) edit.remove(Integer.toString(id)).remove(secondsKey(id)).remove("city_" + id);
         edit.apply();
     }
 
     @Override public void onRestored(Context context, int[] before, int[] after) {
+        WidgetOpacity.restored(context, before, after);
         var edit = prefs(context).edit();
-        for (int id : before) edit.remove(Integer.toString(id)).remove(secondsKey(id));
+        for (int id : before) edit.remove(Integer.toString(id)).remove(secondsKey(id)).remove("city_" + id);
         // Do not publish removals before reading the old pairs. ID ranges may overlap.
         for (int i = 0; i < Math.min(before.length, after.length); i++) {
             int face = Math.max(0, style(context, before[i]));
             edit.putInt(Integer.toString(after[i]), face)
-                    .putBoolean(secondsKey(after[i]), seconds(context, before[i], face));
+                    .putBoolean(secondsKey(after[i]), seconds(context, before[i], face))
+                    .putString("city_" + after[i], city(context, before[i]));
         }
         edit.apply();
+    }
+
+    /** Refresh on a command or a change of state. Never wake the app to render ticks. */
+    public static void refreshTool(Context context, int face) {
+        try {
+            var manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, ClockWidgetProvider.class));
+            for (int id : ids) {
+                if (style(context, id) == face) {
+                    publish(context, manager, id, WidgetOpacity.read(context, id, 100));
+                }
+            }
+        } catch (RuntimeException unavailable) {
+            // A locked user profile or unavailable host must not affect clock commands.
+            Log.w("AlarminClocks", "Widget refresh unavailable", unavailable);
+        }
     }
 
     public static void refresh(Context context) {

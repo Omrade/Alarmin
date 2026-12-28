@@ -30,7 +30,8 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.background
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -156,30 +157,34 @@ internal fun FeatureToggle(title: String, checked: Boolean, change: (Boolean) ->
 internal fun FeatureEditor(modifier: Modifier, close: () -> Unit, save: (() -> Unit)?,
                            enabled: Boolean = true, busy: Boolean = false,
                            content: @Composable ColumnScope.() -> Unit) {
-    EditorFrame(modifier, save ?: close, enabled, busy, readOnly = save == null) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    EditorFrame(modifier, save ?: close, enabled, busy, readOnly = save == null) { padding ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding),
             verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
 
-/** Keep the action on the same axis as the list FAB. Only the form scrolls.
- * Reserve clearance along the short edge of the form, including when the IME is open.
- * Neither a switch nor a focused field can end up underneath the action. */
+/** Back never commits a draft. The keyboard and any child dialog handle Back first. */
+@Composable
+internal fun editorBack(changed: Boolean, close: () -> Unit, busy: Boolean = false): () -> Unit {
+    var discard by rememberSaveable { mutableStateOf(false) }
+    if (discard) PredictiveAlertDialog(onDismissRequest = { discard = false },
+        title = { Text(tr("Discard changes?", "Отменить изменения?")) },
+        confirmButton = { TextButton(onClick = close) { Text(tr("Discard", "Отменить")) } },
+        dismissButton = { TextButton(onClick = { discard = false }) { Text(tr("Keep editing", "Продолжить")) } })
+    return { if (!busy) { if (changed) discard = true else close() } }
+}
+
+/** Only the last scroll position needs clearance. The viewport extends behind the FAB. */
 @Composable
 internal fun EditorFrame(modifier: Modifier, action: (() -> Unit)?, enabled: Boolean = true,
                          busy: Boolean = false, readOnly: Boolean = false,
-                         form: @Composable () -> Unit) {
-    BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
-        val beside = maxWidth > maxHeight || maxWidth >= 520.dp
+                         form: @Composable (PaddingValues) -> Unit) {
+    Box(modifier.fillMaxSize().imePadding()) {
         val size = 56.dp
         val end = 16.dp
         val bottom = 12.dp
-        val insets = when {
-            action == null -> PaddingValues(0.dp)
-            beside -> PaddingValues(end = size + end + 8.dp)
-            else -> PaddingValues(bottom = size + bottom + 8.dp)
-        }
-        Box(Modifier.fillMaxSize().padding(insets).clipToBounds()) { form() }
+        form(PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp,
+            bottom = if (action == null) 16.dp else size + bottom + 8.dp))
         if (action != null) {
             val label = if (readOnly) featureLabel("Close", "Закрыть") else featureLabel("Save", "Сохранить")
             val icon = painterResource(if (readOnly) R.drawable.ex_symbol_clear else R.drawable.ex_symbol_done)
@@ -202,15 +207,11 @@ internal fun EditorFrame(modifier: Modifier, action: (() -> Unit)?, enabled: Boo
                 ) { Icon(icon, null) }
             } else {
                 // FloatingActionButton has no disabled state. Keep its footprint without a click target.
-                Surface(
-                    modifier = button.semantics { disabled() }, shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .38f),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        else Icon(icon, null)
-                    }
+                Box(button.semantics { disabled() }
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    else Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .38f))
                 }
             }
         }

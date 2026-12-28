@@ -8,4 +8,37 @@
     <string name="stopwatch_split">Lap time</string>
     <string name="stopwatch_total">Total time</string>
     <string name="stopwatch_result">Lap %1$d. Lap time %2$s. Total time %3$s.</string>
+    <string name="watch_controls">Controls</string>
+    <string name="watch_history_open">Stopwatch history</string>
+    <string name="watch_history_save">Save result</string>
+    <string name="watch_history_button">Show history button</string>
+    <string name="stopwatch_face">Stopwatch face</string>
+    <string name="stopwatch_settings_detail">Display, history and volume keys</string>
+    <string name="stopwatch_display">Display</string>
+    <string name="stopwatch_digits">Digital time below the dial</string>
+    <string name="stopwatch_digits_detail">Modern style always displays digital time.</string>
+    <string name="stopwatch_volume">Volume key controls</string>
+    <string name="stopwatch_key_start">Start stopwatch</string>
+    <string name="stopwatch_key_lap">Record lap</string>
+    <string name="stopwatch_key_resume">Resume after pause</string>
+    <string name="stopwatch_key_reset">Reset stopwatch</string>
+    <string name="stopwatch_conflict">Key already assigned</string>
+    <string name="stopwatch_conflict_detail">%1$s already controls “%2$s” in this state. Assign it to “%3$s” instead? “%2$s” will be unassigned.</string>
+    <string name="stopwatch_replace">Replace</string>
+    <string name="stopwatch_unassigned">Unassigned</string>
+    <string-array name="stopwatch_buttons">
+        <item>@string/stopwatch_unassigned</item>
+        <item>Volume Up</item>
+        <item>Volume Down</item>
+    </string-array>
+    <item type="id" name="stopwatch_settings"/>
+    <item type="id" name="stopwatch_volume"/>
+    <item type="id" name="watch_history_button"/>
+    <item type="id" name="stopwatch_digits"/>
+    <item type="id" name="stopwatch_handler"/>
+    <item type="id" name="stopwatch_key_start"/>
+    <item type="id" name="stopwatch_key_lap"/>
+    <item type="id" name="stopwatch_key_pause"/>
+    <item type="id" name="stopwatch_key_resume"/>
+    <item type="id" name="stopwatch_key_reset"/>
 </resources>

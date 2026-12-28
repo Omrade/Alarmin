@@ -19,6 +19,7 @@ import android.system.Os;
 import android.system.OsConstants;
 import android.util.Log;
 
+import com.omrade.alarmin.clock.StopwatchHistory;
 import com.omrade.alarmin.alarms.DirectBoot;
 import com.omrade.alarmin.alarms.AlarmInfo;
 import com.omrade.alarmin.PlatformAlarm;
@@ -90,6 +91,8 @@ public final class DatabaseSnapshots {
     };
     private static final String[] EVENT_COLUMNS = {"_id", "event_key", "title", "month", "day",
         "year", "yearly", "reminder", "calendar_id", "calendar_event_id", "calendar_dirty"};
+
+    private static final String[] HISTORY_COLUMNS = {"_id", "run_id", "title", "saved_at", "snapshot"};
 
     private DatabaseSnapshots() {}
 
@@ -937,6 +940,8 @@ public final class DatabaseSnapshots {
                     copyTable(context, source, out, "settings", SETTINGS_COLUMNS, export);
                     if (source.getVersion() >= 34)
                         copyTable(context, source, out, "events", EVENT_COLUMNS, export);
+                    if (source.getVersion() >= 37)
+                        copyTable(context, source, out, StopwatchHistory.TABLE, HISTORY_COLUMNS, export);
                 }
                 if (export) writeNotificationOptions(context, out);
                 out.setVersion(SCHEMA_VERSION);
@@ -1020,7 +1025,7 @@ public final class DatabaseSnapshots {
 
     private static final Set<String> TEXT_COLUMNS = new HashSet<>(Arrays.asList("name", "insert_datetime",
             "voice_text", "vibrate_pattern_text", "sound_file_uri", "sound_folder", "voice_tts_engine",
-            "log_folder", "log_filename", "title", "event_key"));
+            "log_folder", "log_filename", "title", "event_key", "run_id", "snapshot"));
 
     private static void syncSnapshot(Path snapshot) throws IOException {
         try (FileChannel channel = FileChannel.open(snapshot, StandardOpenOption.WRITE)) {
@@ -1117,7 +1122,7 @@ public final class DatabaseSnapshots {
         try (SQLiteDatabase database = openReadOnly(file)) {
             int version = database.getVersion();
             if (version < LEGACY_SCHEMA_VERSION || version > SCHEMA_VERSION) {
-                throw new IOException("The snapshot requires schema version 33 to 36");
+                throw new IOException("The snapshot requires schema version 33 to 37");
             }
             try (Cursor metadata = database.rawQuery("SELECT type, name, sql FROM sqlite_master", null)) {
                 while (metadata.moveToNext()) {
@@ -1125,7 +1130,8 @@ public final class DatabaseSnapshots {
                     String name = metadata.getString(1);
                     String sql = metadata.getString(2);
                     boolean expectedTable = Arrays.asList("alarms", "tasks", "settings", "android_metadata",
-                            "sqlite_sequence").contains(name) || (version >= 34 && "events".equals(name));
+                            "sqlite_sequence").contains(name) || (version >= 34 && "events".equals(name))
+                            || (version >= 37 && StopwatchHistory.TABLE.equals(name));
                     if ("table".equals(type) && expectedTable && sql != null
                             && sql.regionMatches(true, 0, "CREATE TABLE", 0, 12)) {
                         continue;
@@ -1144,6 +1150,14 @@ public final class DatabaseSnapshots {
             }
             verifyColumns(database, "settings", SETTINGS_COLUMNS);
             if (version >= 34) verifyColumns(database, "events", EVENT_COLUMNS);
+            if (version >= 37) {
+                verifyColumns(database, StopwatchHistory.TABLE, HISTORY_COLUMNS);
+                try {
+                    StopwatchHistory.validate(database);
+                } catch (IllegalArgumentException invalid) {
+                    throw new IOException("Invalid stopwatch history", invalid);
+                }
+            }
             try (Cursor check = database.rawQuery("PRAGMA integrity_check", null)) {
                 if (!check.moveToFirst() || !"ok".equals(check.getString(0)) || check.moveToNext()) {
                     throw new IOException("SQLite integrity check failed");

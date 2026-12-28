@@ -1,6 +1,8 @@
 package com.omrade.alarmin.settings;
 
 import com.omrade.alarmin.clock.ClockTool;
+import com.omrade.alarmin.clock.Stopwatch.Command;
+import com.omrade.alarmin.clock.StopwatchOptions;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.app.NotificationManager;
@@ -27,6 +29,7 @@ import com.omrade.alarmin.CustomActivity;
 import com.omrade.alarmin.R;
 import com.omrade.alarmin.UiSettings;
 import com.omrade.alarmin.expressive.SettingsStorageKt;
+import com.omrade.alarmin.expressive.SettingsSearchActivity;
 import com.omrade.alarmin.expressive.TimePickerOption;
 
 import java.util.concurrent.ExecutorService;
@@ -36,7 +39,7 @@ import java.util.function.IntConsumer;
 
 /** Native Classic controls. Only accepted edits reach the shared storage API. */
 public class SettingsActivity extends CustomActivity {
-    private static final int PICK_TONE = 361, NOTIFICATIONS = 403;
+    private static final int PICK_TONE = 361, NOTIFICATIONS = 403, SEARCH = 404;
     private boolean requestedNotifications;
     static final ExecutorService EFFECTS = Executors.newSingleThreadExecutor();
     private LinearLayout rows;
@@ -66,6 +69,12 @@ public class SettingsActivity extends CustomActivity {
 
     @Override public boolean onCreateOptionsMenu(Menu menu) {
         if (pageId() != 0) return super.onCreateOptionsMenu(menu);
+        if (UiSettings.advanced(this)) {
+            var search = menu.add(Menu.NONE, R.id.classic_settings_search, Menu.NONE, R.string.search_settings_title);
+            search.setIcon(R.drawable.ex_symbol_search);
+            search.setIconTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE));
+            search.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        }
         int action = UiSettings.advanced(this) ? R.string.settings_simple_mode : R.string.settings_advanced_mode;
         menu.add(Menu.NONE, R.id.classic_mode, Menu.NONE, action)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
@@ -73,6 +82,10 @@ public class SettingsActivity extends CustomActivity {
     }
 
     @Override public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == R.id.classic_settings_search && UiSettings.advanced(this)) {
+            startActivityForResult(SettingsSearchActivity.intent(this), SEARCH);
+            return true;
+        }
         if (item.getItemId() != R.id.classic_mode) return super.onOptionsItemSelected(item);
         UiSettings.setAdvanced(this, !UiSettings.advanced(this));
         scroll.scrollTo(0, 0);
@@ -110,6 +123,8 @@ public class SettingsActivity extends CustomActivity {
             upcoming();
             heading(R.string.cs_events);
             visibility();
+            heading(R.string.a4_stopwatch);
+            stopwatch(false);
         }
     }
 
@@ -240,17 +255,62 @@ public class SettingsActivity extends CustomActivity {
                 if (tool.visible(this) != on) Toast.makeText(this, R.string.nav_order_last, Toast.LENGTH_SHORT).show();
                 if (customizable || tool.visible(this) != on) refresh();
             });
-            if (customizable && visible) {
-                boolean timer = tool == ClockTool.TIMER;
-                int label = timer ? R.string.chrono_timer_style : R.string.chrono_stopwatch_style;
-                String[] styles = getResources().getStringArray(R.array.chrono_styles);
-                int selected = tool.style(this);
-                link(timer ? R.id.chrono_timer_style : R.id.chrono_stopwatch_style, label, styles[selected],
-                        () -> choose(label, styles, selected, index -> {
-                            tool.setStyle(this, index);
+            if (customizable && visible) styleChoice(tool);
+        }
+    }
+
+    private void styleChoice(ClockTool tool) {
+        boolean timer = tool == ClockTool.TIMER;
+        int label = timer ? R.string.chrono_timer_style : R.string.chrono_stopwatch_style;
+        String[] styles = getResources().getStringArray(R.array.chrono_styles);
+        link(timer ? R.id.chrono_timer_style : R.id.chrono_stopwatch_style, label, styles[tool.style(this)],
+                () -> tool.chooseStyle(this, label, this::refresh));
+    }
+
+    final void stopwatch(boolean advanced) {
+        var options = new StopwatchOptions(this);
+        if (advanced) {
+            heading(R.string.stopwatch_display);
+            styleChoice(ClockTool.STOPWATCH);
+        }
+        toggle(R.id.stopwatch_digits, R.string.stopwatch_digits, getString(R.string.stopwatch_digits_detail),
+                options.digits(), options::setDigits);
+        heading(R.string.watch_history_open);
+        toggle(R.id.watch_history_button, R.string.watch_history_button, null, options.historyButton(),
+                options::setHistoryButton);
+        heading(R.string.watch_controls);
+        toggle(R.id.stopwatch_volume, R.string.stopwatch_volume, null, options.enabled(), on -> {
+            options.setEnabled(on);
+            if (advanced) refresh();
+        });
+        if (!advanced || !options.enabled()) return;
+        String[] buttons = getResources().getStringArray(R.array.stopwatch_buttons);
+        for (Command command : Command.values()) {
+            int id = switch (command) {
+                case START -> R.id.stopwatch_key_start;
+                case LAP -> R.id.stopwatch_key_lap;
+                case PAUSE -> R.id.stopwatch_key_pause;
+                case RESUME -> R.id.stopwatch_key_resume;
+                case RESET -> R.id.stopwatch_key_reset;
+            };
+            int title = StopwatchOptions.title(command);
+            int current = options.button(command);
+            link(id, title, buttons[current], () -> choose(title, buttons, current, button -> {
+                Command conflict = options.conflict(command, button);
+                if (conflict == null) {
+                    options.assign(command, button, null);
+                    refresh();
+                    return;
+                }
+                new AlertDialog.Builder(this).setTitle(R.string.stopwatch_conflict)
+                        .setMessage(getString(R.string.stopwatch_conflict_detail, buttons[button],
+                                getString(StopwatchOptions.title(conflict)), getString(title)))
+                        .setPositiveButton(R.string.stopwatch_replace, (d, i) -> {
+                            options.assign(command, button, conflict);
                             refresh();
-                        }));
-            }
+                        })
+                        .setNegativeButton(android.R.string.cancel, null).show();
+            }));
         }
     }
 
@@ -364,7 +424,10 @@ public class SettingsActivity extends CustomActivity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == PICK_TONE && resultCode == RESULT_OK) {
+        if (requestCode == SEARCH && resultCode == RESULT_OK && UiSettings.advanced(this)) {
+            int section = SettingsSearchActivity.selection(data);
+            if (section != 0) ExtraSettings.open(this, section);
+        } else if (requestCode == PICK_TONE && resultCode == RESULT_OK) {
             if (data == null) error();
             else saveDefault(() -> AlarmDefaults.saveTone(this, data));
         }

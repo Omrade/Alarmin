@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_index_wallpaper">Wallpaper colors</string>
+    <string name="search_index_add">Add button</string>
+    <string name="search_index_interface">Classic or Material 3 Expressive and the matching app icon</string>
+    <string name="search_index_upcoming">Enable the notification to set its timing and skip the next alarm.</string>
+    <string name="search_index_timer">Show the timer section to choose a clock face.</string>
+    <string name="search_index_labels">Text under the section icons</string>
+    <string name="search_index_actions">Choose the action for each swipe.</string>
+    <string name="search_index_tools">Show or hide the section on the home screen.</string>
+    <string name="search_index_controls">Assign the volume up and down buttons.</string>
+    <string name="search_index_calendar">Select a calendar for Events.</string>
+</resources>
