@@ -101,6 +101,8 @@ public class SettingsActivity extends CustomActivity {
         } else {
             heading(R.string.cs_appearance);
             shellAndTheme();
+            heading(R.string.nav_category);
+            navigation();
             heading(R.string.alarms);
             pickerOption(TimePickerOption.Method);
             alarmDefaults();
@@ -168,6 +170,8 @@ public class SettingsActivity extends CustomActivity {
         try {
             Bundle previous = values;
             values = SettingsStorageKt.storeSetting(this, previous, key, value);
+            if ((key.equals("tasksVisible") || key.equals("eventsVisible")) && !value.equals(values.getInt(key)))
+                Toast.makeText(this, R.string.nav_order_last, Toast.LENGTH_SHORT).show();
             if (previous != values) {
                 Context app = getApplicationContext();
                 EFFECTS.execute(() -> {
@@ -208,6 +212,22 @@ public class SettingsActivity extends CustomActivity {
         return AlarmVibrationPattern.hasVibrator(this);
     }
 
+    final void navigation() {
+        link(R.id.navigation_order, R.string.nav_order_title, null, () ->
+                startActivity(new Intent(this, com.omrade.alarmin.expressive.NavigationOrderActivity.class)));
+        navigationLabels();
+    }
+
+    final void navigationLabels() {
+        String[] labels = getResources().getStringArray(R.array.a4_label_modes);
+        int current = UiSettings.sectionLabels(this) ? 0 : 1;
+        link(R.id.a4_section_labels, R.string.a4_section_labels, labels[current], () ->
+                choose(R.string.a4_section_labels, labels, current, index -> {
+                    UiSettings.setSectionLabels(this, index == 0);
+                    refresh();
+                }));
+    }
+
     final void visibility() {
         flag(R.id.classic_tasks_visible, R.string.cs_tasks_visible, "tasksVisible", 0);
         flag(R.id.classic_events_visible, R.string.cs_events_visible, "eventsVisible", 0);
@@ -217,7 +237,8 @@ public class SettingsActivity extends CustomActivity {
             boolean visible = tool.visible(this);
             toggle(tool.id, tool.title, null, visible, on -> {
                 tool.setVisible(this, on);
-                if (customizable) refresh();
+                if (tool.visible(this) != on) Toast.makeText(this, R.string.nav_order_last, Toast.LENGTH_SHORT).show();
+                if (customizable || tool.visible(this) != on) refresh();
             });
             if (customizable && visible) {
                 boolean timer = tool == ClockTool.TIMER;

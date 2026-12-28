@@ -150,6 +150,8 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             val before = settings ?: withContext(Dispatchers.IO) { readSettings(app) }
             val saved = withContext(Dispatchers.IO) { storeSetting(app, before, key, value) }
             settings = saved
+            if ((key == TASKS_VISIBLE || key == EVENTS_VISIBLE) && saved.getInt(key) != value)
+                Toast.makeText(app, R.string.nav_order_last, Toast.LENGTH_SHORT).show()
             if (before !== saved) withContext(Dispatchers.IO) { applySetting(app, key) }
         }
     }
@@ -229,6 +231,9 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             val result = withContext(Dispatchers.IO) { runCatching { PlatformAlarm.refreshUpcoming(app) } }
             if (result.isFailure) message = app.settingsCopy("Could not update the notification.", "Не удалось обновить уведомление.")
         }
+    }
+    val sectionOrder = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        reload++
     }
     val androidSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         accessVersion++
@@ -450,6 +455,15 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     }
                 }
                 LegacyToggle("ignore_screen_rotation", stableLabel("ignore_screen_rotation", "Ignore screen rotation"), current, ::patch)
+            }
+        }
+        if (active == null || active == SettingsSection.Navigation) {
+            SettingsGroup(stringResource(R.string.nav_category)) {
+                SettingsLink(stringResource(R.string.nav_order_title)) {
+                    afterWrites { sectionOrder.launch(Intent(context, NavigationOrderActivity::class.java)) }
+                }
+                SettingsLink(stringResource(R.string.a4_section_labels),
+                    stringArrayResource(R.array.a4_label_modes)[if (showLabels) 0 else 1]) { dialog = "section-labels" }
             }
         }
         if (active == null || active == SettingsSection.Alarms) {
@@ -855,7 +869,8 @@ private fun ClockToolSettings(tool: ClockTool, advanced: Boolean) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { visible = tool.visible(app) }
     SettingsSwitch(stringResource(tool.title), visible) {
         tool.setVisible(app, it)
-        visible = it
+        visible = tool.visible(app)
+        if (visible != it) Toast.makeText(app, R.string.nav_order_last, Toast.LENGTH_SHORT).show()
     }
     if (!advanced || !visible || tool == ClockTool.WORLD) return
 

@@ -17,8 +17,8 @@ public final class RouterActivity extends Activity {
         int page = -1;
         if (getComponentName().getClassName().equals(RouterActivity.class.getName()) && getIntent().hasExtra("tab")) {
             int requested = getIntent().getIntExtra("tab", 0);
-            page = 0;
-            if ((requested == 1 && UiSettings.tasks(this)) || (requested == 2 && UiSettings.events(this))) page = requested;
+            NavSection section = NavSection.fromLegacy(requested);
+            if (section != null) page = requested;
         }
         Intent next = new Intent(this, UiSettings.expressive(this) ? ExpressiveMainActivity.class : MainActivity.class);
         if (page >= 0) next.putExtra("tab", page);

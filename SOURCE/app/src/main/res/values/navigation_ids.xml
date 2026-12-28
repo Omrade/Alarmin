@@ -1,0 +1,4 @@
+<resources>
+    <item type="id" name="navigation_settings"/>
+    <item type="id" name="navigation_order"/>
+</resources>

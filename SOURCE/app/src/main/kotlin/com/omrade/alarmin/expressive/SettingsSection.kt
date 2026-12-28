@@ -17,6 +17,7 @@ internal enum class SettingsSection(
     @DrawableRes val icon: Int,
 ) {
     Appearance(R.id.classic_appearance, R.string.cs_appearance, R.string.cs_appearance_detail, R.drawable.ex_symbol_dark),
+    Navigation(R.id.navigation_settings, R.string.nav_category, R.string.nav_summary, R.drawable.ex_nav_tasks),
     Alarms(R.id.classic_alarms, R.string.alarms, R.string.cs_alarms_detail, R.drawable.ex_symbol_alarm),
     Stop(R.id.classic_stop, R.string.cs_stop, R.string.cs_stop_detail, R.drawable.ex_symbol_repeat),
     Notifications(R.id.classic_notifications, R.string.cs_notifications, R.string.cs_notifications_detail, R.drawable.ex_symbol_info),

@@ -62,6 +62,7 @@ public final class ExtraSettings extends SettingsActivity {
 
     @Override void renderPage(int page) {
         if (page == R.string.cs_appearance) appearance();
+        else if (page == R.string.nav_category) navigation();
         else if (page == R.string.alarms) alarms();
         else if (page == R.string.cs_stop) stopControls();
         else if (page == R.string.cs_notifications) notifications();
@@ -83,13 +84,7 @@ public final class ExtraSettings extends SettingsActivity {
                 () -> startActivity(new Intent(this, LanguageActivity.class)));
         heading(R.string.cs_navigation);
         flag(R.id.classic_nearest, R.string.cs_nearest, "nearestVisible", 0);
-        String[] labels = getResources().getStringArray(R.array.a4_label_modes);
-        int current = UiSettings.sectionLabels(this) ? 0 : 1;
-        link(R.id.a4_section_labels, R.string.a4_section_labels, labels[current], () ->
-                choose(R.string.a4_section_labels, labels, current, index -> {
-                    UiSettings.setSectionLabels(this, index == 0);
-                    refresh();
-                }));
+        navigationLabels();
         for (boolean drum : new boolean[]{false,true}) {
             int title = drum ? R.string.a4_drum_theme : R.string.a4_dial_theme;
             String[] modes = getResources().getStringArray(R.array.a4_face_modes);

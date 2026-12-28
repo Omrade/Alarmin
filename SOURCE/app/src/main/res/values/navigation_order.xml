@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_category">Navigation</string>
+    <string name="nav_order_title">Section order</string>
+    <string name="nav_order_help">Hold a handle and drag the section, or tap the handle to move it one step.</string>
+    <string name="nav_order_reset">Restore default order</string>
+    <string name="nav_order_move">Move %1$s</string>
+    <string name="nav_order_show">Show %1$s</string>
+    <string name="nav_order_position">%1$d of %2$d</string>
+    <string name="nav_order_up">Move up</string>
+    <string name="nav_order_down">Move down</string>
+    <string name="nav_order_last">Keep at least one section visible.</string>
+</resources>

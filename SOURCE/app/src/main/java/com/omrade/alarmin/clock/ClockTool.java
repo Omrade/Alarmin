@@ -1,6 +1,7 @@
 package com.omrade.alarmin.clock;
 
 import android.content.Context;
+import com.omrade.alarmin.NavSection;
 import com.omrade.alarmin.R;
 import com.omrade.alarmin.UiSettings;
 
@@ -20,11 +21,11 @@ public enum ClockTool {
     }
 
     public boolean visible(Context context) {
-        return UiSettings.prefs(context).getBoolean("show_" + key, false);
+        return NavSection.valueOf(name()).visible(context);
     }
 
     public void setVisible(Context context, boolean visible) {
-        UiSettings.prefs(context).edit().putBoolean("show_" + key, visible).apply();
+        NavSection.valueOf(name()).setVisible(context, visible);
     }
 
     private String styleKey(Context context) {

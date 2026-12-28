@@ -97,11 +97,11 @@ public final class UiSettings {
     public static boolean iconOnly(Context c) { return prefs(c).getBoolean("add_icon_only", false); }
     public static void setAdvanced(Context c, boolean on) { prefs(c).edit().putBoolean("settings_advanced", on).apply(); }
     public static void setIconOnly(Context c, boolean on) { prefs(c).edit().putBoolean("add_icon_only", on).apply(); }
-    public static boolean tasks(Context c) { return prefs(c).getBoolean("tasks", false); }
-    public static boolean events(Context c) { return prefs(c).getBoolean("events", false); }
+    public static boolean tasks(Context c) { return NavSection.TASKS.visible(c); }
+    public static boolean events(Context c) { return NavSection.EVENTS.visible(c); }
     public static boolean nearest(Context c) { return prefs(c).getBoolean("nearest", false); }
-    public static void setTasks(Context c, boolean on) { prefs(c).edit().putBoolean("tasks", on).apply(); }
-    public static void setEvents(Context c, boolean on) { prefs(c).edit().putBoolean("events", on).apply(); }
+    public static void setTasks(Context c, boolean on) { NavSection.TASKS.setVisible(c, on); }
+    public static void setEvents(Context c, boolean on) { NavSection.EVENTS.setVisible(c, on); }
     public static void setNearest(Context c, boolean on) { prefs(c).edit().putBoolean("nearest", on).apply(); }
     public static int smallIcon(Context c) {
         return R.drawable.status_expressive;

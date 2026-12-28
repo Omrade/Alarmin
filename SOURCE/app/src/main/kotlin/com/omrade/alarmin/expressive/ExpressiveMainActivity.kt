@@ -1,6 +1,7 @@
 package com.omrade.alarmin.expressive
 
 import com.omrade.alarmin.clock.ClockTool
+import com.omrade.alarmin.NavSection
 import com.omrade.alarmin.R
 import androidx.compose.foundation.layout.consumeWindowInsets
 import com.omrade.alarmin.RouterActivity
@@ -95,13 +96,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 
-internal enum class HomeTab(val symbol: Int, val tool: ClockTool? = null) {
-    Alarms(R.drawable.ex_nav_alarm),
-    Tasks(R.drawable.ex_nav_tasks),
-    Events(R.drawable.ex_nav_events),
-    Stopwatch(R.drawable.ex_nav_stopwatch, ClockTool.STOPWATCH),
-    Timer(R.drawable.ex_nav_timer, ClockTool.TIMER),
-    World(R.drawable.ex_nav_world, ClockTool.WORLD);
+internal enum class HomeTab(val section: NavSection, val tool: ClockTool? = null) {
+    Alarms(NavSection.ALARMS),
+    Tasks(NavSection.TASKS),
+    Events(NavSection.EVENTS),
+    Stopwatch(NavSection.STOPWATCH, ClockTool.STOPWATCH),
+    Timer(NavSection.TIMER, ClockTool.TIMER),
+    World(NavSection.WORLD, ClockTool.WORLD);
+
+    companion object {
+        fun from(section: NavSection): HomeTab = entries.first { it.section == section }
+    }
+
+    val symbol: Int get() = when (this) {
+        Alarms -> R.drawable.ex_nav_alarm
+        Tasks -> R.drawable.ex_nav_tasks
+        Events -> R.drawable.ex_nav_events
+        Stopwatch -> R.drawable.ex_nav_stopwatch
+        Timer -> R.drawable.ex_nav_timer
+        World -> R.drawable.ex_nav_world
+    }
 
     fun label(): String = when (this) {
         Alarms -> tr("Alarms", "Будильники")
@@ -112,12 +126,6 @@ internal enum class HomeTab(val symbol: Int, val tool: ClockTool? = null) {
         World -> tr("World clock", "Мировое время")
     }
 
-    fun visible(context: android.content.Context): Boolean = when (this) {
-        Alarms -> true
-        Tasks -> UiSettings.tasks(context)
-        Events -> UiSettings.events(context)
-        else -> requireNotNull(tool).visible(context)
-    }
 }
 
 private enum class Page(val symbol: Int) {
@@ -233,7 +241,7 @@ class ExpressiveMainActivity : ComponentActivity() {
     private fun tabFrom(intent: Intent): HomeTab? = when (intent.action) {
         android.provider.AlarmClock.ACTION_SHOW_ALARMS -> HomeTab.Alarms
         "com.omrade.alarmin.BIRTHDAY_PAGE" -> HomeTab.Events
-        else -> if (intent.hasExtra("tab")) HomeTab.entries.getOrNull(intent.getIntExtra("tab", 0)) else null
+        else -> if (intent.hasExtra("tab")) NavSection.fromLegacy(intent.getIntExtra("tab", -1))?.let { HomeTab.from(it) } else null
     }
 }
 
@@ -241,20 +249,19 @@ class ExpressiveMainActivity : ComponentActivity() {
 @Composable
 private fun MainShell(requested: HomeTab?, consumed: () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember(context) { UiSettings.prefs(context) }
     var tab by rememberSaveable {
-        mutableStateOf(requested ?: HomeTab.entries.getOrNull(prefs.getInt("expressive_tab", 0)) ?: HomeTab.Alarms)
+        mutableStateOf(requested ?: HomeTab.from(NavSection.selected(context)))
     }
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     val tabState = rememberSaveableStateHolder()
     val activity = LocalContext.current.findSettingsActivity()
-    val visibleTabs = HomeTab.entries.filter { it.visible(context) }
+    val visibleTabs = NavSection.visibleOrder(context).map { HomeTab.from(it) }
     val usePanel = visibleTabs.size > 1
     val tool = tab.tool
     var style by remember(tool, page) { mutableIntStateOf(tool?.style(context) ?: 0) }
-    LaunchedEffect(tab, requested) {
-        if (requested == null && tab in visibleTabs && prefs.getInt("expressive_tab", 0) != tab.ordinal)
-            prefs.edit().putInt("expressive_tab", tab.ordinal).apply()
+    LaunchedEffect(tab, requested, visibleTabs) {
+        if (requested == null && tab in visibleTabs && UiSettings.expressive(context))
+            tab.section.select(context)
     }
     val workingDatabase = remember(activity, page) {
         activity?.let(DatabaseSnapshots::activeName).orEmpty()
@@ -276,10 +283,10 @@ private fun MainShell(requested: HomeTab?, consumed: () -> Unit) {
     LaunchedEffect(requested, visibleTabs) {
         if (requested != null) {
             page = null
-            tab = requested.takeIf { it in visibleTabs } ?: HomeTab.Alarms
+            tab = requested.takeIf { it in visibleTabs } ?: visibleTabs.first()
             consumed()
         } else if (tab !in visibleTabs) {
-            tab = HomeTab.Alarms
+            tab = visibleTabs.first()
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {

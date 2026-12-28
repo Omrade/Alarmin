@@ -142,10 +142,12 @@ internal fun storeSetting(context: Context, before: Bundle, key: String, value: 
     when (key) {
         TASKS_VISIBLE -> {
             UiSettings.setTasks(context, result.getInt(key) != 0)
+            result.putInt(key, if (UiSettings.tasks(context)) 1 else 0)
             return result
         }
         EVENTS_VISIBLE -> {
             UiSettings.setEvents(context, result.getInt(key) != 0)
+            result.putInt(key, if (UiSettings.events(context)) 1 else 0)
             return result
         }
         NEAREST_VISIBLE -> {

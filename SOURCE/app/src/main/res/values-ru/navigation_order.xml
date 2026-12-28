@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_category">Навигация</string>
+    <string name="nav_order_title">Порядок разделов</string>
+    <string name="nav_order_help">Удерживайте маркер и перетащите раздел. Чтобы сдвинуть его на одну строку, нажмите на маркер.</string>
+    <string name="nav_order_reset">Восстановить порядок по умолчанию</string>
+    <string name="nav_order_move">Переместить %1$s</string>
+    <string name="nav_order_show">Показывать %1$s</string>
+    <string name="nav_order_position">%1$d из %2$d</string>
+    <string name="nav_order_up">Переместить вверх</string>
+    <string name="nav_order_down">Переместить вниз</string>
+    <string name="nav_order_last">Оставьте хотя бы один раздел видимым.</string>
+</resources>
