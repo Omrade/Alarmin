@@ -15,22 +15,29 @@ import com.omrade.alarmin.UiSettings;
 public final class WidgetDigits {
     private WidgetDigits() {}
 
-    public static RemoteViews create(Context context, int style, int widthDp, int heightDp) {
-        if (style == 3) return new RemoteViews(context.getPackageName(), R.layout.widget_digit_modern);
+    public static RemoteViews create(Context context, int style, int widthDp, int heightDp, boolean seconds) {
+        // Different layout IDs force a fresh inflation when seconds are turned off. There is
+        // then no seconds clock (including a hidden one) left ticking in the host process.
+        if (style == 3) return new RemoteViews(context.getPackageName(), seconds
+                ? R.layout.widget_digit_modern_seconds : R.layout.widget_digit_modern);
         if (style != 2) throw new IllegalArgumentException("Unknown digital clock style");
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_digit_mechanical);
+        RemoteViews views = new RemoteViews(context.getPackageName(), seconds
+                ? R.layout.widget_digit_mechanical_seconds : R.layout.widget_digit_mechanical);
         boolean dark = UiSettings.darkComponent(context, true, UiSettings.appDark(context));
         var palette = new DrumFace.Palette(false, dark, 0, 0);
-        views.setImageViewBitmap(R.id.widget_digit_housing, housing(context, palette, widthDp, heightDp));
+        views.setImageViewBitmap(R.id.widget_digit_housing, housing(context, palette, widthDp, heightDp, seconds));
         views.setTextColor(R.id.widget_digit_hour, palette.ink);
         views.setTextColor(R.id.widget_digit_minute, palette.ink);
         views.setTextColor(R.id.widget_digit_period, palette.ink);
+        if (seconds) views.setTextColor(R.id.widget_digit_seconds, palette.ink);
         return views;
     }
 
-    private static Bitmap housing(Context context, DrumFace.Palette palette, int widthDp, int heightDp) {
-        float preferred = widthDp > 0 && heightDp > 0 ? (float) widthDp / heightDp : 2f;
-        float ratio = Math.max(1.42f, Math.min(2.6f, preferred));
+    private static Bitmap housing(Context context, DrumFace.Palette palette, int widthDp, int heightDp,
+                                  boolean seconds) {
+        int count = seconds ? 3 : 2;
+        float preferred = widthDp > 0 && heightDp > 0 ? (float) widthDp / heightDp : count;
+        float ratio = Math.max(.71f * count, Math.min(1.3f * count, preferred));
         // A bounded raster per size. The intrinsic 600 dp width and adjustViewBounds let
         // the launcher fit the plate without stretching, even when its size hints are stale.
         float density = context.getResources().getDisplayMetrics().density;
@@ -41,28 +48,52 @@ public final class WidgetDigits {
         plate.setDensity(Math.round(width * DisplayMetrics.DENSITY_DEFAULT / 600f));
         Canvas canvas = new Canvas(plate);
         int rim = Math.max(3, Math.round(height * .045f));
-        int gap = Math.max(6, Math.round(width * .045f));
-        int bandWidth = (width - 2 * rim - gap) / 2;
+        // Each seconds-mode cell has the same inset on both sides. The centres line up
+        // with the three equal TextClock weights even if the launcher rescales this image.
+        int gap = seconds ? 2 * rim : Math.max(6, Math.round(width * .045f));
+        int bandWidth = (width - 2 * rim - (count - 1) * gap) / count;
         int bandHeight = height - 2 * rim;
         int step = Math.round(height * .54f);
         GradientDrawable frame = palette.housing(rim, Math.max(1, rim / 4));
         frame.setBounds(0, 0, width, height);
         frame.draw(canvas);
         DrumFace band = new DrumFace(bandWidth, bandHeight, step, palette, 1f);
-        for (int x : new int[]{rim, width - rim - bandWidth}) {
+        Paint detail = new Paint(Paint.ANTI_ALIAS_FLAG);
+        for (int i = 0; i < count; i++) {
+            int x = Math.round(rim + (width - 2f * rim - bandWidth) * i / (count - 1));
             canvas.save();
             canvas.translate(x, rim);
             band.drawWidgetBand(canvas);
+            if (seconds && i == 2) drawFold(canvas, detail, bandWidth, bandHeight);
             canvas.restore();
-        }
-        Paint detail = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float size = gap * .22f;
-        for (float y : new float[]{height * .435f, height * .565f}) {
-            detail.setColor(0xff141517);
-            canvas.drawCircle(width * .5f, y + size * .2f, size * 1.25f, detail);
-            detail.setColor(0xffe6e8ed);
-            canvas.drawCircle(width * .5f, y, size, detail);
+            if (i == 0) continue;
+            float centre = (float) width * i / count;
+            float size = gap * .22f;
+            for (float y : new float[]{height * .435f, height * .565f}) {
+                detail.setColor(0xff141517);
+                canvas.drawCircle(centre, y + size * .2f, size * 1.25f, detail);
+                detail.setColor(0xffe6e8ed);
+                canvas.drawCircle(centre, y, size, detail);
+            }
         }
         return plate;
+    }
+
+    // TextClock exposes no tick callback to RemoteViews. A static split flap and hinge
+    // under the moving value cannot drift out of phase like an independent ViewFlipper.
+    private static void drawFold(Canvas canvas, Paint paint, int width, int height) {
+        float middle = height * .5f;
+        float edge = Math.max(1f, height / 115f);
+        paint.setColor(0x49000000);
+        canvas.drawRect(0, middle - edge, width, middle, paint);
+        paint.setColor(0x52ffffff);
+        canvas.drawRect(0, middle, width, middle + edge, paint);
+        float pin = Math.min(width * .041f, height * .045f);
+        for (float x : new float[]{pin, width - pin}) {
+            paint.setColor(0xff1d242d);
+            canvas.drawRoundRect(x - pin, middle - pin * 1.6f, x + pin, middle + pin * 1.6f, edge, edge, paint);
+            paint.setColor(0xffc7cfda);
+            canvas.drawRoundRect(x - pin * .6f, middle - pin, x + pin * .6f, middle, edge, edge, paint);
+        }
     }
 }

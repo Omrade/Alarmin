@@ -1,6 +1,20 @@
 <resources>
+    <color name="widget_digit_seconds_fill">#AFCBFA</color>
     <color name="widget_digit_ink">#10294F</color>
     <color name="widget_digit_container">#D7E3FF</color>
+    <style name="widget_digit_digital">
+        <item name="android:autoSizeMaxTextSize">148dp</item>
+        <item name="android:autoSizeMinTextSize">6dp</item>
+        <item name="android:autoSizeStepGranularity">1dp</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">-0.03</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_digit_ink</item>
+    </style>
     <style name="widget_digit_roller">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>

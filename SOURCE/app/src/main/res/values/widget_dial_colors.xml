@@ -18,4 +18,7 @@
     <color name="widget_dial_numeral">#10294F</color>
     <color name="widget_dial_primary">#3B557C</color>
     <color name="widget_dial_secondary">#326657</color>
+    <color name="widget_second_classic">#AE203B</color>
+    <color name="widget_second_classic_dark">#FFAC95</color>
+    <color name="widget_second_material">#9F3252</color>
 </resources>

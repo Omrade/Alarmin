@@ -10,7 +10,7 @@
     <string name="cs_events">Задачи и события</string>
     <string name="cs_events_detail">Разделы часов, задачи, напоминания и календарь</string>
     <string name="cs_widgets">Виджеты</string>
-    <string name="cs_widgets_detail">Прозрачность виджета</string>
+    <string name="cs_widgets_detail">Часы на рабочем столе и прозрачность виджета</string>
     <string name="cs_data">Данные и журнал</string>
     <string name="cs_data_detail">Резервные копии, база данных и диагностика</string>
     <string name="cs_new_alarms">Новые будильники</string>

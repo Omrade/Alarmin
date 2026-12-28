@@ -24,17 +24,7 @@
         android:layout_alignEnd="@id/widget_digit_surface"
         android:layout_alignTop="@id/widget_digit_surface"
         android:layout_alignBottom="@id/widget_digit_surface"
-        android:autoSizeMaxTextSize="148dp"
-        android:autoSizeMinTextSize="6dp"
-        android:autoSizeStepGranularity="1dp"
-        android:autoSizeTextType="uniform"
-        android:fontFamily="sans-serif-medium"
-        android:fontFeatureSettings="tnum"
-        android:gravity="center"
-        android:includeFontPadding="false"
-        android:letterSpacing="-0.03"
-        android:maxLines="1"
+        style="@style/widget_digit_digital"
         android:paddingHorizontal="8dp"
-        android:paddingVertical="4dp"
-        android:textColor="@color/widget_digit_ink" />
+        android:paddingVertical="4dp" />
 </RelativeLayout>

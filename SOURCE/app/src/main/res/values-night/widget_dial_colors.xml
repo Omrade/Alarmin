@@ -6,4 +6,5 @@
     <color name="widget_dial_numeral">#D7E3FF</color>
     <color name="widget_dial_primary">#B3CAFA</color>
     <color name="widget_dial_secondary">#A3D3C4</color>
+    <color name="widget_second_material">#FFB2C4</color>
 </resources>

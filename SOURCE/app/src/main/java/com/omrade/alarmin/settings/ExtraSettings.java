@@ -26,6 +26,7 @@ import com.omrade.alarmin.birthdays.EventReminders;
 import com.omrade.alarmin.birthdays.ReminderNotifications;
 import com.omrade.alarmin.database.DatabaseActivity;
 import com.omrade.alarmin.events.EventCalendar;
+import com.omrade.alarmin.expressive.ClockWidgetChoice;
 import com.omrade.alarmin.expressive.SettingsSection;
 import com.omrade.alarmin.expressive.SettingsStorageKt;
 import com.omrade.alarmin.expressive.TimePickerOption;
@@ -224,6 +225,18 @@ public final class ExtraSettings extends SettingsActivity {
     }
 
     private void widgets() {
+        link(R.id.clock_widget_settings, R.string.clock_widget_settings, getString(R.string.clock_widget_settings_detail), () -> {
+            var clocks = ClockWidgetChoice.active(this);
+            var dialog = new AlertDialog.Builder(this).setTitle(R.string.clock_widget_settings);
+            if (clocks.isEmpty()) {
+                dialog.setMessage(R.string.clock_widget_empty).setPositiveButton(android.R.string.ok, null);
+            } else {
+                String[] labels = clocks.stream().map(ClockWidgetChoice::getLabel).toArray(String[]::new);
+                dialog.setItems(labels, (d, index) -> clocks.get(index).edit(this))
+                        .setNegativeButton(android.R.string.cancel, null);
+            }
+            dialog.show();
+        });
         int percent = values.getInt(WIDGET_TRANSP_PERCENT);
         link(R.id.settings_widget_transp_label, R.string.settings_widget_transparency, percent + "%",
                 () -> SettingDialogs.transparency(this, percent));

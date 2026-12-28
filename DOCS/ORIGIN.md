@@ -46,3 +46,4 @@
 | 2026-12-28 | `0d960c8c198af8e8e8f7549cd7cae80b5529fbd6` | Build Alarmin alpha.4 with six direct tabs, clock tools and widgets, adaptive dials and task recovery |
 | 2026-12-28 | `7368357aeccebdd4f09cffd64f3c8f901775ed78` | Save section order, visibility and stable selection per shell with drag handles and accessible moves |
 | 2026-12-28 | `d45574b9630112e117132e6382b96e82486a4a01` | Exercise migrations, reminders, navigation gestures, process recovery and live clock widgets on physical phones |
+| 2026-12-28 | `30940a7e79b68c974a983bc062af02d0e68c1327` | Let each clock widget show seconds using launcher clocks and edit placed instances in either shell |

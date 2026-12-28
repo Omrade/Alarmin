@@ -10,7 +10,7 @@
     <string name="cs_events">Tasks and events</string>
     <string name="cs_events_detail">Clock sections, tasks, reminders and calendar</string>
     <string name="cs_widgets">Widgets</string>
-    <string name="cs_widgets_detail">Widget transparency</string>
+    <string name="cs_widgets_detail">Home screen clocks and widget transparency</string>
     <string name="cs_data">Data and log</string>
     <string name="cs_data_detail">Backups, database and diagnostics</string>
     <string name="cs_new_alarms">New alarms</string>

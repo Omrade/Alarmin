@@ -596,6 +596,8 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
         if (active == SettingsSection.Widgets) {
             SettingsGroup(settingsCopy("Appearance", "Внешний вид")) {
+                SettingsLink(stringResource(R.string.clock_widget_settings),
+                    stringResource(R.string.clock_widget_settings_detail)) { dialog = "clock-widgets" }
                 SettingsSlider(
                     settingsCopy("Widget transparency, %", "Прозрачность виджета, %"),
                     current.getInt("widget_transp_percent").coerceIn(0, 100),
@@ -641,6 +643,14 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     val closeDialog = { dialog = "" }
     when (dialog) {
+        "clock-widgets" -> SettingsDialog(stringResource(R.string.clock_widget_settings), closeDialog) {
+            val clocks = remember(context) { ClockWidgetChoice.active(context) }
+            if (clocks.isEmpty()) Text(stringResource(R.string.clock_widget_empty))
+            for (clock in clocks) SettingsLink(clock.label) {
+                closeDialog()
+                clock.edit(context)
+            }
+        }
         APPEARANCE_MODE -> if (current != null) {
             SettingsDialog(themeTitle, closeDialog) {
                 for (value in listOf("system", "light", "dark")) {

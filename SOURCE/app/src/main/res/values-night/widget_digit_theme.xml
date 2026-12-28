@@ -1,4 +1,5 @@
 <resources>
+    <color name="widget_digit_seconds_fill">#22395D</color>
     <color name="widget_digit_ink">#D7E3FF</color>
     <color name="widget_digit_container">#344C72</color>
 </resources>

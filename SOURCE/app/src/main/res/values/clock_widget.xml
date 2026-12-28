@@ -4,6 +4,18 @@
     <string name="clock_widget_description">Choose a clock face for this widget</string>
     <string name="clock_widget_apply">Apply</string>
     <string name="clock_widget_failure">Could not update this widget</string>
+    <string name="clock_widget_second_hand">Second hand</string>
+    <string name="clock_widget_seconds_drum">Additional seconds drum</string>
+    <string name="clock_widget_show_seconds">Show seconds</string>
+    <item type="id" name="clock_widget_settings"/>
+    <string name="clock_widget_settings">Home screen clocks</string>
+    <string name="clock_widget_settings_detail">Change the style and seconds display for each clock</string>
+    <string name="clock_widget_empty">Add “Alarmin clocks” from the home screen widget list. Then you can change the style and seconds display here.</string>
+    <string name="clock_widget_removed">This clock has been removed.</string>
+    <string name="clock_widget_instance">ID %1$d · %2$s\n%3$s</string>
+    <string name="clock_widget_seconds_on">With seconds</string>
+    <string name="clock_widget_seconds_off">Without seconds</string>
+    <string name="clock_widget_unset">ID %1$d · Not configured</string>
     <string-array name="clock_widget_faces">
         <item>Classic clock</item>
         <item>Roman clock</item>

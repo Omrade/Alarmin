@@ -3,6 +3,17 @@
     <string name="clock_widget_description">Выберите оформление для этого виджета</string>
     <string name="clock_widget_apply">Применить</string>
     <string name="clock_widget_failure">Не удалось обновить виджет</string>
+    <string name="clock_widget_second_hand">Секундная стрелка</string>
+    <string name="clock_widget_seconds_drum">Дополнительный барабан секунд</string>
+    <string name="clock_widget_show_seconds">Показывать секунды</string>
+    <string name="clock_widget_settings">Часы на рабочем столе</string>
+    <string name="clock_widget_settings_detail">Оформление и показ секунд для каждого виджета часов</string>
+    <string name="clock_widget_empty">Добавьте «Часы Alarmin» из списка виджетов рабочего стола. Здесь можно будет изменить оформление часов и показ секунд.</string>
+    <string name="clock_widget_removed">Этот виджет уже удалён.</string>
+    <string name="clock_widget_instance">ID %1$d · %2$s\n%3$s</string>
+    <string name="clock_widget_seconds_on">С секундами</string>
+    <string name="clock_widget_seconds_off">Без секунд</string>
+    <string name="clock_widget_unset">ID %1$d · Часы ещё не настроены</string>
     <string-array name="clock_widget_faces">
         <item>Классические часы</item>
         <item>Римские часы</item>

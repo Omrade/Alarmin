@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 8–11. The host shapes each ss pair into one centred hand.
+     The square em follows the shorter side of the widget, like the face. -->
+<TextClock xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_dial_second"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:textDirection="ltr"
+    android:fontFamily="@font/widget_second_hand"
+    android:fontFeatureSettings="'rlig' 1"
+    android:includeFontPadding="false"
+    android:gravity="center"
+    android:maxLines="1"
+    android:textColor="@color/widget_second_material"
+    android:autoSizeTextType="uniform"
+    android:autoSizeMinTextSize="8dp"
+    android:autoSizeMaxTextSize="600dp"
+    android:autoSizeStepGranularity="1dp"
+    android:format12Hour="ss"
+    android:format24Hour="ss" />

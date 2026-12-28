@@ -8,9 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +25,8 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -52,8 +57,8 @@ class ClockWidgetActivity : ComponentActivity() {
                         isAppearanceLightNavigationBars = light
                     }
                 }
-                SelectFace(initial) { face ->
-                    if (ClockWidgetProvider.configure(this, id, face)) {
+                SelectFace(id, initial) { face, seconds ->
+                    if (ClockWidgetProvider.configure(this, id, face, seconds)) {
                         setResult(RESULT_OK, response)
                         finish()
                     } else Toast.makeText(this, R.string.clock_widget_failure, Toast.LENGTH_SHORT).show()
@@ -65,38 +70,70 @@ class ClockWidgetActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun SelectFace(initial: Int, save: (Int) -> Unit) {
-        var selected by rememberSaveable { mutableIntStateOf(initial) }
+    private fun SelectFace(id: Int, initial: Int, save: (Int, Boolean) -> Unit) {
         val labels = stringArrayResource(R.array.clock_widget_faces)
+        var selected by rememberSaveable(id) { mutableIntStateOf(initial) }
+        // Keep each face's preview independent. Only Apply commits the selected draft.
+        var seconds by rememberSaveable(id) {
+            mutableStateOf(BooleanArray(labels.size) { ClockWidgetProvider.seconds(this, id, it) })
+        }
+        val toggleLabel = stringResource(when (selected) {
+            2 -> R.string.clock_widget_seconds_drum
+            3 -> R.string.clock_widget_show_seconds
+            else -> R.string.clock_widget_second_hand
+        })
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
-                Text(stringResource(R.string.clock_widget_title), Modifier.padding(vertical = 12.dp),
+                Text(stringResource(R.string.clock_widget_title), Modifier.padding(vertical = 8.dp),
                     style = MaterialTheme.typography.headlineSmall)
                 Column(Modifier.weight(1f).selectableGroup().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     labels.forEachIndexed { index, label ->
                         val active = selected == index
-                        Surface(shape = MaterialTheme.shapes.large,
+                        val preview = remember(index) { BringIntoViewRequester() }
+                        val ticking = seconds[index]
+                        LaunchedEffect(active, ticking) {
+                            if (active) {
+                                withFrameNanos { }
+                                preview.bringIntoView()
+                            }
+                        }
+                        Surface(modifier = Modifier.bringIntoViewRequester(preview),
+                            shape = MaterialTheme.shapes.large,
                             color = if (active) MaterialTheme.colorScheme.secondaryContainer
                                     else MaterialTheme.colorScheme.surfaceContainer) {
                             Row(Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) { selected = index }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                // Render exactly the same live RemoteViews as the launcher.
-                                AndroidView(factory = { ctx ->
-                                    ClockWidgetProvider.preview(ctx, index, 92, 68).apply(ctx, null)
-                                }, modifier = Modifier.size(92.dp, 68.dp).clearAndSetSemantics {})
+                                // Toggling seconds may change the RemoteViews layout, including the number of drums.
+                                key(index, ticking) {
+                                    AndroidView(factory = { ctx ->
+                                        ClockWidgetProvider.preview(ctx, index, 92, 64, ticking).apply(ctx, null)
+                                    }, modifier = Modifier.size(92.dp, 64.dp).clearAndSetSemantics {})
+                                }
                                 Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                                 RadioButton(active, onClick = null)
                             }
                         }
                     }
                 }
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .toggleable(value = seconds[selected], role = Role.Switch) { enabled ->
+                        seconds = seconds.copyOf().also { it[selected] = enabled }
+                    }.semantics { contentDescription = toggleLabel }.padding(horizontal = 10.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(toggleLabel, Modifier.weight(1f).clearAndSetSemantics {},
+                        style = MaterialTheme.typography.bodyLarge)
+                    Switch(checked = seconds[selected], onCheckedChange = null)
+                }
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { finish() }) { Text(stringResource(android.R.string.cancel)) }
-                    Button(onClick = { save(selected) }) { Text(stringResource(R.string.clock_widget_apply)) }
+                    Button(onClick = { save(selected, seconds[selected]) }) {
+                        Text(stringResource(R.string.clock_widget_apply))
+                    }
                 }
             }
         }

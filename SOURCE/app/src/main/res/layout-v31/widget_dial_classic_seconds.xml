@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/clock_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_dial_plate"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
+
+    <AnalogClock
+        android:id="@+id/widget_dial_clock"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:dial="@drawable/widget_dial_bounds"
+        android:hand_hour="@drawable/widget_dial_classic_hour"
+        android:hand_minute="@drawable/widget_dial_classic_minute"
+        android:hand_second="@drawable/widget_dial_classic_second" />
+</FrameLayout>
