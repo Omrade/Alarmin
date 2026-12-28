@@ -52,3 +52,4 @@
 | 2026-12-28 | `0b82af1d8c10d5b1d10db5a474ac42c1d3f8211f` | Integrate stopwatch history, configurable keys, per-widget opacity, editor actions and settings search in alpha.5 |
 | 2026-12-28 | `4246a6e83f8389f01506dcd10b90bcbc14c4a8b7` | Exercise alpha.5 settings, history, volume keys, editors and widget updates on physical devices |
 | 2026-12-28 | `8d567bfbb0908a70583135f2578f70ad4592226a` | Document alpha.5 features, build commands and device checks by APK |
+| 2026-12-28 | `dada2590c3e08a2424a64dd1c1c0547b8b37b7a6` | Release Alarmin 1.0.0 Stable (6) from accepted Alpha5 |
