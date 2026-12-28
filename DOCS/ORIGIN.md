@@ -48,3 +48,4 @@
 | 2026-12-28 | `d45574b9630112e117132e6382b96e82486a4a01` | Exercise migrations, reminders, navigation gestures, process recovery and live clock widgets on physical phones |
 | 2026-12-28 | `30940a7e79b68c974a983bc062af02d0e68c1327` | Let each clock widget show seconds using launcher clocks and edit placed instances in either shell |
 | 2026-12-28 | `ba77732a4fd4c58517932984162a555573783007` | Test live hands, paired drums and per-instance settings across physical host restarts |
+| 2026-12-28 | `25512051cf80215329a252ccbc10d11539880bc7` | Document alpha.4 settings, time tools, migrations and device acceptance by APK |
